@@ -18,6 +18,7 @@ import {
   getPublicFormAccessTokenFromRequest,
   hasValidPublicFormAccessToken,
   isSurveyPasswordProtected,
+  prepareSurveySettingsForStorage,
   sanitizeSurveyForClient,
 } from '../lib/public-form-access.js';
 import { buildRecordingStoragePath, getRecordingAbsolutePath } from '../uploads.js';
@@ -312,7 +313,9 @@ export const getSurveys = async (req: Request, res: Response) => {
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json(surveys);
+    res.json(surveys.map((survey) => (
+      sanitizeSurveyForClient(survey as unknown as Record<string, unknown>)
+    )));
   } catch (error) {
     logControllerError('survey.getSurveys', error);
     res.status(500).json({ message: 'Error fetching surveys' });
@@ -324,6 +327,11 @@ export const getSurveyById = async (req: Request, res: Response) => {
   const userId = req.user?.id;
 
   try {
+    if (!userId) {
+      // Public respondents must use GET /api/surveys/public/:publicCode.
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
     const survey = await prisma.survey.findUnique({
       where: { id: id as string },
       include: {
@@ -336,17 +344,13 @@ export const getSurveyById = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Survey not found' });
     }
 
-    if (userId) {
-      const canAccessSurvey = await hasSurveyAccess(survey, userId);
+    const canAccessSurvey = await hasSurveyAccess(survey, userId);
 
-      if (!canAccessSurvey) {
-        return res.status(403).json({ message: 'Forbidden: You do not have access to this survey' });
-      }
-    } else if (!survey.isPublished) {
-      return res.status(403).json({ message: 'Forbidden: This survey is not published' });
+    if (!canAccessSurvey) {
+      return res.status(403).json({ message: 'Forbidden: You do not have access to this survey' });
     }
 
-    res.json(survey);
+    res.json(sanitizeSurveyForClient(survey as unknown as Record<string, unknown>));
   } catch (error) {
     logControllerError('survey.getSurveyById', error);
     res.status(500).json({ message: 'Error fetching survey' });
@@ -417,6 +421,10 @@ export const createSurvey = async (req: Request, res: Response) => {
       return res.status(associations.status).json({ message: associations.message });
     }
 
+    const preparedSettings = Object.prototype.hasOwnProperty.call(parsed.data, 'settings')
+      ? await prepareSurveySettingsForStorage(undefined, settings)
+      : settings;
+
     const createData: Prisma.SurveyUncheckedCreateInput = {
       name,
       description,
@@ -429,7 +437,9 @@ export const createSurvey = async (req: Request, res: Response) => {
         branding,
         shareMeta,
         seo,
-        settings,
+        ...(Object.prototype.hasOwnProperty.call(parsed.data, 'settings')
+          ? { settings: preparedSettings }
+          : {}),
         notifications,
         retention,
         hiddenFields,
@@ -444,7 +454,7 @@ export const createSurvey = async (req: Request, res: Response) => {
       data: createData,
     });
 
-    res.status(201).json(survey);
+    res.status(201).json(sanitizeSurveyForClient(survey as unknown as Record<string, unknown>));
   } catch (error) {
     logControllerError('survey.createSurvey', error);
     res.status(500).json({ message: 'Error creating survey' });
@@ -505,6 +515,9 @@ export const updateSurvey = async (req: Request, res: Response) => {
       delivery,
       ...restUpdates
     } = parsed.data;
+    const preparedSettings = Object.prototype.hasOwnProperty.call(parsed.data, 'settings')
+      ? await prepareSurveySettingsForStorage(survey.settings, settings)
+      : undefined;
     const updates: Prisma.SurveyUncheckedUpdateInput = {
       ...restUpdates,
       ...(Object.prototype.hasOwnProperty.call(parsed.data, 'questions')
@@ -515,7 +528,9 @@ export const updateSurvey = async (req: Request, res: Response) => {
         ...(Object.prototype.hasOwnProperty.call(parsed.data, 'branding') ? { branding } : {}),
         ...(Object.prototype.hasOwnProperty.call(parsed.data, 'shareMeta') ? { shareMeta } : {}),
         ...(Object.prototype.hasOwnProperty.call(parsed.data, 'seo') ? { seo } : {}),
-        ...(Object.prototype.hasOwnProperty.call(parsed.data, 'settings') ? { settings } : {}),
+        ...(Object.prototype.hasOwnProperty.call(parsed.data, 'settings')
+          ? { settings: preparedSettings }
+          : {}),
         ...(Object.prototype.hasOwnProperty.call(parsed.data, 'notifications') ? { notifications } : {}),
         ...(Object.prototype.hasOwnProperty.call(parsed.data, 'retention') ? { retention } : {}),
         ...(Object.prototype.hasOwnProperty.call(parsed.data, 'hiddenFields') ? { hiddenFields } : {}),
@@ -548,7 +563,7 @@ export const updateSurvey = async (req: Request, res: Response) => {
       );
     }
 
-    res.json(updated);
+    res.json(sanitizeSurveyForClient(updated as unknown as Record<string, unknown>));
   } catch (error) {
     logControllerError('survey.updateSurvey', error);
     res.status(500).json({ message: 'Error updating survey' });

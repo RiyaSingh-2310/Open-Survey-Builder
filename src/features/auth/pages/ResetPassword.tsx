@@ -65,8 +65,8 @@ const ResetPassword = () => {
       toast("Passwords don't match.");
       return;
     }
-    if (password.length < 6) {
-      toast('Password must be at least 6 characters.');
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      toast('Password must be at least 8 characters and include a letter and a number.');
       return;
     }
     try {
@@ -103,7 +103,7 @@ const ResetPassword = () => {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your new password"
                 required
-                minLength={6}
+                minLength={8}
               />
             </div>
             <div className="space-y-2">
@@ -115,7 +115,7 @@ const ResetPassword = () => {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm your new password"
                 required
-                minLength={6}
+                minLength={8}
               />
             </div>
             <Button type="submit" className="w-full" disabled={isLoading}>

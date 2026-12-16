@@ -39,6 +39,7 @@ vi.mock('../src/prisma.js', () => ({
   prisma: {
     survey: {
       findUnique: vi.fn(),
+      update: vi.fn(),
     },
     surveyResponse: {
       create: vi.fn(),
@@ -96,5 +97,30 @@ describe('password-protected public forms', () => {
 
     expect(res.status).toBe(403);
     expect(res.body.message).toBe('Password required');
+  });
+
+  it('still unlocks surveys that only have a legacy plaintext password stored', async () => {
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+      ...protectedSurvey,
+      settings: {
+        access: {
+          passwordProtection: {
+            enabled: true,
+            password: 'legacy-secret',
+          },
+        },
+      },
+    } as never);
+    vi.mocked(prisma.survey.update).mockResolvedValue({} as never);
+
+    const unlock = await request(app)
+      .post('/api/surveys/public/public-1/access')
+      .send({
+        password: 'legacy-secret',
+      });
+
+    expect(unlock.status).toBe(200);
+    expect(typeof unlock.body.accessToken).toBe('string');
+    expect(vi.mocked(prisma.survey.update)).toHaveBeenCalled();
   });
 });

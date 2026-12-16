@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 const EMAIL_ERROR_MESSAGE = 'A valid email address is required';
-const PASSWORD_LENGTH_ERROR_MESSAGE = 'Password must be between 6 and 72 characters long';
+const PASSWORD_LENGTH_ERROR_MESSAGE = 'Password must be between 8 and 72 characters long';
+const PASSWORD_COMPLEXITY_ERROR_MESSAGE = 'Password must include at least one letter and one number';
 const CURRENT_PASSWORD_REQUIRED_MESSAGE = 'Current password is required';
 const CURRENT_PASSWORD_LENGTH_ERROR_MESSAGE = 'Current password must be 72 characters or fewer';
 const NAME_LENGTH_ERROR_MESSAGE = 'Name must be 120 characters or fewer';
@@ -13,8 +14,9 @@ const emailSchema = z.string().trim().email(EMAIL_ERROR_MESSAGE);
 
 const passwordSchema = z
   .string()
-  .min(6, PASSWORD_LENGTH_ERROR_MESSAGE)
-  .max(72, PASSWORD_LENGTH_ERROR_MESSAGE);
+  .min(8, PASSWORD_LENGTH_ERROR_MESSAGE)
+  .max(72, PASSWORD_LENGTH_ERROR_MESSAGE)
+  .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, PASSWORD_COMPLEXITY_ERROR_MESSAGE);
 
 const currentPasswordSchema = z
   .string()

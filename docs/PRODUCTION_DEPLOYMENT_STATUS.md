@@ -101,18 +101,11 @@ After production smoke, Railway also has **Prod Smoke Survey** (+1 survey, +1 re
 | Item | Status |
 |------|--------|
 | Live frontend | https://open-survey-builder.vercel.app/ (**200**) |
-| Built `VITE_API_URL` | **Not set** — SPA still calls same-origin `/api` (returns HTML) |
+| Built `VITE_API_URL` | **PASS** — production JS embeds `https://api-production-ea2740da.up.railway.app/api` |
 | Backend CORS | **PASS** — allows `https://open-survey-builder.vercel.app` |
-| Vercel CLI | **Not authenticated** (login required) |
-| Browser Vercel session | Login wall — cannot set env without your login |
+| Browser FE↔Railway | **PASS** — see `docs/FINAL_PRODUCTION_AUDIT_REPORT.md` |
 
-### Required manual action (blocker for full frontend↔API wiring)
-
-1. Log in to Vercel (CLI or dashboard).  
-2. Project → Settings → Environment Variables → Production:  
-   - `VITE_API_URL` = `https://api-production-ea2740da.up.railway.app/api`  
-3. **Redeploy** the frontend (Vite inlines env at build time).  
-4. Confirm Network tab calls go to `api-production-ea2740da.up.railway.app`.
+Same-origin `https://open-survey-builder.vercel.app/api/*` still returns SPA HTML (expected); the app must keep using the absolute Railway API base.
 
 ---
 
@@ -131,13 +124,13 @@ After production smoke, Railway also has **Prod Smoke Survey** (+1 survey, +1 re
 | CORS preflight from Vercel origin | **PASS** |
 | File upload (`/api/upload`) | **PASS** |
 | Data after service restart | **PASS** (surveys still present) |
-| Frontend end-to-end in browser against API | **BLOCKED** until `VITE_API_URL` redeploy |
+| Frontend end-to-end in browser against API | **PASS** — see final audit report |
 
 ---
 
 ## 9. Remaining blockers
 
-1. **Vercel authentication** — set `VITE_API_URL` and redeploy frontend (required for the live site to talk to Railway).  
+1. **Security:** unauthenticated published `GET /api/surveys/:id` leaks full survey JSON — fix before treating as internet-hardened (details in `docs/FINAL_PRODUCTION_AUDIT_REPORT.md`).  
 2. Optional: re-enable GitHub→Railway auto-deploy with root directory `server/` and no competing bad healthchecks.  
 3. Optional SMTP for password-reset capability.  
 4. No recoverable **pre-Phase-4 / upstream Postgres** dataset was found; if you have a hosted Postgres URL or non-empty dump, provide it for a second-pass import.
@@ -151,9 +144,11 @@ After production smoke, Railway also has **Prod Smoke Survey** (+1 survey, +1 re
 | Preserve all recoverable existing data | **Done** (Phase 4 MySQL → Railway; source untouched) |
 | Production MySQL + API | **Done** and verified |
 | Persistent uploads volume | **Done** and upload-tested |
-| Frontend fully wired | **Pending your Vercel login + env + redeploy** |
+| Frontend fully wired | **Done** — production bundle uses Railway `/api` |
 
-Backend URL to use for `VITE_API_URL`:
+Full audit: `docs/FINAL_PRODUCTION_AUDIT_REPORT.md`.
+
+Backend URL (already baked into production frontend):
 
 ```text
 https://api-production-ea2740da.up.railway.app/api

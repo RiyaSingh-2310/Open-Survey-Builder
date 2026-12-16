@@ -123,4 +123,24 @@ describe('auth security', () => {
     expect(lastResponse?.status).toBe(429);
     expect(lastResponse?.body.message).toBe('Too many requests');
   });
+
+  it('uses forwarded client identity for rate limiting when trust proxy headers are present', async () => {
+    const { resetRateLimitBuckets } = await import('../src/middleware/rate-limit.js');
+    resetRateLimitBuckets();
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null as never);
+
+    let lastResponse;
+
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      lastResponse = await request(app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.50')
+        .send({
+          email: 'nobody@example.com',
+          password: 'wrong-password',
+        });
+    }
+
+    expect(lastResponse?.status).toBe(429);
+  });
 });

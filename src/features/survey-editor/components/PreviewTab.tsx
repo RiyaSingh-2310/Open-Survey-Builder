@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Link } from "lucide-react";
 import { useIsMobile } from '@/hooks/use-mobile';
 import { getGridColumns } from '@/lib/utils';
+import { getSafeHttpUrl } from '@/lib/safe-url';
 
 interface PreviewTabProps {
   survey: Survey;
@@ -286,10 +287,12 @@ const PreviewTab: React.FC<PreviewTabProps> = ({ survey }) => {
               </div>
             )}
 
-            {question.figmaPrototypeUrl && (
+            {(() => {
+              const safeFigmaUrl = getSafeHttpUrl(question.figmaPrototypeUrl);
+              return safeFigmaUrl ? (
               <div className="mb-4">
                 <a 
-                  href={question.figmaPrototypeUrl} 
+                  href={safeFigmaUrl} 
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="text-sm text-abyss underline flex items-center gap-1"
@@ -297,7 +300,8 @@ const PreviewTab: React.FC<PreviewTabProps> = ({ survey }) => {
                   <Link size={14} /> View Figma prototype
                 </a>
               </div>
-            )}
+              ) : null;
+            })()}
 
             {renderQuestionInput(question)}
           </div>

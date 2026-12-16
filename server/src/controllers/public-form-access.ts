@@ -1,8 +1,11 @@
 import type { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import {
   createPublicFormAccessToken,
   isSurveyPasswordProtected,
+  prepareSurveySettingsForStorage,
+  settingsNeedLegacyPasswordUpgrade,
   verifyPublicFormPassword,
 } from '../lib/public-form-access.js';
 
@@ -34,6 +37,48 @@ export const unlockPublicForm = async (req: Request, res: Response) => {
 
     if (!isValidPassword) {
       return res.status(401).json({ message: 'Incorrect password' });
+    }
+
+    // Best-effort upgrade of legacy plaintext form passwords after a successful unlock.
+    if (settingsNeedLegacyPasswordUpgrade(survey.settings)) {
+      try {
+        const existingSettings = (
+          survey.settings
+          && typeof survey.settings === 'object'
+          && !Array.isArray(survey.settings)
+        ) ? survey.settings as Record<string, unknown> : {};
+        const existingAccess = (
+          existingSettings.access
+          && typeof existingSettings.access === 'object'
+          && !Array.isArray(existingSettings.access)
+        ) ? existingSettings.access as Record<string, unknown> : {};
+        const existingProtection = (
+          existingAccess.passwordProtection
+          && typeof existingAccess.passwordProtection === 'object'
+          && !Array.isArray(existingAccess.passwordProtection)
+        ) ? existingAccess.passwordProtection as Record<string, unknown> : {};
+
+        const upgradedSettings = await prepareSurveySettingsForStorage(survey.settings, {
+          ...existingSettings,
+          access: {
+            ...existingAccess,
+            passwordProtection: {
+              ...existingProtection,
+              enabled: true,
+              password,
+            },
+          },
+        });
+
+        await prisma.survey.update({
+          where: { id: survey.id },
+          data: {
+            settings: upgradedSettings as Prisma.InputJsonValue,
+          },
+        });
+      } catch (upgradeError) {
+        logControllerError('publicFormAccess.legacyPasswordUpgrade', upgradeError);
+      }
     }
 
     return res.json({

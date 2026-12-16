@@ -70,6 +70,8 @@ import { config } from './config.js';
 
 export const app = express();
 app.disable('x-powered-by');
+// Railway (and most reverse proxies) set X-Forwarded-For; required for accurate rate-limit keys.
+app.set('trust proxy', 1);
 
 const authRateLimit = createRateLimitMiddleware({
   keyPrefix: 'auth',
@@ -156,7 +158,7 @@ app.post('/api/surveys/public/:publicCode/insights', publicWriteRateLimit, track
 app.get('/api/surveys/public/:publicCode', getSurveyByPublicCode);
 app.post('/api/surveys', auth, createSurvey);
 
-app.get('/api/surveys/:id', optionalAuth, getSurveyById);
+app.get('/api/surveys/:id', auth, getSurveyById);
 app.put('/api/surveys/:id', auth, updateSurvey);
 app.delete('/api/surveys/:id', auth, deleteSurvey);
 app.get('/api/surveys/:surveyId/insights', auth, getSurveyInsights);

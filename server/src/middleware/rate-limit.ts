@@ -14,7 +14,22 @@ interface RateLimitBucket {
 
 const buckets = new Map<string, RateLimitBucket>();
 
-const getClientKey = (req: Request) => req.ip || req.socket.remoteAddress || 'unknown';
+const getClientKey = (req: Request) => {
+  // Prefer Express-resolved client IP (honors trust proxy). Fall back safely.
+  const forwarded = req.headers['x-forwarded-for'];
+  const forwardedIp = typeof forwarded === 'string'
+    ? forwarded.split(',')[0]?.trim()
+    : Array.isArray(forwarded)
+      ? forwarded[0]?.trim()
+      : undefined;
+
+  return req.ip || forwardedIp || req.socket.remoteAddress || 'unknown';
+};
+
+/** Test helper — clears in-memory buckets between rate-limit cases. */
+export const resetRateLimitBuckets = () => {
+  buckets.clear();
+};
 
 export const createRateLimitMiddleware = ({
   keyPrefix,

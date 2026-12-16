@@ -4,6 +4,7 @@ import { Question } from '@/types/survey';
 import { QuestionRenderer } from './QuestionRenderer';
 import { QuestionMedia } from './QuestionMedia';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { getSafeHttpUrl } from '@/lib/safe-url';
 
 interface QuestionItemProps {
   question: Question;
@@ -23,6 +24,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   onRecordingComplete
 }) => {
   const isMobile = useIsMobile();
+  const safeFigmaUrl = getSafeHttpUrl(question.figmaPrototypeUrl);
   
   return (
     <div className={`mb-6 pb-6 border-b border-ice last:border-b-0 ${isMobile ? 'px-2' : ''}`}>
@@ -43,9 +45,9 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
 
       <QuestionMedia media={question.media} />
 
-      {question.figmaPrototypeUrl && (
+      {safeFigmaUrl && (
         <p className="text-sm text-blue-600 mt-2 mb-4 break-words">
-          <a href={question.figmaPrototypeUrl} target="_blank" rel="noopener noreferrer" 
+          <a href={safeFigmaUrl} target="_blank" rel="noopener noreferrer" 
              className="inline-block max-w-full overflow-hidden text-ellipsis">
             View Figma Prototype
           </a>

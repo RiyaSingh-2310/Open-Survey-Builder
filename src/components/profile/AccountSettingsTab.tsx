@@ -56,8 +56,8 @@ const AccountSettingsTab = () => {
       toast("Passwords don't match.");
       return;
     }
-    if (password.length < 6) {
-      toast('Password must be at least 6 characters.');
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      toast('Password must be at least 8 characters and include a letter and a number.');
       return;
     }
     try {

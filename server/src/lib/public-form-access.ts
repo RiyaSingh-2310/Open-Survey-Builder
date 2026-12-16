@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -13,6 +14,7 @@ type JsonRecord = Record<string, unknown>;
 
 const PUBLIC_FORM_ACCESS_SCOPE = 'public-form-access';
 export const PUBLIC_FORM_ACCESS_HEADER = 'x-form-access-token';
+const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$/;
 
 const isJsonRecord = (value: unknown): value is JsonRecord => (
   typeof value === 'object' &&
@@ -42,6 +44,42 @@ const getPasswordProtectionRecord = (settings: JsonRecord | undefined): JsonReco
   return isJsonRecord(passwordProtection) ? passwordProtection : undefined;
 };
 
+const readTrimmedString = (value: unknown) => (
+  typeof value === 'string' ? value.trim() : ''
+);
+
+const looksLikeBcryptHash = (value: string) => BCRYPT_HASH_PATTERN.test(value);
+
+const safeEqualStrings = (left: string, right: string) => {
+  const leftBuffer = Buffer.from(left);
+  const rightBuffer = Buffer.from(right);
+
+  if (leftBuffer.length !== rightBuffer.length) {
+    return false;
+  }
+
+  return timingSafeEqual(leftBuffer, rightBuffer);
+};
+
+const getLegacyPlainPassword = (passwordProtection: JsonRecord | undefined) => {
+  const legacyPassword = readTrimmedString(passwordProtection?.password);
+  if (legacyPassword) {
+    return legacyPassword;
+  }
+
+  const maybePlainHash = readTrimmedString(passwordProtection?.passwordHash);
+  if (maybePlainHash && !looksLikeBcryptHash(maybePlainHash)) {
+    return maybePlainHash;
+  }
+
+  return '';
+};
+
+const hasStoredFormPassword = (passwordProtection: JsonRecord | undefined) => {
+  const passwordHash = readTrimmedString(passwordProtection?.passwordHash);
+  return Boolean(passwordHash || getLegacyPlainPassword(passwordProtection));
+};
+
 export const prepareSurveySettingsForStorage = async (
   existingSettings: unknown,
   incomingSettings: unknown,
@@ -58,12 +96,9 @@ export const prepareSurveySettingsForStorage = async (
   }
 
   const existingPasswordProtection = getPasswordProtectionRecord(getSettingsRecord(existingSettings));
-  const plainPassword = typeof passwordProtection.password === 'string'
-    ? passwordProtection.password.trim()
-    : '';
-  const existingPasswordHash = typeof existingPasswordProtection?.passwordHash === 'string'
-    ? existingPasswordProtection.passwordHash
-    : '';
+  const plainPassword = readTrimmedString(passwordProtection.password);
+  const existingPasswordHash = readTrimmedString(existingPasswordProtection?.passwordHash);
+  const existingLegacyPassword = getLegacyPlainPassword(existingPasswordProtection);
 
   delete passwordProtection.password;
   delete passwordProtection.hasPassword;
@@ -78,14 +113,24 @@ export const prepareSurveySettingsForStorage = async (
     return nextSettings;
   }
 
-  if (typeof passwordProtection.passwordHash !== 'string' || passwordProtection.passwordHash.trim().length === 0) {
-    if (existingPasswordHash) {
-      passwordProtection.passwordHash = existingPasswordHash;
-    } else {
-      delete passwordProtection.passwordHash;
-    }
+  if (existingPasswordHash && looksLikeBcryptHash(existingPasswordHash)) {
+    passwordProtection.passwordHash = existingPasswordHash;
+    return nextSettings;
   }
 
+  if (existingLegacyPassword) {
+    // Compatibility upgrade: hash previously stored plaintext without requiring re-entry.
+    passwordProtection.passwordHash = await bcrypt.hash(existingLegacyPassword, 10);
+    return nextSettings;
+  }
+
+  const incomingHash = readTrimmedString(passwordProtection.passwordHash);
+  if (incomingHash && looksLikeBcryptHash(incomingHash)) {
+    passwordProtection.passwordHash = incomingHash;
+    return nextSettings;
+  }
+
+  delete passwordProtection.passwordHash;
   return nextSettings;
 };
 
@@ -111,8 +156,7 @@ export const sanitizeSurveyForClient = <T extends Record<string, unknown>>(
     const passwordProtection = getPasswordProtectionRecord(settings);
 
     if (passwordProtection) {
-      const hasPassword = typeof passwordProtection.passwordHash === 'string'
-        && passwordProtection.passwordHash.trim().length > 0;
+      const hasPassword = hasStoredFormPassword(passwordProtection);
       delete passwordProtection.passwordHash;
       delete passwordProtection.password;
       passwordProtection.hasPassword = hasPassword;
@@ -136,9 +180,22 @@ export const isSurveyPasswordProtected = (survey: { settings?: unknown }) => {
 
   return Boolean(
     passwordProtection?.enabled
-    && typeof passwordProtection.passwordHash === 'string'
-    && passwordProtection.passwordHash.trim().length > 0,
+    && hasStoredFormPassword(passwordProtection),
   );
+};
+
+export const settingsNeedLegacyPasswordUpgrade = (settings: unknown) => {
+  const passwordProtection = getPasswordProtectionRecord(getSettingsRecord(settings));
+  if (!passwordProtection?.enabled) {
+    return false;
+  }
+
+  const passwordHash = readTrimmedString(passwordProtection.passwordHash);
+  if (passwordHash && looksLikeBcryptHash(passwordHash)) {
+    return false;
+  }
+
+  return hasStoredFormPassword(passwordProtection);
 };
 
 export const createPublicFormAccessToken = (surveyId: string, publicCode: string) => (
@@ -191,13 +248,17 @@ export const verifyPublicFormPassword = async (
   password: string,
 ) => {
   const passwordProtection = getPasswordProtectionRecord(getSettingsRecord(survey));
-  const passwordHash = typeof passwordProtection?.passwordHash === 'string'
-    ? passwordProtection.passwordHash
-    : '';
+  const passwordHash = readTrimmedString(passwordProtection?.passwordHash);
+  const legacyPlainPassword = getLegacyPlainPassword(passwordProtection);
+  const candidate = typeof password === 'string' ? password : '';
 
-  if (!passwordHash) {
-    return false;
+  if (passwordHash && looksLikeBcryptHash(passwordHash)) {
+    return bcrypt.compare(candidate, passwordHash);
   }
 
-  return bcrypt.compare(password, passwordHash);
+  if (legacyPlainPassword) {
+    return safeEqualStrings(candidate, legacyPlainPassword);
+  }
+
+  return false;
 };

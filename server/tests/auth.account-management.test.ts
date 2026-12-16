@@ -105,7 +105,7 @@ describe('auth account management', () => {
       .set('Authorization', bearer)
       .send({
         currentPassword: 'wrong-password',
-        password: 'new-password',
+        password: 'new-password1',
       });
 
     expect(res.status).toBe(401);

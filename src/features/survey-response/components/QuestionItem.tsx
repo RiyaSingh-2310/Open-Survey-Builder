@@ -4,6 +4,7 @@ import { AnswerValue, Question } from '@/types/survey';
 import { QuestionRenderer } from './QuestionRenderer';
 import { QuestionMedia } from './QuestionMedia';
 import { isContentBlock } from '@/features/survey-editor/lib/editor-blocks';
+import { getSafeHttpUrl } from '@/lib/safe-url';
 
 interface QuestionItemProps {
   question: Question;
@@ -23,6 +24,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   onRecordingComplete
 }) => {
   const isContent = isContentBlock(question);
+  const safeFigmaUrl = getSafeHttpUrl(question.figmaPrototypeUrl);
   
   return (
     <div className="py-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -46,10 +48,10 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
       <div className="space-y-6">
         <QuestionMedia media={question.media} />
 
-        {question.figmaPrototypeUrl && (
+        {safeFigmaUrl && (
           <div className="mt-4">
             <a 
-              href={question.figmaPrototypeUrl} 
+              href={safeFigmaUrl} 
               target="_blank" 
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 text-sm font-bold text-primary/60 hover:text-primary transition-colors uppercase tracking-widest"

@@ -130,7 +130,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-          minLength={6}
+          minLength={isSignUp ? 8 : 1}
         />
       </div>
       
@@ -144,7 +144,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
-            minLength={6}
+            minLength={8}
           />
         </div>
       )}

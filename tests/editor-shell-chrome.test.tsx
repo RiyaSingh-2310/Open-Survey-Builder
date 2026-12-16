@@ -1,12 +1,22 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { SurveyNavigationHeader } from '@/features/survey-editor/components/SurveyNavigationHeader';
 import { SurveySidebar } from '@/features/survey-editor/components/SurveySidebar';
 import type { Survey } from '@/types/survey';
+
+beforeAll(() => {
+  Object.defineProperty(globalThis, 'navigator', {
+    value: {
+      ...(globalThis.navigator || {}),
+      onLine: true,
+    },
+    configurable: true,
+  });
+});
 
 vi.mock('@/hooks/useSurveyData', () => ({
   useSurveyData: () => ({

@@ -64,6 +64,30 @@ describe('input validation', () => {
     expect(vi.mocked(prisma.user.create)).not.toHaveBeenCalled();
   });
 
+  it('rejects short or non-complex registration passwords', async () => {
+    const shortRes = await request(app)
+      .post('/api/auth/register')
+      .send({
+        email: 'user@example.com',
+        password: 'short1',
+        name: 'User',
+      });
+
+    expect(shortRes.status).toBe(400);
+    expect(vi.mocked(prisma.user.findUnique)).not.toHaveBeenCalled();
+
+    const lettersOnly = await request(app)
+      .post('/api/auth/register')
+      .send({
+        email: 'user@example.com',
+        password: 'passwordonly',
+        name: 'User',
+      });
+
+    expect(lettersOnly.status).toBe(400);
+    expect(vi.mocked(prisma.user.findUnique)).not.toHaveBeenCalled();
+  });
+
   it('rejects malformed login payloads before lookup', async () => {
     const res = await request(app)
       .post('/api/auth/login')
