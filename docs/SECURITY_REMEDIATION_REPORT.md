@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-16  
 **Scope:** Critical / High / Medium findings from `docs/FINAL_PRODUCTION_AUDIT_REPORT.md` §8 and the Security Review  
-**Status:** Backend deployed to Railway (deployment `143aa6ee-ebbe-484d-9fb4-bb550745314e`). Frontend deploy in progress via GitHub → Vercel.
+**Status:** **Deployed and verified** — Railway API `143aa6ee-ebbe-484d-9fb4-bb550745314e`; Vercel bundle `/assets/index-Q3vH144P.js` from commit `127d841`.
 
-Backend production verification for Critical/High checks: **PASS** (2026-12-16).
+Critical/High production checks: **PASS** (2026-12-16). See `docs/FINAL_PRODUCTION_AUDIT_REPORT.md`.
 
 ---
 
