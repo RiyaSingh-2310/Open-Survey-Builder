@@ -39,18 +39,20 @@ export const useSurveyResponseLogic = (surveyId?: string, draftKey?: string, pub
     }
   }, [effectiveDraftKey]);
 
+  // Do not put isStartingSession in the dependency array: setIsStartingSession(true)
+  // would re-run this effect, cancel the in-flight request via cleanup (active=false),
+  // skip the follow-up run (because isStartingSession is true), and never clear the flag.
   useEffect(() => {
-    if (!surveyId || responseId || isStartingSession) {
+    if (!surveyId || responseId) {
       return;
     }
 
     let active = true;
+    setIsStartingSession(true);
+    setSessionError(null);
 
     const startResponseSession = async () => {
       try {
-        setIsStartingSession(true);
-        setSessionError(null);
-
         const session = await apiFetch(`/surveys/${surveyId}/response-session`, {
           method: 'POST',
           headers: buildPublicFormAccessHeaders(
@@ -85,12 +87,12 @@ export const useSurveyResponseLogic = (surveyId?: string, draftKey?: string, pub
       }
     };
 
-    startResponseSession();
+    void startResponseSession();
 
     return () => {
       active = false;
     };
-  }, [effectiveDraftKey, isStartingSession, publicCode, responseId, surveyId]);
+  }, [effectiveDraftKey, publicCode, responseId, surveyId]);
 
   const handleAnswerChange = useCallback((questionId: string, value: string | string[]) => {
     setAnswers((prev) => {

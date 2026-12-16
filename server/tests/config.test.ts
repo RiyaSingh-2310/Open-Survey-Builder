@@ -7,7 +7,7 @@ describe('config', () => {
   it('requires a jwt secret', () => {
     expect(() => createConfig({
       PORT: '3001',
-      DATABASE_URL: 'postgresql://db',
+      DATABASE_URL: 'mysql://db',
     })).toThrow('JWT_SECRET is required');
   });
 
@@ -21,14 +21,14 @@ describe('config', () => {
   it('builds a production-safe config from explicit env', () => {
     const config = createConfig({
       PORT: '3001',
-      DATABASE_URL: 'postgresql://db',
+      DATABASE_URL: 'mysql://db',
       JWT_SECRET: 'this-is-a-long-production-jwt-secret-value',
       FRONTEND_URL: 'https://app.example.com',
       NODE_ENV: 'production',
     });
 
     expect(config.port).toBe('3001');
-    expect(config.databaseUrl).toBe('postgresql://db');
+    expect(config.databaseUrl).toBe('mysql://db');
     expect(config.jwtSecret).toBe('this-is-a-long-production-jwt-secret-value');
     expect(config.allowedOrigins).toEqual(['https://app.example.com']);
   });
@@ -36,7 +36,7 @@ describe('config', () => {
   it('rejects weak placeholder jwt secrets in production', () => {
     expect(() => createConfig({
       PORT: '3001',
-      DATABASE_URL: 'postgresql://db',
+      DATABASE_URL: 'mysql://db',
       JWT_SECRET: 'your-super-secret-jwt-key-replace-in-production',
       NODE_ENV: 'production',
     })).toThrow('JWT_SECRET must be at least 32 characters long and not use a known placeholder in production');

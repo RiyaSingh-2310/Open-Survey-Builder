@@ -33,10 +33,12 @@ describe('system capabilities', () => {
       RECAPTCHA_ENABLED: '1',
     });
 
+    // Google / payment / reCAPTCHA remain hard-disabled until real integrations ship.
     expect(capabilities.googleAuth.enabled).toBe(false);
-    expect(capabilities.passwordReset.enabled).toBe(false);
     expect(capabilities.payment.enabled).toBe(false);
     expect(capabilities.recaptcha.enabled).toBe(false);
+    // Password reset is implemented and follows PASSWORD_RESET_ENABLED / SMTP.
+    expect(capabilities.passwordReset.enabled).toBe(true);
     expect(capabilities.twoFactor).toEqual({
       enabled: false,
       reason: 'TOTP is not deployed',

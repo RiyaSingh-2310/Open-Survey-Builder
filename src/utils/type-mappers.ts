@@ -91,7 +91,7 @@ export function surveyToDbSurvey(survey: Survey): Partial<DbSurvey> {
     name: survey.title,
     description: survey.description,
     is_published: survey.isPublished,
-    // Cast questions to Json as it's stored as JSONB in the database
+    // Cast questions to Json as it's stored as JSON in the database
     questions: survey.questions as unknown as Json,
     folder_id: survey.folderId,
     team_id: survey.teamId,
@@ -139,7 +139,7 @@ export function surveyResponseToDbSurveyResponse(response: SurveyResponse): Part
   return {
     id: response.id,
     survey_id: response.surveyId,
-    // Cast answers to Json as it's stored as JSONB in the database
+    // Cast answers to Json as it's stored as JSON in the database
     answers: response.answers as unknown as Json,
     submitted_at: response.submittedAt
   };

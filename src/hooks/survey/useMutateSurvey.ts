@@ -46,7 +46,15 @@ export function useMutateSurvey() {
   });
 
   const updateSurvey = useMutation({
-    mutationFn: async ({ surveyId, updates }: { surveyId: string; updates: Partial<Survey> & Record<string, unknown> }) => {
+    mutationFn: async ({
+      surveyId,
+      updates,
+    }: {
+      surveyId: string;
+      updates: Partial<Survey> & Record<string, unknown>;
+      includeAssociations?: boolean;
+      skipInvalidation?: boolean;
+    }) => {
       debugLog(`Updating survey with ID: ${surveyId}`, updates);
 
       return apiFetch(`/surveys/${surveyId}`, {
@@ -55,6 +63,9 @@ export function useMutateSurvey() {
       }) as Promise<DbSurvey>;
     },
     onSuccess: (_, variables) => {
+      if (variables.skipInvalidation) {
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ['surveys'] });
       queryClient.invalidateQueries({ queryKey: ['survey', variables.surveyId] });
     },

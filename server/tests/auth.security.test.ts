@@ -16,6 +16,7 @@ vi.mock('../src/prisma.js', () => ({
     user: {
       findUnique: vi.fn(),
       create: vi.fn(),
+      count: vi.fn(),
     },
   },
 }));
@@ -61,6 +62,8 @@ describe('auth security', () => {
 
   it('creates new accounts as pending', async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null as never);
+    // Existing users → subsequent registrations stay pending (first user becomes admin).
+    vi.mocked(prisma.user.count).mockResolvedValue(1 as never);
     vi.mocked(prisma.user.create).mockResolvedValue({
       ...mockUser,
       email: 'new@example.com',

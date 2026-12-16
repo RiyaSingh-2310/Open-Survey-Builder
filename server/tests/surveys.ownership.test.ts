@@ -111,6 +111,14 @@ describe('survey ownership validation', () => {
           },
         ],
       },
+      include: {
+        team: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
   });

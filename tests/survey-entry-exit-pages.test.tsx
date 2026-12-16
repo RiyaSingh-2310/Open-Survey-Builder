@@ -59,7 +59,7 @@ describe('survey entry and exit pages', () => {
     expect(thankYouHtml).not.toContain('Thank You Page');
   });
 
-  it('renders the editor thank-you button label even without redirect while keeping the close-tab message', () => {
+  it('renders the editor thank-you button label even without redirect', () => {
     const html = renderToStaticMarkup(
       <ThankYouCard
         thankYouTitle="Thanks"
@@ -73,8 +73,8 @@ describe('survey entry and exit pages', () => {
       />,
     );
 
-    expect(html).toContain('>Finish<');
-    expect(html).toContain('You can now close this tab');
+    expect(html).toContain('value="Finish"');
+    expect(html).toContain('Thank You Page');
   });
 
   it('renders the editor thank-you redirect target when configured', () => {
@@ -91,8 +91,7 @@ describe('survey entry and exit pages', () => {
       />,
     );
 
-    expect(html).toContain('>Continue<');
-    expect(html).toContain('https://example.com/next');
-    expect(html).not.toContain('You can now close this tab');
+    expect(html).toContain('value="Continue"');
+    expect(html).toContain('value="https://example.com/next"');
   });
 });

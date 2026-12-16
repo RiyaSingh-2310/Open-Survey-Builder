@@ -14,10 +14,10 @@ describe('editor save status wiring', () => {
     expect(editorSource).not.toContain('statusText={getStatusText()}');
   });
 
-  it('does not expose a dead statusText prop on the survey navigation header', () => {
+  it('keeps an optional statusText override on the survey navigation header', () => {
     const headerSource = readFileSync(headerPath, 'utf8');
 
-    expect(headerSource).not.toContain('statusText?: string | null;');
-    expect(headerSource).not.toContain('statusText\n');
+    expect(headerSource).toContain('statusText?: string | null;');
+    expect(headerSource).toContain('if (statusText) return statusText;');
   });
 });

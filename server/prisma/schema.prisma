@@ -1,39 +1,42 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
+//
+// Migrated from PostgreSQL to MySQL. Long-form String fields use @db.Text
+// because MySQL defaults Prisma String to VARCHAR(191).
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
 }
 
 model User {
   id                 String   @id @default(uuid())
   email              String   @unique
-  passwordHash       String
+  passwordHash       String   @db.Text
   name               String?
-  avatarUrl          String?
-  emailNotifications Boolean @default(true)
-  marketingEmails    Boolean @default(false)
+  avatarUrl          String?  @db.Text
+  emailNotifications Boolean  @default(true)
+  marketingEmails    Boolean  @default(false)
   status             String   @default("pending") // "pending", "approved", "rejected"
   role               String   @default("user") // "user", "admin"
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  teams              TeamMember[]
-  surveys            Survey[]
-  folders            Folder[]
-  responses          SurveyResponse[] @relation("Participant")
-  customDomains      CustomDomain[]
+  teams               TeamMember[]
+  surveys             Survey[]
+  folders             Folder[]
+  responses           SurveyResponse[]      @relation("Participant")
+  customDomains       CustomDomain[]
   passwordResetTokens PasswordResetToken[]
 }
 
 model Team {
   id          String   @id @default(uuid())
   name        String
-  description String?
+  description String?  @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -71,30 +74,30 @@ model Folder {
 }
 
 model Survey {
-  id          String    @id @default(uuid())
+  id          String  @id @default(uuid())
   name        String
-  description String?
-  questions   Json      @default("[]")
-  isPublished Boolean   @default(false)
-  order       Int?      @default(0)
-  publicCode  String?   @unique
+  description String? @db.Text
+  questions   Json    @default("[]")
+  isPublished Boolean @default(false)
+  order       Int?    @default(0)
+  publicCode  String? @unique
   folderId    String?
   teamId      String?
   userId      String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Welcome page fields
   welcomeTitle        String?
-  welcomeMessage      String?
-  welcomeInstructions String?
+  welcomeMessage      String? @db.Text
+  welcomeInstructions String? @db.Text
   welcomeButtonText   String?
 
   // Thank you page fields
   thankYouTitle      String?
-  thankYouMessage    String?
+  thankYouMessage    String? @db.Text
   thankYouButtonText String?
-  redirectUrl        String?
+  redirectUrl        String? @db.Text
 
   // Recording settings
   recordingEnabled  Boolean @default(false)
@@ -135,8 +138,8 @@ model SurveyResponse {
   purgeAfter       DateTime?
   metadata         Json?     @default("{}")
 
-  survey      Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  participant User?  @relation("Participant", fields: [participantId], references: [id])
+  survey      Survey               @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  participant User?                @relation("Participant", fields: [participantId], references: [id])
   recordings  QuestionRecording[]
 }
 
@@ -144,7 +147,7 @@ model QuestionRecording {
   id              String   @id @default(uuid())
   responseId      String
   questionId      String
-  recordingUrl    String
+  recordingUrl    String   @db.Text
   recordingType   String   @default("screen-webcam")
   fileFormat      String   @default("webm")
   durationSeconds Int?
@@ -160,7 +163,7 @@ model ResponseDeletion {
   participantId    String?
   participantEmail String?
   deletedBy        String?
-  deletionReason   String?
+  deletionReason   String?  @db.Text
   responsesCount   Int
   deletedAt        DateTime @default(now())
   responsesBackup  Json?
@@ -182,12 +185,12 @@ model TeamInvitation {
 }
 
 model SurveyRevision {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   surveyId   String
   snapshot   Json
   label      String?
   restoredAt DateTime?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
 
   survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
 }
@@ -206,33 +209,33 @@ model SurveyInsightEvent {
 }
 
 model CustomDomain {
-  id                String      @id @default(uuid())
+  id                String    @id @default(uuid())
   userId            String?
-  host              String      @unique
-  status            String      @default("pending")
+  host              String    @unique
+  status            String    @default("pending")
   verificationToken String
   verifiedAt        DateTime?
-  sslStatus         String      @default("pending")
-  faviconUrl        String?
-  metadata          Json        @default("{}")
-  headCode          String?
-  bodyCode          String?
+  sslStatus         String    @default("pending")
+  faviconUrl        String?   @db.Text
+  metadata          Json      @default("{}")
+  headCode          String?   @db.Text
+  bodyCode          String?   @db.Text
   brandName         String?
-  removeBranding    Boolean     @default(false)
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  removeBranding    Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   user   User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   routes DomainRoute[]
 }
 
 model PasswordResetToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  token     String   @unique
+  token     String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -33,14 +33,9 @@ export const ThankYouPage: React.FC<Props> = ({
           >
             {thankYouButtonText || "Go to site"}
           </a>
-        ) : thankYouButtonText ? (
-          <button
-            className="inline-block rounded-md bg-abyss px-4 py-2 text-white opacity-60 cursor-not-allowed"
-            disabled
-          >
-            {thankYouButtonText}
-          </button>
-        ) : null}
+        ) : (
+          <p className="text-sm text-muted-foreground">You can now close this tab</p>
+        )}
       </CardContent>
     </Card>
   );

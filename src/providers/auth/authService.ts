@@ -172,6 +172,19 @@ export async function refreshSession() {
 }
 
 export async function signInWithGoogle() {
+  const { fetchCapabilities, getCapabilityReason, isCapabilityEnabled } = await import(
+    '@/hooks/useCapabilities'
+  );
+
+  const capabilities = await fetchCapabilities();
+  if (!isCapabilityEnabled('googleAuth', capabilities)) {
+    const message =
+      getCapabilityReason('googleAuth', capabilities)
+      || 'Google sign-in is not available in the current backend';
+    toast.error(message);
+    throw new Error(message);
+  }
+
   const message = 'Google sign-in is not available in the current backend';
   toast.error(message);
   throw new Error(message);

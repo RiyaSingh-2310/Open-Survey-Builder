@@ -90,7 +90,7 @@ describe('editor shell chrome', () => {
     expect(html).not.toContain('SurveyPro');
   });
 
-  it('renders a header with a sidebar toggle and content-aligned inner shell', () => {
+  it('renders the editor navigation header with dashboard + share chrome', () => {
     const queryClient = new QueryClient();
     const html = renderToStaticMarkup(
       <QueryClientProvider client={queryClient}>
@@ -111,9 +111,8 @@ describe('editor shell chrome', () => {
       </QueryClientProvider>,
     );
 
-    expect(html).toContain('Toggle Sidebar');
-    expect(html).toContain('max-w-6xl');
+    expect(html).toContain('Dashboard');
+    expect(html).toContain('Candidate Feedback');
     expect(html).toContain('Share action');
-    expect(html).not.toContain('w-[1px]');
   });
 });

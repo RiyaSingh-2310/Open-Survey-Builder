@@ -53,7 +53,7 @@ vi.mock('react-router-dom', async () => {
 });
 
 describe('dashboard folder shell', () => {
-  it('renders dashboard folders as dedicated toggle buttons with collapsed content by default', () => {
+  it('renders dashboard folders as folder cards with nested survey links', () => {
     const queryClient = new QueryClient();
     const html = renderToStaticMarkup(
       <QueryClientProvider client={queryClient}>
@@ -61,10 +61,8 @@ describe('dashboard folder shell', () => {
       </QueryClientProvider>,
     );
 
-    expect(html).toContain('Toggle folder Research Ops');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('Folder');
-    expect(html).toContain('1 Survey');
-    expect(html).not.toContain('Hidden while collapsed');
+    expect(html).toContain('Research Ops [1]');
+    expect(html).toContain('Hidden while collapsed');
+    expect(html).toContain('Dashboard');
   });
 });

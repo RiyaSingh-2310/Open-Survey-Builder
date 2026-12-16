@@ -1,9 +1,10 @@
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import PrismaPkg from '@prisma/client';
 
 import { createMockSurveyFixture } from './mock-survey-fixture.mjs';
+import { parseMysqlDatabaseUrl } from './mysql-url.mjs';
 
 const { PrismaClient } = PrismaPkg;
 
@@ -17,7 +18,7 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL is required to seed mock survey data.');
 }
 
-const adapter = new PrismaPg({ connectionString: databaseUrl });
+const adapter = new PrismaMariaDb(parseMysqlDatabaseUrl(databaseUrl));
 const prisma = new PrismaClient({ adapter });
 const fixture = createMockSurveyFixture();
 

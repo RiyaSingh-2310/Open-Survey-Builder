@@ -63,8 +63,11 @@ describe('type-mappers', () => {
       isPublished: true,
       folderId: 'f1',
       teamId: 't1',
+      teamName: undefined,
       publicCode: 'abc',
+      order: undefined,
       createdAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: undefined,
       welcomeTitle: 'Welcome',
       welcomeMessage: 'Msg',
       welcomeInstructions: 'Instr',
@@ -72,7 +75,9 @@ describe('type-mappers', () => {
       thankYouTitle: 'Thanks',
       thankYouMessage: 'Bye',
       thankYouButtonText: 'Finish',
-      redirectUrl: 'https://example.com'
+      redirectUrl: 'https://example.com',
+      recordingEnabled: false,
+      recordingRequired: false,
     });
   });
 

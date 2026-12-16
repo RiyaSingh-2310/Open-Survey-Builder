@@ -16,8 +16,9 @@ describe('move survey association updates', () => {
   it('sends cross-folder drag moves with association updates enabled', () => {
     const source = readFileSync(surveyDataPath, 'utf8');
 
-    expect(source).toContain('folderId: change.folderId');
-    expect(source).toContain('includeAssociations: change.includeAssociations');
+    expect(source).toContain('targetFolderId');
+    expect(source).toContain('folderId: nextFolderId');
+    expect(source).toContain('includeAssociations: true');
     expect(source).toContain('skipInvalidation: true');
   });
 });

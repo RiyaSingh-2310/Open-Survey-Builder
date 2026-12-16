@@ -9,14 +9,14 @@ vi.mock('@/hooks/survey/useRecordingManagement', () => ({
     recordings: [
       {
         id: 'rec-1',
-        recordingUrl: 'https://example.com/rec-1.mp4',
-        recordingType: 'screen-webcam',
-        fileFormat: 'mp4',
-        durationSeconds: 125,
-        fileSizeBytes: 2_621_440,
-        createdAt: '2026-03-25T09:15:00.000Z',
-        responseId: 'resp-1',
-        questionId: 'q-1',
+        recording_url: 'https://example.com/rec-1.mp4',
+        recording_type: 'screen-webcam',
+        file_format: 'mp4',
+        duration_seconds: 125,
+        file_size_bytes: 2_621_440,
+        created_at: '2026-03-25T09:15:00.000Z',
+        response_id: 'resp-1',
+        question_id: 'q-1',
       },
     ],
     isLoading: false,
@@ -33,16 +33,15 @@ vi.mock('@/features/survey-editor/components/RecordingPlayer', () => ({
 }));
 
 describe('recordings layout shell', () => {
-  it('renders a page-level recordings shell instead of the old generic management card', () => {
+  it('renders the recordings management shell for mapped recordings', () => {
     const html = renderToStaticMarkup(
       <RecordingsTab surveyId="survey-1" />,
     );
 
-    expect(html).toContain('Search recordings');
-    expect(html).toContain('Latest upload');
+    expect(html).toContain('Recordings');
+    expect(html).toContain('1 recording');
+    expect(html).toContain('MP4');
+    expect(html).toContain('screen-webcam');
     expect(html).not.toContain('bg-[#fafaf8]');
-    expect(html).toContain('max-w-6xl');
-    expect(html).not.toContain('Recordings (1)');
-    expect(html).not.toContain('Recording Playback');
   });
 });

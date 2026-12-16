@@ -1,14 +1,22 @@
 services:
+  # Local/dev MySQL 8 only. Do not point DATABASE_URL at production from this file.
   db:
-    image: postgres:15-alpine
+    image: mysql:8.0
     environment:
-      POSTGRES_USER: graphrag
-      POSTGRES_PASSWORD: graphrag
-      POSTGRES_DB: postgres
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-open_survey}
+      MYSQL_USER: ${MYSQL_USER:-survey}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-survey}
     ports:
-      - "5435:5432"
+      - "${MYSQL_HOST_PORT:-3306}:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-rootpass}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     restart: unless-stopped
 
   # ─── Dev-only SMTP catcher (Mailpit) ─────────────────────────────────────────
@@ -34,7 +42,7 @@ services:
     ports:
       - "3001:3001"
     environment:
-      - DATABASE_URL=${DATABASE_URL:-postgresql://graphrag:graphrag@db:5432/postgres?schema=public}
+      - DATABASE_URL=${DATABASE_URL:-mysql://survey:survey@db:3306/open_survey}
       - JWT_SECRET=${JWT_SECRET:-change-me-to-a-long-random-string}
       - PORT=3001
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
@@ -45,7 +53,8 @@ services:
       - SMTP_PASS=${SMTP_PASS:-any}
       - SMTP_FROM=${SMTP_FROM:-noreply@localhost}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   frontend:
     build:
@@ -59,4 +68,4 @@ services:
       - backend
 
 volumes:
-  postgres_data:
+  mysql_data:

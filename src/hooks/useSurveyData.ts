@@ -15,35 +15,43 @@ export function useSurveyData() {
   const { createSurvey, deleteSurvey: deleteApiSurvey, updateSurvey } = useMutateSurvey();
   const { createFolder, deleteFolder: deleteApiFolder, updateFolder } = useMutateFolder();
 
-  const updateSurveyOrder = async (activeId: string, overId: string) => {
-    debugLog(`Moving survey ${activeId} to position of ${overId}`);
-    
-    // Find both surveys to determine if we're moving between folders
+  const updateSurveyOrder = async (
+    activeId: string,
+    overId?: string,
+    targetFolderId?: string | null,
+  ) => {
+    debugLog(`Moving survey ${activeId} to position of ${overId ?? 'folder target'}`);
+
     const activeSurvey = findSurveyById(activeId);
-    const overSurvey = findSurveyById(overId);
-    
     if (!activeSurvey) return;
-    
-    // If the over element is a survey and they have different folder assignments
-    // (or one has no folder), this is a folder change
-    if (overSurvey && activeSurvey.folderId !== overSurvey.folderId) {
+
+    const overSurvey = overId ? findSurveyById(overId) : null;
+    const nextFolderId =
+      targetFolderId !== undefined
+        ? targetFolderId
+        : (overSurvey ? overSurvey.folderId ?? null : undefined);
+
+    if (nextFolderId === undefined) {
+      queryClient.invalidateQueries({ queryKey: ['surveys'] });
+      return;
+    }
+
+    if ((activeSurvey.folderId ?? null) !== (nextFolderId ?? null)) {
       try {
-        // Update the survey's folder assignment
         await updateSurvey({
           surveyId: activeId,
-          updates: { 
-            folderId: overSurvey.folderId 
-          }
+          updates: {
+            folderId: nextFolderId,
+          },
+          includeAssociations: true,
+          skipInvalidation: true,
         });
-        
-        // Refresh data
+
         queryClient.invalidateQueries({ queryKey: ['surveys'] });
       } catch (error) {
         console.error("Error moving survey between folders:", error);
       }
     } else {
-      // For now, just refresh the data without changing order within folder
-      // We could implement more sophisticated ordering in the future
       queryClient.invalidateQueries({ queryKey: ['surveys'] });
     }
   };

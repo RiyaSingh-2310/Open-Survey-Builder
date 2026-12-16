@@ -97,7 +97,7 @@ export const RecordingManagement: React.FC<RecordingManagementProps> = ({
                       {recording.recording_type}
                     </span>
                     <span className="rounded-full border border-border/70 bg-muted/25 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      {recording.file_format.toUpperCase()}
+                      {(recording.file_format || 'file').toUpperCase()}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">

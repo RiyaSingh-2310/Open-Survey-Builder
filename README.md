@@ -1,6 +1,6 @@
 # Survey Builder
 
-A self-hosted, open-source form and survey builder for teams who want full control over their data. Built with a React frontend and a Node.js/Express backend backed by PostgreSQL.
+A self-hosted, open-source form and survey builder for teams who want full control over their data. Built with a React frontend and a Node.js/Express backend backed by MySQL.
 
 ## Features Showcase
 
@@ -69,8 +69,8 @@ A self-hosted, open-source form and survey builder for teams who want full contr
 |---|---|
 | Frontend | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, DND Kit |
 | Backend | Node.js, Express, Prisma ORM |
-| Database | PostgreSQL |
-| Auth | JWT (access + refresh tokens) |
+| Database | MySQL 8 |
+| Auth | JWT (24h access token) |
 | Email | Nodemailer (SMTP) |
 | Dev mail | Mailpit (local catcher) |
 
@@ -78,7 +78,7 @@ A self-hosted, open-source form and survey builder for teams who want full contr
 
 ## Running with Docker (recommended)
 
-The entire stack — Postgres, backend, and frontend — is defined in `docker-compose.yml`.
+The entire stack — MySQL, backend, and frontend — is defined in `docker-compose.yml`.
 
 ### 1. Environment variables
 
@@ -99,7 +99,7 @@ SMTP_PASS=<SMTP password>
 Optional overrides (defaults shown):
 
 ```env
-DATABASE_URL=postgresql://graphrag:graphrag@db:5432/postgres?schema=public
+DATABASE_URL=mysql://survey:survey@db:3306/open_survey
 FRONTEND_URL=http://localhost:3000
 VITE_API_URL=http://localhost:3001/api
 SMTP_HOST=smtp-relay.brevo.com
@@ -134,9 +134,11 @@ The first registered user is automatically given admin status and approved. Subs
 ### Prerequisites
 
 - Node.js 18+
-- PostgreSQL 14+
+- MySQL 8+
 
 ### Setup
+
+See [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md) for the full checklist. Short version:
 
 ```bash
 # Frontend dependencies
@@ -147,17 +149,19 @@ npm --prefix server install
 
 # Copy and configure environment
 cp .env.example .env
-# Set DATABASE_URL, JWT_SECRET, SMTP_* values
+# Set DATABASE_URL=mysql://..., JWT_SECRET, SMTP_* values
 
 # Run database migrations
-npx prisma migrate deploy --schema server/prisma/schema.prisma
+cd server && npx prisma migrate deploy && cd ..
 
-# Start frontend dev server (Vite, port 3000)
+# Start frontend dev server (Vite, port 8080)
 npm run dev
 
 # Start backend dev server (port 3001) — in a separate terminal
 npm --prefix server run dev
 ```
+
+Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · API: [docs/API.md](docs/API.md) · MySQL notes: [docs/MYSQL_MIGRATION.md](docs/MYSQL_MIGRATION.md)
 
 ---
 
