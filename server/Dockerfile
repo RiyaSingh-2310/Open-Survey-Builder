@@ -33,9 +33,13 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/dist ./dist
 
 ENV NODE_ENV=production
+ENV UPLOADS_DIR=/data/uploads
 
-USER appuser
+# Keep root for Railway volume mounts under /data/uploads (empty volumes are
+# root-owned at attach time). Create upload dirs before start.
+RUN mkdir -p /data/uploads/avatars /data/uploads/recordings \
+  && chown -R appuser:appgroup /data/uploads
 
 EXPOSE 3001
 
-CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]
+CMD ["sh", "-c", "mkdir -p \"${UPLOADS_DIR:-/data/uploads}/avatars\" \"${UPLOADS_DIR:-/data/uploads}/recordings\" && npx prisma migrate deploy && npm start"]
