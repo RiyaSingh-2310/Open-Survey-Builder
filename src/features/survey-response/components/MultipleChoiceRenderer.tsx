@@ -1,9 +1,8 @@
-
 import React from 'react';
 import { Question } from '@/types/survey';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
+import { normalizeQuestionOptions } from '@/lib/question-normalization';
 
 interface MultipleChoiceRendererProps {
   question: Question;
@@ -16,8 +15,8 @@ export const MultipleChoiceRenderer: React.FC<MultipleChoiceRendererProps> = ({
   value,
   onChange
 }) => {
-  const isMobile = useIsMobile();
   const badgeType = question.badgeType ?? 'letters';
+  const options = normalizeQuestionOptions(question.options, 'option');
 
   const getBadge = (index: number) => {
     if (badgeType === 'off') {
@@ -39,22 +38,22 @@ export const MultipleChoiceRenderer: React.FC<MultipleChoiceRendererProps> = ({
         onValueChange={onChange}
         className="grid grid-cols-1 gap-3"
       >
-        {question.options.map((option, index) => {
+        {options.map((option, index) => {
           const isSelected = value === option.id;
           const badge = getBadge(index);
 
           return (
-            <div key={option.id}>
+            <div key={option.id} className="relative">
               <label 
                 htmlFor={`response-${option.id}`}
                 className={cn(
-                  "group flex items-center p-4 rounded-2xl border transition-all cursor-pointer",
+                  "group relative flex items-center p-4 rounded-2xl border transition-all cursor-pointer",
                   isSelected 
                     ? "bg-primary/5 border-primary/20 ring-1 ring-primary/20" 
                     : "bg-muted/10 border-transparent hover:bg-muted/20 hover:border-border/50"
                 )}
               >
-                <div className="flex items-center gap-4 flex-1">
+                <div className="pointer-events-none flex items-center gap-4 flex-1">
                   {badge && (
                     <div className={cn(
                       "w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors",
@@ -91,13 +90,14 @@ export const MultipleChoiceRenderer: React.FC<MultipleChoiceRendererProps> = ({
                       </div>
                     )}
                   </div>
-
-                  <RadioGroupItem
-                    value={option.id}
-                    id={`response-${option.id}`}
-                    className="sr-only"
-                  />
                 </div>
+
+                <RadioGroupItem
+                  value={option.id}
+                  id={`response-${option.id}`}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  aria-label={option.text}
+                />
               </label>
             </div>
           );

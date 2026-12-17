@@ -18,11 +18,27 @@ import { ResponsesList } from '@/features/survey-editor/components/ResponsesList
 import { SubmissionsTableView } from '@/features/survey-editor/components/SubmissionsTableView';
 import { SummaryCard } from '@/features/survey-editor/components/SummaryCard';
 import { EditorTabCanvas } from '@/features/survey-editor/components/EditorTabCanvas';
+import { FormInsightsPanel } from '@/features/survey-analysis/components/FormInsightsPanel';
 import { getResponseProcessingStats, ProcessedResponseGroup } from '@/features/survey-editor/lib/ResponsesProcessor';
 
 interface AnswersTabProps {
   survey: Survey;
   responses: SurveyResponse[];
+  submissionResponses?: SurveyResponse[];
+  insights?: {
+    overview: {
+      views: number;
+      starts: number;
+      submissions: number;
+      conversionRate: number;
+    };
+    questionDropOff: Array<{
+      questionId: string;
+      questionLabel: string;
+      reachedCount: number;
+      dropOffCount: number;
+    }>;
+  } | null;
   isLoading?: boolean;
   error?: Error | null;
   filteredResponses: ProcessedResponseGroup[];
@@ -39,6 +55,8 @@ interface AnswersTabProps {
 const AnswersTab: React.FC<AnswersTabProps> = ({
   survey,
   responses,
+  submissionResponses,
+  insights,
   isLoading,
   error,
   filteredResponses,
@@ -51,6 +69,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
   handleChartTypeChange,
   exportToCSV,
 }) => {
+  const tableResponses = submissionResponses || responses;
   const [filteredParticipant, setFilteredParticipant] = useState<{ id: string; email: string } | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingDeletion, setPendingDeletion] = useState<{ id: string; email: string } | null>(null);
@@ -71,7 +90,8 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
   }
 
   const stats = getResponseProcessingStats(survey, responses);
-  const hasDataIssues = stats.orphanedResponses > 0 || (totalResponses > 0 && filteredResponses.length === 0);
+  const hasActiveFilter = filterText.trim().length > 0;
+  const hasDataIssues = stats.orphanedResponses > 0 || (totalResponses > 0 && filteredResponses.length === 0 && !hasActiveFilter);
 
   const handleParticipantFilter = (participantId: string, participantEmail: string) => {
     if (!participantId && !participantEmail) {
@@ -123,7 +143,9 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
     return 'Unknown participant';
   };
 
-  const showNoMatches = totalResponses > 0 && filteredResponses.length === 0 && !debugViewVisible;
+  // Only treat as "filter mismatch" when the user typed a filter.
+  // Structure mismatches / orphaned answers should still show response groups.
+  const showNoMatches = totalResponses > 0 && filteredResponses.length === 0 && hasActiveFilter && !debugViewVisible;
 
   return (
     <EditorTabCanvas width="wide" contentClassName="space-y-8">
@@ -181,9 +203,11 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
 
         {viewMode === 'summary' ? (
           <div className="space-y-8">
+            <FormInsightsPanel insights={insights} />
+
             <SummaryCard
               responses={responses}
-              stats={stats}
+              onExportCSV={exportToCSV}
             />
 
             {hasDataIssues && (
@@ -247,7 +271,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
           ) : (
             <SubmissionsTableView
               survey={survey}
-              responses={responses}
+              responses={tableResponses}
             />
           )
         )}

@@ -236,7 +236,21 @@ export const restoreSurveyRevision = async (req: Request, res: Response) => {
       return acc;
     }, {});
 
-    updateData.isPublished = false;
+    // Preserve live availability: restoring history must not silently unpublish.
+    // Keep the survey's current publish flag and public code unless the snapshot
+    // explicitly restores publicCode (already handled above when present).
+    updateData.isPublished = survey.isPublished;
+
+    // If the survey is published but the snapshot omitted / cleared publicCode,
+    // keep the existing public code so public links stay valid.
+    if (survey.isPublished && survey.publicCode) {
+      const snapshotPublicCode = Object.prototype.hasOwnProperty.call(snapshot, 'publicCode')
+        ? snapshot.publicCode
+        : undefined;
+      if (!snapshotPublicCode) {
+        updateData.publicCode = survey.publicCode;
+      }
+    }
 
     const restoredSurvey = await prisma.survey.update({
       where: { id: surveyId as string },

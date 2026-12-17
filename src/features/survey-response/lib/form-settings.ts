@@ -45,3 +45,22 @@ export const getClosedFormContent = (
     description,
   };
 };
+
+export const getPublicAccessClosedContent = (survey?: {
+  settings?: SurveySettings;
+  publicAccessState?: {
+    isClosed?: boolean;
+    closedTitle?: string;
+    closedDescription?: string;
+  };
+}) => {
+  if (survey?.publicAccessState?.isClosed) {
+    return {
+      title: survey.publicAccessState.closedTitle?.trim() || 'This form is closed',
+      description: survey.publicAccessState.closedDescription?.trim()
+        || 'This form is currently not accepting responses.',
+    };
+  }
+
+  return getClosedFormContent(survey?.settings);
+};

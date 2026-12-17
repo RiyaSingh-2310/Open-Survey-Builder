@@ -43,6 +43,8 @@ vi.mock('../src/prisma.js', () => ({
     },
     surveyResponse: {
       create: vi.fn(),
+      count: vi.fn(),
+      findMany: vi.fn(),
     },
     teamMember: {
       findFirst: vi.fn(),
@@ -57,6 +59,8 @@ describe('password-protected public forms', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(prisma.survey.findUnique).mockResolvedValue(protectedSurvey as never);
+    vi.mocked(prisma.surveyResponse.count).mockResolvedValue(0 as never);
+    vi.mocked(prisma.surveyResponse.findMany).mockResolvedValue([] as never);
   });
 
   it('returns a locked shell when the form is protected and no access token is provided', async () => {

@@ -85,9 +85,40 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
     }
 
     if (normalizedBlockType === 'audio') {
-      return question.mediaUrl ? (
-        <audio controls src={question.mediaUrl} className="w-full" />
-      ) : null;
+      const audioUrl = question.mediaUrl || question.media?.url;
+      return audioUrl ? (
+        <audio controls src={audioUrl} className="w-full" />
+      ) : (
+        <div className="rounded-[24px] border border-dashed border-border/70 bg-muted/10 px-4 py-3 text-sm text-muted-foreground">
+          Audio media has not been configured for this block.
+        </div>
+      );
+    }
+
+    if (normalizedBlockType === 'image' || question.media?.type === 'image' || question.media?.type === 'gif') {
+      const imageUrl = question.mediaUrl || question.media?.url;
+      return imageUrl ? (
+        <img
+          src={imageUrl}
+          alt={question.text || 'Survey image'}
+          className="max-h-[480px] w-full rounded-[24px] object-contain"
+        />
+      ) : (
+        <div className="rounded-[24px] border border-dashed border-border/70 bg-muted/10 px-4 py-3 text-sm text-muted-foreground">
+          Image media has not been configured for this block.
+        </div>
+      );
+    }
+
+    if (normalizedBlockType === 'video' || question.media?.type === 'video') {
+      const videoUrl = question.mediaUrl || question.media?.url;
+      return videoUrl ? (
+        <video controls src={videoUrl} className="max-h-[480px] w-full rounded-[24px]" />
+      ) : (
+        <div className="rounded-[24px] border border-dashed border-border/70 bg-muted/10 px-4 py-3 text-sm text-muted-foreground">
+          Video media has not been configured for this block.
+        </div>
+      );
     }
 
     if (normalizedBlockType === 'embed') {

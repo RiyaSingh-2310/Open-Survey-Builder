@@ -20,6 +20,8 @@ vi.mock('../src/prisma.js', () => ({
     },
     surveyResponse: {
       create: vi.fn(),
+      count: vi.fn(),
+      findMany: vi.fn(),
     },
   },
 }));
@@ -30,6 +32,8 @@ import { prisma } from '../src/prisma.js';
 describe('public survey access', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.surveyResponse.count).mockResolvedValue(0 as never);
+    vi.mocked(prisma.surveyResponse.findMany).mockResolvedValue([] as never);
   });
 
   it('does not expose unpublished surveys through preview=true', async () => {

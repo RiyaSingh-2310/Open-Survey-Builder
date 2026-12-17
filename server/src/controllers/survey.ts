@@ -33,6 +33,9 @@ import {
   createSurveyRevisionSnapshot,
   shouldCreateRevisionForUpdate,
 } from './survey-revisions.js';
+import { normalizeSurveyQuestions } from '../lib/question-normalization.js';
+import { assertFormAcceptsResponses, getFormClosedState } from '../lib/form-access.js';
+import { sendSurveyNotifications } from '../lib/survey-notifications.js';
 
 interface SurveyAccessContext {
   userId?: string | null;
@@ -371,10 +374,26 @@ export const getSurveyByPublicCode = async (req: Request, res: Response) => {
 
     const isLocked = isSurveyPasswordProtected(survey)
       && !hasValidPublicFormAccess(req, survey);
+    const closedState = getFormClosedState(survey);
+    const submittedCount = await prisma.surveyResponse.count({
+      where: {
+        surveyId: survey.id,
+        status: 'submitted',
+        deletedAt: null,
+      },
+    });
+    const limitState = closedState
+      ? null
+      : (await assertFormAcceptsResponses(survey, async () => submittedCount));
 
     res.json(sanitizeSurveyForClient(
       survey as unknown as Record<string, unknown>,
-      { locked: isLocked },
+      {
+        locked: isLocked,
+        closed: Boolean(closedState || limitState),
+        closedTitle: closedState?.title || limitState?.title,
+        closedDescription: closedState?.description || limitState?.description,
+      },
     ));
   } catch (error) {
     logControllerError('survey.getSurveyByPublicCode', error);
@@ -425,10 +444,12 @@ export const createSurvey = async (req: Request, res: Response) => {
       ? await prepareSurveySettingsForStorage(undefined, settings)
       : settings;
 
+    const normalizedQuestions = normalizeSurveyQuestions(questions || []);
+
     const createData: Prisma.SurveyUncheckedCreateInput = {
       name,
       description,
-      questions: toInputJsonValue(questions || []),
+      questions: toInputJsonValue(normalizedQuestions),
       folderId: associations.folderId,
       teamId: associations.teamId,
       userId,
@@ -521,7 +542,7 @@ export const updateSurvey = async (req: Request, res: Response) => {
     const updates: Prisma.SurveyUncheckedUpdateInput = {
       ...restUpdates,
       ...(Object.prototype.hasOwnProperty.call(parsed.data, 'questions')
-        ? { questions: toInputJsonValue(questions || []) }
+        ? { questions: toInputJsonValue(normalizeSurveyQuestions(questions || [])) }
         : {}),
       ...mapSurveyJsonFields({
         ...(Object.prototype.hasOwnProperty.call(parsed.data, 'appearance') ? { appearance } : {}),
@@ -611,6 +632,25 @@ export const startResponseSession = async (req: Request, res: Response) => {
 
     if (!survey.isPublished) {
       return res.status(403).json({ message: 'Survey is not published' });
+    }
+
+    const accessDenial = await assertFormAcceptsResponses(survey, async () => (
+      prisma.surveyResponse.count({
+        where: {
+          surveyId: survey.id,
+          status: 'submitted',
+          deletedAt: null,
+        },
+      })
+    ));
+
+    if (accessDenial) {
+      return res.status(accessDenial.status).json({
+        message: accessDenial.message,
+        code: accessDenial.code,
+        title: accessDenial.title,
+        description: accessDenial.description,
+      });
     }
 
     if (isSurveyPasswordProtected(survey)) {
@@ -713,6 +753,27 @@ export const submitResponse = async (req: Request, res: Response) => {
     const isPartialSubmission = submissionMode === 'partial'
       && isPartialSubmissionCaptureEnabled(survey);
 
+    if (!isPartialSubmission) {
+      const accessDenial = await assertFormAcceptsResponses(survey, async () => (
+        prisma.surveyResponse.count({
+          where: {
+            surveyId: survey.id,
+            status: 'submitted',
+            deletedAt: null,
+          },
+        })
+      ));
+
+      if (accessDenial) {
+        return res.status(accessDenial.status).json({
+          message: accessDenial.message,
+          code: accessDenial.code,
+          title: accessDenial.title,
+          description: accessDenial.description,
+        });
+      }
+    }
+
     const shouldCheckDuplicates = isDuplicateProtectionEnabled(survey)
       && (!isPartialSubmission || shouldPreventDuplicateOnPartialSave(survey));
 
@@ -799,6 +860,13 @@ export const submitResponse = async (req: Request, res: Response) => {
         },
       });
 
+      void sendSurveyNotifications({
+        survey,
+        response: updatedResponse,
+      }).catch((notificationError) => {
+        logControllerError('survey.submitResponse.notifications', notificationError);
+      });
+
       return res.status(201).json(updatedResponse);
     }
 
@@ -826,6 +894,13 @@ export const submitResponse = async (req: Request, res: Response) => {
         participantEmail,
         status: 'submitted',
       },
+    });
+
+    void sendSurveyNotifications({
+      survey,
+      response,
+    }).catch((notificationError) => {
+      logControllerError('survey.submitResponse.notifications', notificationError);
     });
 
     res.status(201).json(response);

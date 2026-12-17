@@ -62,6 +62,12 @@ import { prisma } from '../src/prisma.js';
 describe('survey revisions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.survey.findUnique).mockReset();
+    vi.mocked(prisma.survey.update).mockReset();
+    vi.mocked(prisma.surveyRevision.create).mockReset();
+    vi.mocked(prisma.surveyRevision.findMany).mockReset();
+    vi.mocked(prisma.surveyRevision.findUnique).mockReset();
+    vi.mocked(prisma.surveyRevision.update).mockReset();
   });
 
   it('creates a revision snapshot when a survey is updated', async () => {
@@ -97,7 +103,7 @@ describe('survey revisions', () => {
     );
   });
 
-  it('lists revisions and restores one into draft mode', async () => {
+  it('lists revisions and restores content while preserving publish state', async () => {
     vi.mocked(prisma.survey.findUnique)
       .mockResolvedValueOnce(baseSurvey as never)
       .mockResolvedValueOnce(baseSurvey as never)
@@ -128,7 +134,7 @@ describe('survey revisions', () => {
     vi.mocked(prisma.survey.update).mockResolvedValue({
       ...baseSurvey,
       name: 'Hiring survey snapshot',
-      isPublished: false,
+      isPublished: true,
     } as never);
     vi.mocked(prisma.surveyRevision.update).mockResolvedValue({
       id: 'revision-1',
@@ -153,6 +159,44 @@ describe('survey revisions', () => {
         where: { id: baseSurvey.id },
         data: expect.objectContaining({
           name: 'Hiring survey snapshot',
+          isPublished: true,
+          publicCode: 'public-1',
+        }),
+      }),
+    );
+    expect(restoreRes.body.isPublished).toBe(true);
+  });
+
+  it('keeps an unpublished survey unpublished after restore', async () => {
+    const unpublishedSurvey = { ...baseSurvey, isPublished: false, publicCode: null };
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue(unpublishedSurvey as never);
+    vi.mocked(prisma.surveyRevision.findUnique).mockResolvedValue({
+      id: 'revision-2',
+      surveyId: unpublishedSurvey.id,
+      snapshot: {
+        name: 'Draft snapshot',
+        questions: [],
+      },
+    } as never);
+    vi.mocked(prisma.survey.update).mockResolvedValue({
+      ...unpublishedSurvey,
+      name: 'Draft snapshot',
+    } as never);
+    vi.mocked(prisma.surveyRevision.update).mockResolvedValue({
+      id: 'revision-2',
+      restoredAt: new Date(),
+    } as never);
+
+    const restoreRes = await request(app)
+      .post('/api/surveys/survey-1/revisions/revision-2/restore')
+      .set('Authorization', bearer)
+      .send({});
+
+    expect(restoreRes.status).toBe(200);
+    expect(vi.mocked(prisma.survey.update)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: 'Draft snapshot',
           isPublished: false,
         }),
       }),

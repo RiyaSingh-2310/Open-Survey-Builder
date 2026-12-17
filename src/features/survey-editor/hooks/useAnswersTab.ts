@@ -1,10 +1,10 @@
-
 import { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Survey } from '@/types/survey';
+import { apiFetch } from '@/lib/api';
 import { useQuerySurveyResponses } from '@/hooks/survey/useQuerySurveyResponses';
 import { processResponses, filterResponseGroups, getResponseProcessingStats } from '../lib/ResponsesProcessor';
 import { useCSVExporter } from '../lib/CSVExporter';
-
 
 export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   const [chartType, setChartType] = useState<Record<string, "bar" | "pie">>({});
@@ -14,13 +14,27 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   
   // Fetch responses data
   const { data: responses, isLoading, error } = useQuerySurveyResponses(surveyId);
+  const {
+    data: insights,
+    isLoading: insightsLoading,
+    error: insightsError,
+  } = useQuery({
+    queryKey: ['surveyInsights', surveyId],
+    queryFn: async () => apiFetch(`/surveys/${surveyId}/insights`),
+    enabled: Boolean(surveyId),
+  });
+
+  const submissionResponses = useMemo(
+    () => (responses || []).filter((response) => response.status !== 'draft'),
+    [responses],
+  );
   
   // Process the responses with enhanced logic
   const processedResponses = useMemo(() => {
-    const processed = processResponses(survey, responses);
+    const processed = processResponses(survey, submissionResponses);
     console.log('Enhanced processed responses:', processed);
     return processed;
-  }, [responses, survey]);
+  }, [submissionResponses, survey]);
   
   // Filter responses by question text
   const filteredResponses = useMemo(() => 
@@ -29,10 +43,10 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   );
 
   // Calculate total responses and processing stats
-  const totalResponses = responses?.length || 0;
+  const totalResponses = submissionResponses.length;
   const processingStats = useMemo(() => 
-    getResponseProcessingStats(survey, responses),
-    [survey, responses]
+    getResponseProcessingStats(survey, submissionResponses),
+    [survey, submissionResponses]
   );
   
   // CSV export functionality
@@ -64,7 +78,11 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
     sortBy,
     setSortBy,
     selectedResponseGroup,
-    responses,
+    responses: submissionResponses,
+    submissionResponses,
+    insights,
+    insightsLoading,
+    insightsError,
     isLoading,
     error,
     processedResponses,

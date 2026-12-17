@@ -25,6 +25,9 @@ import { FormSettingsCard } from '../components/FormSettingsCard';
 import { EmailNotificationsCard } from '../components/EmailNotificationsCard';
 import { DataRetentionCard } from '../components/DataRetentionCard';
 import { DeliveryModesCard } from '../components/DeliveryModesCard';
+import { HiddenFieldsCard } from '../components/HiddenFieldsCard';
+import { ComputedFieldsCard } from '../components/ComputedFieldsCard';
+import { AutomationRulesCard } from '../components/AutomationRulesCard';
 import { SurveyRecordingSettings } from '../components/SurveyRecordingSettings';
 import { SurveyNavigationHeader } from '../components/SurveyNavigationHeader';
 import PreviewTab from '../components/PreviewTab';
@@ -112,6 +115,7 @@ const SurveyEditorPage = () => {
     setSortBy,
     responses,
     submissionResponses,
+    insights,
     isLoading: responsesLoading,
     error: responsesError,
     filteredResponses,
@@ -393,6 +397,18 @@ const SurveyEditorPage = () => {
                       notifications={survey.notifications}
                       onNotificationsChange={(v) => updateSurveyField('notifications', v)}
                     />
+                    <HiddenFieldsCard
+                      hiddenFields={survey.hiddenFields}
+                      onHiddenFieldsChange={(v) => updateSurveyField('hiddenFields', v)}
+                    />
+                    <ComputedFieldsCard
+                      computedFields={survey.computedFields}
+                      onComputedFieldsChange={(v) => updateSurveyField('computedFields', v)}
+                    />
+                    <AutomationRulesCard
+                      automationRules={survey.automationRules}
+                      onAutomationRulesChange={(v) => updateSurveyField('automationRules', v)}
+                    />
                     <DataRetentionCard
                       retention={survey.retention}
                       onRetentionChange={(v) => updateSurveyField('retention', v)}
@@ -416,6 +432,7 @@ const SurveyEditorPage = () => {
                       survey={survey}
                       responses={responses}
                       submissionResponses={submissionResponses}
+                      insights={insights as any}
                       isLoading={responsesLoading}
                       error={responsesError instanceof Error ? responsesError : responsesError ? new Error(String(responsesError)) : null}
                       filteredResponses={filteredResponses}

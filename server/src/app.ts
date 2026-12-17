@@ -64,6 +64,16 @@ import {
   acceptInvitation,
   rejectInvitation,
 } from './controllers/team.js';
+import {
+  listCustomDomains,
+  createCustomDomain,
+  updateCustomDomain,
+  deleteCustomDomain,
+  createDomainRoute,
+  updateDomainRoute,
+  deleteDomainRoute,
+  resolveCustomDomainRoute,
+} from './controllers/custom-domains.js';
 import { auth, optionalAuth } from './middleware/auth.js';
 import { createRateLimitMiddleware } from './middleware/rate-limit.js';
 import { config } from './config.js';
@@ -148,7 +158,38 @@ app.post('/api/surveys/respond', publicWriteRateLimit, optionalAuth, submitRespo
 app.get('/api/surveys/respond/session/:responseId', optionalAuth, getResponseSession);
 app.post('/api/surveys/:surveyId/response-session', publicWriteRateLimit, optionalAuth, startResponseSession);
 
-app.post('/api/surveys/recordings/upload', publicWriteRateLimit, optionalAuth, recordingUpload.single('recording'), uploadRecording);
+app.post(
+  '/api/surveys/recordings/upload',
+  publicWriteRateLimit,
+  optionalAuth,
+  (req, res, next) => {
+    recordingUpload.single('recording')(req, res, (error) => {
+      if (!error) {
+        next();
+        return;
+      }
+
+      if (error instanceof multer.MulterError) {
+        const message = error.code === 'LIMIT_FILE_SIZE'
+          ? 'Uploaded file is too large'
+          : error.message || 'Invalid recording upload';
+        res.status(400).json({ message });
+        return;
+      }
+
+      const message = error instanceof Error ? error.message : 'Invalid recording upload';
+      if (
+        /multipart|boundary|Unexpected end of form|Unexpected field|File too large|Invalid file type/i.test(message)
+      ) {
+        res.status(400).json({ message: message.startsWith('Invalid file type') ? message : 'Recording file is required' });
+        return;
+      }
+
+      next(error);
+    });
+  },
+  uploadRecording,
+);
 app.delete('/api/surveys/recordings/:id', auth, deleteRecording);
 app.get('/api/surveys/recordings/:id/file', auth, getRecordingFile);
 
@@ -183,6 +224,15 @@ app.get('/api/invitations', auth, getUserInvitations);
 app.post('/api/invitations/:invitationId/accept', auth, acceptInvitation);
 app.post('/api/invitations/:invitationId/reject', auth, rejectInvitation);
 
+app.get('/api/custom-domains/resolve', resolveCustomDomainRoute);
+app.get('/api/custom-domains', auth, listCustomDomains);
+app.post('/api/custom-domains', auth, createCustomDomain);
+app.put('/api/custom-domains/:id', auth, updateCustomDomain);
+app.delete('/api/custom-domains/:id', auth, deleteCustomDomain);
+app.post('/api/custom-domains/:id/routes', auth, createDomainRoute);
+app.put('/api/custom-domains/:id/routes/:routeId', auth, updateDomainRoute);
+app.delete('/api/custom-domains/:id/routes/:routeId', auth, deleteDomainRoute);
+
 app.get('/api/auth/profile', auth, getProfile);
 app.put('/api/auth/profile', auth, updateProfile);
 app.post('/api/auth/password', auth, updatePassword);
@@ -216,6 +266,14 @@ app.use(((error, _req, res, next) => {
 
   if (error instanceof Error && error.message.startsWith('Invalid file type')) {
     res.status(400).json({ message: error.message });
+    return;
+  }
+
+  if (
+    error instanceof Error &&
+    /multipart|boundary|Unexpected end of form|Unexpected field/i.test(error.message)
+  ) {
+    res.status(400).json({ message: 'Recording file is required' });
     return;
   }
 

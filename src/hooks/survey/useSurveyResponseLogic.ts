@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { apiFetch } from '@/lib/api';
-import { Question, Answer } from '@/types/survey';
+import { Answer, AnswerValue, Question } from '@/types/survey';
 import { useSubmitResponse } from './useSubmitResponse';
 import {
   buildPublicFormAccessHeaders,
@@ -12,6 +12,7 @@ import {
   getStoredResponseDraft,
   setStoredResponseDraft,
 } from '@/features/survey-response/lib/response-draft-storage';
+import { isQuestionVisibleForAnswers } from '@/features/survey-response/lib/question-visibility';
 
 type ResponseSessionPayload = {
   responseId: string;
@@ -20,8 +21,13 @@ type ResponseSessionPayload = {
   status?: 'draft' | 'partial' | 'submitted';
 };
 
-export const useSurveyResponseLogic = (surveyId?: string, draftKey?: string, publicCode?: string) => {
-  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+export const useSurveyResponseLogic = (
+  surveyId?: string,
+  draftKey?: string,
+  publicCode?: string,
+  questions: Question[] = [],
+) => {
+  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
   const [responseId, setResponseId] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<Error | null>(null);
@@ -94,7 +100,7 @@ export const useSurveyResponseLogic = (surveyId?: string, draftKey?: string, pub
     };
   }, [effectiveDraftKey, publicCode, responseId, surveyId]);
 
-  const handleAnswerChange = useCallback((questionId: string, value: string | string[]) => {
+  const handleAnswerChange = useCallback((questionId: string, value: AnswerValue) => {
     setAnswers((prev) => {
       const nextAnswers = {
         ...prev,
@@ -137,25 +143,9 @@ export const useSurveyResponseLogic = (surveyId?: string, draftKey?: string, pub
     clearStoredResponseDraft(effectiveDraftKey);
   }, [answers, effectiveDraftKey, publicCode, responseId, sessionToken, submitResponse, surveyId]);
 
-  const isQuestionVisible = useCallback((question: Question): boolean => {
-    if (!question.conditionalLogic) return true;
-
-    const { dependsOn, operator, value } = question.conditionalLogic;
-    const dependentAnswer = answers[dependsOn];
-
-    switch (operator) {
-      case 'equals':
-        return dependentAnswer === value;
-      case 'notEquals':
-        return dependentAnswer !== value;
-      case 'isAnswered':
-        return dependentAnswer !== undefined && dependentAnswer !== '';
-      case 'isNotAnswered':
-        return dependentAnswer === undefined || dependentAnswer === '';
-      default:
-        return true;
-    }
-  }, [answers]);
+  const isQuestionVisible = useCallback((question: Question): boolean => (
+    isQuestionVisibleForAnswers(question, questions, answers)
+  ), [answers, questions]);
 
   return {
     answers,

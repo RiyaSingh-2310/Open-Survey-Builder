@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import type { Question, RankingAnswerValue } from '@/types/survey';
+import { normalizeQuestionOptions } from '@/lib/question-normalization';
 
 interface RankingQuestionRendererProps {
   question: Question;
@@ -15,19 +16,24 @@ export const RankingQuestionRenderer: React.FC<RankingQuestionRendererProps> = (
   value,
   onChange,
 }) => {
+  const options = useMemo(
+    () => normalizeQuestionOptions(question.options),
+    [question.options],
+  );
+
   const orderedOptionIds = useMemo(
-    () => (value?.orderedOptionIds?.length ? value.orderedOptionIds : question.options.map((option) => option.id)),
-    [question.options, value?.orderedOptionIds],
+    () => (value?.orderedOptionIds?.length ? value.orderedOptionIds : options.map((option) => option.id)),
+    [options, value?.orderedOptionIds],
   );
 
   useEffect(() => {
-    if (!value && question.options.length > 0) {
+    if (!value && options.length > 0) {
       onChange({
         kind: 'ranking',
-        orderedOptionIds: question.options.map((option) => option.id),
+        orderedOptionIds: options.map((option) => option.id),
       });
     }
-  }, [onChange, question.options, value]);
+  }, [onChange, options, value]);
 
   const moveOption = (fromIndex: number, toIndex: number) => {
     if (toIndex < 0 || toIndex >= orderedOptionIds.length) {
@@ -43,7 +49,7 @@ export const RankingQuestionRenderer: React.FC<RankingQuestionRendererProps> = (
   return (
     <div className="space-y-3">
       {orderedOptionIds.map((optionId, index) => {
-        const option = question.options.find((item) => item.id === optionId);
+        const option = options.find((item) => item.id === optionId);
 
         if (!option) {
           return null;

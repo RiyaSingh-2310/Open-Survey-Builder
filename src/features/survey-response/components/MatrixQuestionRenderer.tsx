@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { MatrixAnswerValue, Question } from '@/types/survey';
+import { ensureQuestionOptionsForDisplay } from '@/lib/question-normalization';
 
 interface MatrixQuestionRendererProps {
   question: Question;
@@ -15,7 +16,8 @@ export const MatrixQuestionRenderer: React.FC<MatrixQuestionRendererProps> = ({
   onChange,
 }) => {
   const selections = value?.selections || {};
-  const columns = question.matrixColumns || [];
+  const displayQuestion = useMemo(() => ensureQuestionOptionsForDisplay(question), [question]);
+  const columns = displayQuestion.matrixColumns || [];
 
   return (
     <div className="space-y-4">
@@ -30,7 +32,7 @@ export const MatrixQuestionRenderer: React.FC<MatrixQuestionRendererProps> = ({
           </div>
         ))}
 
-        {question.options.map((row) => (
+        {displayQuestion.options.map((row) => (
           <React.Fragment key={row.id}>
             <div className="flex items-center text-sm font-medium text-foreground">{row.text}</div>
             <RadioGroup

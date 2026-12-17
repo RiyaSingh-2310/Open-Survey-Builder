@@ -138,13 +138,19 @@ export const sanitizeSurveyForClient = <T extends Record<string, unknown>>(
   survey: T,
   options: {
     locked?: boolean;
+    closed?: boolean;
+    closedTitle?: string;
+    closedDescription?: string;
   } = {},
 ) => {
   const nextSurvey = {
     ...survey,
   } as T & {
     publicAccessState?: {
-      passwordRequired: boolean;
+      passwordRequired?: boolean;
+      isClosed?: boolean;
+      closedTitle?: string;
+      closedDescription?: string;
     };
     questions?: unknown[];
     settings?: unknown;
@@ -165,11 +171,32 @@ export const sanitizeSurveyForClient = <T extends Record<string, unknown>>(
     nextSurvey.settings = settings as unknown;
   }
 
+  const publicAccessState: {
+    passwordRequired?: boolean;
+    isClosed?: boolean;
+    closedTitle?: string;
+    closedDescription?: string;
+  } = {
+    ...(nextSurvey.publicAccessState || {}),
+  };
+
   if (options.locked) {
     nextSurvey.questions = [];
-    nextSurvey.publicAccessState = {
-      passwordRequired: true,
-    };
+    publicAccessState.passwordRequired = true;
+  }
+
+  if (options.closed) {
+    publicAccessState.isClosed = true;
+    if (options.closedTitle) {
+      publicAccessState.closedTitle = options.closedTitle;
+    }
+    if (options.closedDescription) {
+      publicAccessState.closedDescription = options.closedDescription;
+    }
+  }
+
+  if (Object.keys(publicAccessState).length > 0) {
+    nextSurvey.publicAccessState = publicAccessState;
   }
 
   return nextSurvey;

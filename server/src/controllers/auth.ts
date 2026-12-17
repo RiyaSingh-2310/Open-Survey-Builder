@@ -274,6 +274,12 @@ export const exportAccountData = async (req: Request, res: Response) => {
         return res.status(401).json({ message: 'Unauthorized' });
     }
 
+    if (!config.capabilities.accountExport.enabled) {
+        return res.status(403).json({
+            message: config.capabilities.accountExport.reason || 'Account export is not enabled',
+        });
+    }
+
     try {
         const user = await prisma.user.findUnique({
             where: { id: userId },
@@ -350,10 +356,14 @@ export const requestPasswordReset = async (req: Request, res: Response) => {
         return res.status(400).json({ message: getValidationMessage(parsed.error.issues) });
     }
 
-    const email = normalizeEmail(parsed.data.email);
-
     // Always respond with the same message to prevent email enumeration
     const successMessage = 'If that email is registered, a reset link has been sent.';
+
+    if (!config.capabilities.passwordReset.enabled) {
+        return res.json({ message: successMessage });
+    }
+
+    const email = normalizeEmail(parsed.data.email);
 
     try {
         const user = await prisma.user.findUnique({ where: { email } });
@@ -464,6 +474,12 @@ export const deleteAccount = async (req: Request, res: Response) => {
 
     if (!userId) {
         return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    if (!config.capabilities.accountDeletion.enabled) {
+        return res.status(403).json({
+            message: config.capabilities.accountDeletion.reason || 'Account deletion is not enabled',
+        });
     }
 
     const parsed = deleteAccountSchema.safeParse(req.body);

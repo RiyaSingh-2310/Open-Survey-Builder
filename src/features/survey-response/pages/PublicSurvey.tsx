@@ -1,7 +1,6 @@
+import { debugLog } from '@/lib/logger';
 
-import { debugLog, debugWarn } from '@/lib/logger';
-
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuerySurveyByPublicCode } from '@/hooks/survey/useQuerySurveyByPublicCode';
 import { QuestionItem } from '@/features/survey-response/components/QuestionItem';
@@ -10,7 +9,6 @@ import { useSubmitResponse } from '@/hooks/survey/useSubmitResponse';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
 import { Loader } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Answer } from '@/types/survey';
 import { PublicSurveyLayout } from '@/features/survey-editor/components/PublicSurveyLayout';
 import { WelcomePage } from '../../survey-editor/components/WelcomePage';
@@ -24,6 +22,15 @@ import {
   setStoredPublicFormAccessToken,
   unlockPublicForm,
 } from '@/features/survey-response/lib/public-form-access';
+import {
+  getEffectiveCompletionRedirect,
+  getPublicAccessClosedContent,
+} from '@/features/survey-response/lib/form-settings';
+import {
+  getOrCreateInsightsSessionId,
+  trackSurveyInsight,
+} from '@/features/survey-response/lib/insights-client';
+import { isContentBlock, getNormalizedBlockType } from '@/features/survey-editor/lib/editor-blocks';
 
 interface PublicSurveyProps {
   isPreviewMode?: boolean;
@@ -49,9 +56,14 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     sessionToken,
     isStartingSession,
     sessionError,
-  } = useSurveyResponseLogic(survey?.id, publicCode || survey?.id, publicCode);
+  } = useSurveyResponseLogic(
+    survey?.id,
+    publicCode || survey?.id,
+    publicCode,
+    survey?.questions || [],
+  );
   const { submitResponse } = useSubmitResponse();
-  const { permissions, requestPermissions, hasPermissions } = useRecordingPermissions();
+  const { permissions } = useRecordingPermissions();
   const { uploadRecording, isUploading, uploadError } = useRecordingUpload();
   
   // Track the current state of the survey flow
@@ -60,13 +72,15 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
 
   debugLog('PublicSurvey survey data:', survey);
 
   // Check if recording is enabled and required
   const recordingEnabled = survey?.recordingEnabled || false;
   const recordingRequired = survey?.recordingRequired || false;
-  const passwordRequired = Boolean((survey as Record<string, any> | undefined)?.publicAccessState?.passwordRequired);
+  const passwordRequired = Boolean(survey?.publicAccessState?.passwordRequired);
+  const closedContent = getPublicAccessClosedContent(survey);
 
   const handleStartSurvey = () => {
     if (recordingEnabled && !permissions) {
@@ -108,6 +122,31 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     }
   };
 
+  useEffect(() => {
+    if (!publicCode || isPreviewMode || passwordRequired || closedContent) {
+      return;
+    }
+
+    const sessionId = getOrCreateInsightsSessionId(publicCode);
+    void trackSurveyInsight(publicCode, {
+      sessionId,
+      eventType: 'form_view',
+    });
+  }, [closedContent, isPreviewMode, passwordRequired, publicCode]);
+
+  useEffect(() => {
+    if (!publicCode || isPreviewMode || flowState !== 'questions') {
+      return;
+    }
+
+    const sessionId = getOrCreateInsightsSessionId(publicCode);
+    void trackSurveyInsight(publicCode, {
+      sessionId,
+      eventType: 'form_start',
+      pageIndex,
+    });
+  }, [flowState, isPreviewMode, pageIndex, publicCode]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -141,6 +180,13 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         },
       });
 
+      if (publicCode) {
+        void trackSurveyInsight(publicCode, {
+          sessionId: getOrCreateInsightsSessionId(publicCode),
+          eventType: 'form_submit',
+        });
+      }
+
       // Change flow state to thank you page
       setFlowState('thankYou');
 
@@ -150,7 +196,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     } catch (error) {
       console.error("Error submitting response:", error);
       toast("Submission failed", {
-        description: "There was an error submitting your response",
+        description: error instanceof Error ? error.message : "There was an error submitting your response",
       });
     }
   };
@@ -202,6 +248,26 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     }
   }, [survey, hasWelcomeContent, flowState, recordingEnabled, permissions]);
 
+  const visibleQuestions = useMemo(
+    () => (survey?.questions || []).filter((question) => isQuestionVisible(question)),
+    [isQuestionVisible, survey?.questions],
+  );
+
+  const questionPages = useMemo(() => {
+    const pages: typeof visibleQuestions[] = [[]];
+    visibleQuestions.forEach((question) => {
+      if (isContentBlock(question) && getNormalizedBlockType(question) === 'pageBreak') {
+        pages.push([]);
+        return;
+      }
+      pages[pages.length - 1].push(question);
+    });
+    return pages.filter((page) => page.length > 0);
+  }, [visibleQuestions]);
+
+  const currentPageQuestions = questionPages[Math.min(pageIndex, Math.max(questionPages.length - 1, 0))] || [];
+  const isLastPage = pageIndex >= Math.max(questionPages.length - 1, 0);
+
   if (isLoading) {
     return (
       <PublicSurveyLayout surveyTitle="Loading..." isPreviewMode={isPreviewMode}>
@@ -229,7 +295,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   if (passwordRequired) {
     return (
-      <PublicSurveyLayout surveyTitle={survey?.title || 'Protected Survey'} isPreviewMode={isPreviewMode}>
+      <PublicSurveyLayout
+        surveyTitle={survey?.title || 'Protected Survey'}
+        isPreviewMode={isPreviewMode}
+        appearance={survey.appearance}
+        branding={survey.branding}
+      >
         <div className="container max-w-3xl px-4 py-10">
           <PasswordGate
             surveyTitle={survey.title}
@@ -244,6 +315,24 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     );
   }
 
+  if (closedContent && !isPreviewMode) {
+    return (
+      <PublicSurveyLayout
+        surveyTitle={survey.title}
+        isPreviewMode={isPreviewMode}
+        appearance={survey.appearance}
+        branding={survey.branding}
+      >
+        <div className="container max-w-3xl px-4 py-10">
+          <div className="rounded-[28px] border border-border/70 bg-muted/10 px-6 py-8">
+            <h2 className="text-2xl font-semibold text-foreground">{closedContent.title}</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">{closedContent.description}</p>
+          </div>
+        </div>
+      </PublicSurveyLayout>
+    );
+  }
+
   // Thank you page logic with recording context
   const getThankYouProps = () => {
     if (recordingDeclined && recordingRequired) {
@@ -251,7 +340,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         thankYouTitle: "Recording Required",
         thankYouMessage: "This survey requires recording permissions to participate. Thank you for your understanding.",
         thankYouButtonText: survey.thankYouButtonText || "Continue",
-        redirectUrl: survey.redirectUrl || ""
+        redirectUrl: getEffectiveCompletionRedirect(survey),
       };
     }
 
@@ -259,7 +348,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       thankYouTitle: survey.thankYouTitle || "Thank You",
       thankYouMessage: survey.thankYouMessage || "Thank you for your participation.",
       thankYouButtonText: survey.thankYouButtonText || "Continue",
-      redirectUrl: survey.redirectUrl || ""
+      redirectUrl: getEffectiveCompletionRedirect(survey),
     };
   };
 
@@ -267,6 +356,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     <PublicSurveyLayout 
       surveyTitle={survey?.title || "Loading..."} 
       isPreviewMode={isPreviewMode}
+      appearance={survey.appearance}
+      branding={survey.branding}
     >
       <div className="container max-w-3xl py-10 px-4">
       
@@ -344,7 +435,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                 </div>
               )}
 
-              {survey.questions.filter(question => isQuestionVisible(question)).map((question, index) => (
+              {currentPageQuestions.map((question, index) => (
                 <QuestionItem
                   key={question.id}
                   question={question}
@@ -355,28 +446,56 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                 />
               ))}
 
-              <div className="pt-4">
-                <Button 
-                  type="submit" 
-                  className="w-full md:w-auto" 
-                  disabled={isSubmitting || isStartingSession || !responseId || !sessionToken}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader className="mr-2 h-4 w-4 animate-spin" />
-                      Submitting...
-                    </>
-                  ) : isStartingSession ? (
-                    <>
-                      <Loader className="mr-2 h-4 w-4 animate-spin" />
-                      Preparing...
-                    </>
-                  ) : isPreviewMode ? (
-                    "Preview Submit"
-                  ) : (
-                    "Submit Response"
-                  )}
-                </Button>
+              <div className="flex flex-wrap gap-3 pt-4">
+                {pageIndex > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPageIndex((current) => Math.max(0, current - 1))}
+                  >
+                    Previous
+                  </Button>
+                )}
+
+                {!isLastPage ? (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (publicCode) {
+                        void trackSurveyInsight(publicCode, {
+                          sessionId: getOrCreateInsightsSessionId(publicCode),
+                          eventType: 'question_reached',
+                          pageIndex: pageIndex + 1,
+                        });
+                      }
+                      setPageIndex((current) => Math.min(questionPages.length - 1, current + 1));
+                    }}
+                  >
+                    Next
+                  </Button>
+                ) : (
+                  <Button 
+                    type="submit" 
+                    className="w-full md:w-auto" 
+                    disabled={isSubmitting || isStartingSession || (!isPreviewMode && (!responseId || !sessionToken))}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader className="mr-2 h-4 w-4 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : isStartingSession ? (
+                      <>
+                        <Loader className="mr-2 h-4 w-4 animate-spin" />
+                        Preparing...
+                      </>
+                    ) : isPreviewMode ? (
+                      "Preview Submit"
+                    ) : (
+                      "Submit Response"
+                    )}
+                  </Button>
+                )}
               </div>
             </form>
           </>

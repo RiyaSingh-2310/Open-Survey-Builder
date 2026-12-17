@@ -1,6 +1,7 @@
 import { DbSurvey, DbSurveyResponse, Json } from '@/types/database';
-import { Survey, SurveyResponse, Question, Answer } from '@/types/survey';
+import { Survey, SurveyResponse, Answer } from '@/types/survey';
 import { Survey as OrganizationSurvey, convertToOrganizationSurvey } from '@/types/survey-organization';
+import { normalizeQuestions } from '@/lib/question-normalization';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -21,27 +22,7 @@ const getValue = <T>(value: Record<string, unknown>, ...keys: string[]) => {
  */
 export function dbSurveyToSurvey(dbSurvey: DbSurvey): Survey {
   const surveyRecord = dbSurvey as unknown as Record<string, unknown>;
-  const rawQuestions = Array.isArray(dbSurvey.questions) ? dbSurvey.questions : [];
-
-  // Parse the questions from JSON to our Question type
-  const parsedQuestions: Question[] = rawQuestions
-    .map((q: any) => ({
-        id: q.id || "",
-        type: q.type || "text",
-        text: q.text || "",
-        description: q.description,
-        isRequired: q.isRequired || false,
-        options: Array.isArray(q.options) ? q.options : [],
-        maxSelections: q.maxSelections,
-        media: q.media,
-        figmaPrototypeUrl: q.figmaPrototypeUrl,
-        figmaScreenshot: q.figmaScreenshot,
-        conditionalLogic: q.conditionalLogic,
-        customLikertLabels: q.customLikertLabels,
-        isVisible: q.isVisible !== undefined ? q.isVisible : true,
-        recordingEnabled: q.recordingEnabled || false,
-        recordingRequired: q.recordingRequired || false
-      }))
+  const parsedQuestions = normalizeQuestions(dbSurvey.questions);
 
   return {
     id: dbSurvey.id,
@@ -70,15 +51,18 @@ export function dbSurveyToSurvey(dbSurvey: DbSurvey): Survey {
     // Survey-wide recording settings
     recordingEnabled: Boolean(getValue<boolean>(surveyRecord, 'recordingEnabled', 'recording_enabled')),
     recordingRequired: Boolean(getValue<boolean>(surveyRecord, 'recordingRequired', 'recording_required')),
-    ...(isRecord(surveyRecord.settings) ? { settings: surveyRecord.settings } : {}),
-    ...(isRecord(surveyRecord.appearance) ? { appearance: surveyRecord.appearance } : {}),
-    ...(isRecord(surveyRecord.branding) ? { branding: surveyRecord.branding } : {}),
-    ...(isRecord(surveyRecord.shareMeta) ? { shareMeta: surveyRecord.shareMeta } : {}),
-    ...(isRecord(surveyRecord.seo) ? { seo: surveyRecord.seo } : {}),
-    ...(isRecord(surveyRecord.notifications) ? { notifications: surveyRecord.notifications } : {}),
-    ...(isRecord(surveyRecord.retention) ? { retention: surveyRecord.retention } : {}),
-    ...(isRecord(surveyRecord.delivery) ? { delivery: surveyRecord.delivery } : {}),
-    ...(isRecord(surveyRecord.publicAccessState) ? { publicAccessState: surveyRecord.publicAccessState } : {}),
+    ...(isRecord(surveyRecord.settings) ? { settings: surveyRecord.settings as Survey['settings'] } : {}),
+    ...(isRecord(surveyRecord.appearance) ? { appearance: surveyRecord.appearance as Survey['appearance'] } : {}),
+    ...(isRecord(surveyRecord.branding) ? { branding: surveyRecord.branding as Survey['branding'] } : {}),
+    ...(isRecord(surveyRecord.shareMeta) ? { shareMeta: surveyRecord.shareMeta as Survey['shareMeta'] } : {}),
+    ...(isRecord(surveyRecord.seo) ? { seo: surveyRecord.seo as Survey['seo'] } : {}),
+    ...(isRecord(surveyRecord.notifications) ? { notifications: surveyRecord.notifications as Survey['notifications'] } : {}),
+    ...(isRecord(surveyRecord.retention) ? { retention: surveyRecord.retention as Survey['retention'] } : {}),
+    ...(isRecord(surveyRecord.delivery) ? { delivery: surveyRecord.delivery as Survey['delivery'] } : {}),
+    ...(Array.isArray(surveyRecord.hiddenFields) ? { hiddenFields: surveyRecord.hiddenFields as Survey['hiddenFields'] } : {}),
+    ...(Array.isArray(surveyRecord.computedFields) ? { computedFields: surveyRecord.computedFields as Survey['computedFields'] } : {}),
+    ...(Array.isArray(surveyRecord.automationRules) ? { automationRules: surveyRecord.automationRules as Survey['automationRules'] } : {}),
+    ...(isRecord(surveyRecord.publicAccessState) ? { publicAccessState: surveyRecord.publicAccessState as Survey['publicAccessState'] } : {}),
   };
 }
 

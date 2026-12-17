@@ -10,13 +10,13 @@ export interface ExpressionRuntimeContext {
   questions?: Question[];
 }
 
-interface ConditionLeaf {
+export interface ConditionLeaf {
   field: string;
   operator: 'equals' | 'notEquals' | 'isAnswered' | 'isNotAnswered' | 'contains' | 'notContains' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual';
   value?: unknown;
 }
 
-interface ConditionGroup {
+export interface ConditionGroup {
   operator: 'all' | 'any';
   conditions: Array<ConditionGroup | ConditionLeaf>;
 }

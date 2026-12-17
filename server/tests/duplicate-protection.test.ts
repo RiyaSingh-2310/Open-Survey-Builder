@@ -26,6 +26,7 @@ vi.mock('../src/prisma.js', () => ({
     surveyResponse: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
     },
@@ -41,6 +42,7 @@ import { prisma } from '../src/prisma.js';
 describe('duplicate protection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.surveyResponse.count).mockResolvedValue(0 as never);
   });
 
   it('blocks duplicate submissions using a hidden field reference', async () => {

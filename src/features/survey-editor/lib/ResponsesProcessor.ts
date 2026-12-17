@@ -1,5 +1,5 @@
-
-import { Survey, Question, SurveyResponse } from '@/types/survey';
+import { Survey, Question, SurveyResponse, AnswerValue } from '@/types/survey';
+import { getAnswerAnalyticsValues } from '@/lib/answer-values';
 
 export interface ResponseData {
   answer: string;
@@ -26,6 +26,50 @@ export interface ResponseProcessingStats {
 
 const COLORS = ['#2563eb', '#0ea5e9', '#0284c7', '#0369a1', '#075985', '#0c4a6e'];
 
+const accumulateAnswerValues = (
+  answerCounts: Record<string, number>,
+  values: string[],
+) => {
+  values.forEach((value) => {
+    const key = value || '(Empty response)';
+    answerCounts[key] = (answerCounts[key] || 0) + 1;
+  });
+};
+
+const collectAnswerLabels = (
+  question: Question | undefined,
+  value: AnswerValue | undefined,
+): string[] => {
+  if (value === undefined || value === null) {
+    return [];
+  }
+
+  if (question) {
+    const analyticsValues = getAnswerAnalyticsValues(question, value);
+    if (analyticsValues.length > 0) {
+      return analyticsValues;
+    }
+  }
+
+  if (typeof value === 'string') {
+    return [value];
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((entry) => String(entry));
+  }
+
+  if (typeof value === 'object') {
+    try {
+      return [JSON.stringify(value)];
+    } catch {
+      return ['(Complex response)'];
+    }
+  }
+
+  return [String(value)];
+};
+
 export function processResponses(survey: Survey, responses: SurveyResponse[] | undefined): ProcessedResponseGroup[] {
   console.log('Processing responses:', { surveyQuestionsCount: survey.questions.length, responsesCount: responses?.length || 0 });
   
@@ -42,8 +86,10 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
   // Collect all unique question IDs from responses
   const responseQuestionIds = new Set<string>();
   responses.forEach(response => {
-    response.answers.forEach(answer => {
-      responseQuestionIds.add(answer.questionId);
+    (response.answers || []).forEach(answer => {
+      if (answer?.questionId) {
+        responseQuestionIds.add(answer.questionId);
+      }
     });
   });
 
@@ -61,19 +107,10 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
     
     // Count occurrences of each answer
     responses.forEach(response => {
-      const answer = response.answers.find((a) => a.questionId === question.id);
+      const answer = (response.answers || []).find((a) => a.questionId === question.id);
       
       if (answer) {
-        if (Array.isArray(answer.value)) {
-          // Handle checkboxes (multiple selections)
-          answer.value.forEach(val => {
-            answerCounts[val] = (answerCounts[val] || 0) + 1;
-          });
-        } else {
-          // Handle single selection or text answers
-          const value = String(answer.value);
-          answerCounts[value] = (answerCounts[value] || 0) + 1;
-        }
+        accumulateAnswerValues(answerCounts, collectAnswerLabels(question, answer.value));
       }
     });
 
@@ -85,7 +122,7 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
       
       result.push({
         questionId: question.id,
-        question: question.text,
+        question: question.text || `Question ${question.id}`,
         responses: processedAnswers,
         likert: question.type.startsWith('likert'),
         questionType: question.type,
@@ -107,17 +144,10 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
     let answerCounts: Record<string, number> = {};
     
     responses.forEach(response => {
-      const answer = response.answers.find((a) => a.questionId === questionId);
+      const answer = (response.answers || []).find((a) => a.questionId === questionId);
       
       if (answer) {
-        if (Array.isArray(answer.value)) {
-          answer.value.forEach(val => {
-            answerCounts[val] = (answerCounts[val] || 0) + 1;
-          });
-        } else {
-          const value = String(answer.value);
-          answerCounts[value] = (answerCounts[value] || 0) + 1;
-        }
+        accumulateAnswerValues(answerCounts, collectAnswerLabels(undefined, answer.value));
       }
     });
 
@@ -137,6 +167,22 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
       });
     }
   });
+
+  // Fallback: submissions exist but no question-level groups could be built
+  // (e.g. empty answer payloads). Still surface something in Summary.
+  if (result.length === 0 && responses.length > 0) {
+    result.push({
+      questionId: '__unmapped__',
+      question: 'Responses without matching question structure',
+      responses: [{
+        answer: `${responses.length} submission${responses.length === 1 ? '' : 's'}`,
+        count: responses.length,
+      }],
+      likert: false,
+      questionType: 'archived',
+      isOrphaned: true,
+    });
+  }
 
   console.log('Final processed response groups:', result.length);
   return result;
@@ -160,28 +206,35 @@ function processAnswersForQuestion(question: Question, answerCounts: Record<stri
         count: count
       }));
     }
-  } else if (question.type === 'multipleChoice' || question.type === 'checkboxes' || 
-             question.type === 'likert5' || question.type === 'likert7' || question.type === 'likert10') {
-    // For choice-based questions, map option IDs to text
+  }
+
+  if (
+    question.type === 'multipleChoice' ||
+    question.type === 'checkboxes' ||
+    question.type === 'likert5' ||
+    question.type === 'likert7' ||
+    question.type === 'likert10' ||
+    question.type === 'ranking'
+  ) {
+    // For choice-based questions, map option IDs to text when possible
     const optionMap = new Map(
       question.options?.map(option => [option.id, option.text]) || []
     );
 
     return Object.entries(answerCounts).map(([answerId, count]) => {
-      // Try to map to option text, fallback to the raw value
       const answerText = optionMap.get(answerId) || answerId;
       return {
         answer: answerText,
         count: count
       };
     });
-  } else {
-    // For other question types, use raw values
-    return Object.entries(answerCounts).map(([value, count]) => ({
-      answer: value || '(Empty response)',
-      count: count
-    }));
   }
+
+  // Matrix / file / signature / other: labels already normalized upstream
+  return Object.entries(answerCounts).map(([value, count]) => ({
+    answer: value || '(Empty response)',
+    count: count
+  }));
 }
 
 export function getResponseProcessingStats(survey: Survey, responses: SurveyResponse[] | undefined): ResponseProcessingStats {

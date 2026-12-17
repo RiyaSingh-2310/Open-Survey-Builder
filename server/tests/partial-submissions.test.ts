@@ -53,6 +53,8 @@ vi.mock('../src/prisma.js', () => ({
     surveyResponse: {
       create: vi.fn(),
       findUnique: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
       update: vi.fn(),
     },
     teamMember: {
@@ -77,6 +79,8 @@ describe('partial submissions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(prisma.survey.findUnique).mockResolvedValue(survey as never);
+    vi.mocked(prisma.surveyResponse.count).mockResolvedValue(0 as never);
+    vi.mocked(prisma.surveyResponse.findMany).mockResolvedValue([] as never);
   });
 
   it('stores an in-progress checkpoint without persisting signature answers', async () => {

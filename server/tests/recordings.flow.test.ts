@@ -33,6 +33,8 @@ vi.mock('../src/prisma.js', () => ({
     surveyResponse: {
       create: vi.fn(),
       findUnique: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
       update: vi.fn(),
     },
     questionRecording: {
@@ -50,6 +52,8 @@ import { prisma } from '../src/prisma.js';
 describe('recording response sessions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.surveyResponse.count).mockResolvedValue(0 as never);
+    vi.mocked(prisma.surveyResponse.findMany).mockResolvedValue([] as never);
   });
 
   it('creates a response session before accepting recording uploads', async () => {
@@ -90,6 +94,26 @@ describe('recording response sessions', () => {
         }),
       })
     );
+  });
+
+  it('returns 400 when recording upload has no multipart file', async () => {
+    const upload = await request(app)
+      .post('/api/surveys/recordings/upload')
+      .send({ responseId: 'response-1' });
+
+    expect(upload.status).toBe(400);
+    expect(upload.body.message).toMatch(/recording file is required|No file uploaded/i);
+    expect(vi.mocked(prisma.questionRecording.create)).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when multipart is present but recording field is missing', async () => {
+    const upload = await request(app)
+      .post('/api/surveys/recordings/upload')
+      .field('responseId', 'response-1');
+
+    expect(upload.status).toBe(400);
+    expect(upload.body.message).toMatch(/No file uploaded|Recording file is required/i);
+    expect(vi.mocked(prisma.questionRecording.create)).not.toHaveBeenCalled();
   });
 
   it('updates the existing draft response on final submit', async () => {

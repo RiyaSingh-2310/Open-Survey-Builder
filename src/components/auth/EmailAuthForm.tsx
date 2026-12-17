@@ -5,6 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/providers/AuthProvider';
+import {
+  getCapabilityReason,
+  isCapabilityEnabled,
+  useCapabilities,
+} from '@/hooks/useCapabilities';
 
 interface EmailAuthFormProps {
   onToggleMode: () => void;
@@ -13,6 +18,8 @@ interface EmailAuthFormProps {
 
 const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp }) => {
   const { signInWithEmail, signUpWithEmail, resetPassword } = useAuth();
+  const { capabilities } = useCapabilities();
+  const passwordResetEnabled = isCapabilityEnabled('passwordReset', capabilities);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -161,7 +168,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
       </Button>
       
       <div className="flex flex-col gap-2 text-center text-sm">
-        {!isSignUp && (
+        {!isSignUp && passwordResetEnabled && (
           <button
             type="button"
             className="text-primary hover:underline"
@@ -169,6 +176,12 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
           >
             Forgot your password?
           </button>
+        )}
+
+        {!isSignUp && !passwordResetEnabled && (
+          <p className="text-xs text-muted-foreground">
+            {getCapabilityReason('passwordReset', capabilities) || 'Password reset is currently unavailable.'}
+          </p>
         )}
         
         <button
