@@ -7,10 +7,12 @@ export const useQuestionOptions = (
 ) => {
   const addOption = (text: string) => {
     if (text.trim() === '') return;
-    
+
     const newOption = {
-      id: Date.now().toString(),
-      text
+      id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `option-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      text,
     };
     
     onQuestionChange({

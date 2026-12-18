@@ -86,42 +86,68 @@ export const isAnswerValueEmpty = (value: AnswerValue | undefined): boolean => {
   return false;
 };
 
-export const validateRequiredAnswer = (
+export const validateNumericAnswer = (
   question: Question,
   value: AnswerValue | undefined,
 ): string | null => {
-  if (!question.isRequired) {
+  if (question.inputType !== 'number') {
     return null;
   }
 
   if (value === undefined || isAnswerValueEmpty(value)) {
-    if (question.type === 'recaptcha') {
-      return 'Please complete the verification step.';
-    }
-
-    if (question.type === 'payment') {
-      return 'Please confirm the payment step.';
-    }
-
-    return 'This field is required.';
+    return null;
   }
 
-  if (question.type === 'matrix' && isMatrixAnswerValue(value)) {
-    const totalRows = question.options.length;
-    const answeredRows = Object.keys(value.selections).length;
-
-    if (answeredRows < totalRows) {
-      return 'Please answer each row.';
-    }
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return 'Enter a valid number.';
   }
 
-  if (question.type === 'ranking' && isRankingAnswerValue(value)) {
-    if (value.orderedOptionIds.length < question.options.length) {
-      return 'Please complete the ranking.';
-    }
+  const raw = String(value).trim();
+  if (!/^-?\d+(\.\d+)?$/.test(raw)) {
+    return 'Enter a valid number.';
+  }
+
+  if (!Number.isFinite(Number(raw))) {
+    return 'Enter a valid number.';
   }
 
   return null;
+};
+
+export const validateRequiredAnswer = (
+  question: Question,
+  value: AnswerValue | undefined,
+): string | null => {
+  if (question.isRequired) {
+    if (value === undefined || isAnswerValueEmpty(value)) {
+      if (question.type === 'recaptcha') {
+        return 'Please complete the verification step.';
+      }
+
+      if (question.type === 'payment') {
+        return 'Please confirm the payment step.';
+      }
+
+      return 'This field is required.';
+    }
+
+    if (question.type === 'matrix' && isMatrixAnswerValue(value)) {
+      const totalRows = question.options.length;
+      const answeredRows = Object.keys(value.selections).length;
+
+      if (answeredRows < totalRows) {
+        return 'Please answer each row.';
+      }
+    }
+
+    if (question.type === 'ranking' && isRankingAnswerValue(value)) {
+      if (value.orderedOptionIds.length < question.options.length) {
+        return 'Please complete the ranking.';
+      }
+    }
+  }
+
+  return validateNumericAnswer(question, value);
 };
 
 export const getAnswerAnalyticsValues = (

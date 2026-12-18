@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Calculator, EyeOff, GripVertical, Link2, Trash2, Volume2 } from 'lucide-react';
+import { Calculator, EyeOff, GripVertical, Link2, Plus, Trash2, Volume2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,6 +15,7 @@ import {
   isTextInputBlock,
 } from '@/features/survey-editor/lib/editor-blocks';
 import { useQuestionMedia } from '@/features/survey-editor/hooks/useQuestionMedia';
+import { useQuestionOptions } from '@/features/survey-editor/hooks/useQuestionOptions';
 
 interface QuestionInlineEditorProps {
   question: Question;
@@ -25,7 +26,7 @@ interface QuestionInlineEditorProps {
   onQuestionChange: (updated: Question) => void;
 }
 
-// ── Read-only previews ───────────────────────────────────────────────────────
+// ── Editor helpers ───────────────────────────────────────────────────────────
 
 const buildBadge = (index: number, badgeType: 'off' | 'letters' | 'numbers' = 'letters'): string | null => {
   if (badgeType === 'off') return null;
@@ -33,67 +34,84 @@ const buildBadge = (index: number, badgeType: 'off' | 'letters' | 'numbers' = 'l
   return String.fromCharCode(65 + index);
 };
 
-const ChoicePreview: React.FC<{ question: Question }> = ({ question }) => {
+/**
+ * Editable choice options on the survey canvas.
+ * Respondent answer controls are configured here; they are interactive on the public form.
+ */
+const ChoiceOptionsEditor: React.FC<{
+  question: Question;
+  onQuestionChange: (updated: Question) => void;
+}> = ({ question, onQuestionChange }) => {
   const blockType = getNormalizedBlockType(question);
   const badge = question.badgeType ?? 'letters';
-
-  if (blockType === 'dropdown') {
-    return (
-      <select
-        disabled
-        className="mt-4 h-12 w-full rounded-2xl border border-border/60 bg-muted/10 px-4 text-sm text-foreground/70 shadow-none outline-none"
-      >
-        <option>Select an option</option>
-        {question.options.map((option) => (
-          <option key={option.id}>{option.text || 'Option'}</option>
-        ))}
-      </select>
-    );
-  }
-
-  if (blockType === 'multiSelect') {
-    return (
-      <select
-        disabled
-        multiple
-        className="mt-4 min-h-[144px] w-full rounded-2xl border border-border/60 bg-muted/10 px-4 py-3 text-sm text-foreground/70 shadow-none outline-none"
-      >
-        {question.options.map((option) => (
-          <option key={option.id}>{option.text || 'Option'}</option>
-        ))}
-      </select>
-    );
-  }
+  const { addOption, deleteOption, updateOptionText } = useQuestionOptions(question, onQuestionChange);
+  const isMulti = question.type === 'checkboxes' || blockType === 'multiSelect';
+  const isDropdown = blockType === 'dropdown' || blockType === 'multiSelect';
 
   return (
     <div className="mt-4 space-y-2">
+      {isDropdown && (
+        <div className="pb-1 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">
+          {blockType === 'multiSelect' ? 'Multi-select options' : 'Dropdown options'}
+          <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground/50">
+            (shown as {blockType === 'multiSelect' ? 'multi-select' : 'dropdown'} to respondents)
+          </span>
+        </div>
+      )}
       {question.options.map((option, index) => (
         <div
           key={option.id}
-          className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/15 px-4 py-3"
+          className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/15 px-4 py-2.5"
         >
-          {question.type === 'checkboxes' ? (
-            <Checkbox disabled className="shrink-0" />
+          {isMulti ? (
+            <Checkbox disabled className="shrink-0 opacity-60" aria-hidden tabIndex={-1} />
           ) : (
             badge !== 'off' && (
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-background text-[11px] font-semibold text-muted-foreground border border-border/60">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-[11px] font-semibold text-muted-foreground">
                 {buildBadge(index, badge)}
               </div>
             )
           )}
-          <span className="text-sm text-foreground/80">{option.text || `Option ${index + 1}`}</span>
+          <Input
+            value={option.text}
+            onChange={(event) => updateOptionText(option.id, event.target.value)}
+            onClick={(event) => event.stopPropagation()}
+            placeholder={`Option ${index + 1}`}
+            className="h-9 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+            aria-label={`Option ${index + 1} label`}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0 rounded-full text-muted-foreground hover:text-destructive"
+            onClick={(event) => {
+              event.stopPropagation();
+              deleteOption(option.id);
+            }}
+            aria-label={`Remove option ${index + 1}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
         </div>
       ))}
       {question.allowOther && (
         <div className="flex items-center gap-3 rounded-2xl border border-dashed border-border/60 bg-muted/10 px-4 py-3">
-          {question.type !== 'checkboxes' && badge !== 'off' && (
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-background text-[11px] font-semibold text-muted-foreground border border-border/60">
-              {buildBadge(question.options.length, badge)}
-            </div>
-          )}
           <span className="text-sm italic text-muted-foreground/60">Other…</span>
         </div>
       )}
+      <Button
+        type="button"
+        variant="outline"
+        className="mt-1 rounded-full border-border/70 bg-background px-4"
+        onClick={(event) => {
+          event.stopPropagation();
+          addOption(`Option ${question.options.length + 1}`);
+        }}
+      >
+        <Plus className="mr-1.5 h-3.5 w-3.5" />
+        Add option
+      </Button>
     </div>
   );
 };
@@ -129,23 +147,29 @@ const ScalePreview: React.FC<{ question: Question }> = ({ question }) => {
   );
 };
 
+/**
+ * Non-interactive sketch of the respondent answer control.
+ * Actual typing happens on the public survey / preview — not in the builder canvas.
+ */
 const TextInputPreview: React.FC<{ question: Question }> = ({ question }) => {
-  if (question.inputType === 'textarea') {
-    return (
-      <Textarea
-        disabled
-        rows={3}
-        placeholder={question.placeholder || 'Type your answer here…'}
-        className="mt-4 min-h-0 rounded-2xl border-border/60 bg-muted/10 shadow-none"
-      />
-    );
-  }
+  const placeholder = question.placeholder || 'Type your answer here…';
+  const isLong = question.inputType === 'textarea';
+
   return (
-    <Input
-      disabled
-      placeholder={question.placeholder || 'Type your answer here…'}
-      className="mt-4 h-12 rounded-2xl border-border/60 bg-muted/10 shadow-none"
-    />
+    <div className="mt-4 space-y-2">
+      <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">
+        Respondent answer field
+      </div>
+      <div
+        aria-hidden
+        className={cn(
+          'flex w-full rounded-2xl border border-dashed border-border/60 bg-muted/10 px-4 text-sm text-muted-foreground/55',
+          isLong ? 'min-h-[88px] items-start py-3' : 'h-12 items-center',
+        )}
+      >
+        {placeholder}
+      </div>
+    </div>
   );
 };
 
@@ -530,8 +554,10 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
             className="mt-1 min-h-0 w-full resize-none border-0 bg-transparent px-0 py-0 text-sm leading-6 text-muted-foreground shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/25"
           />
 
-          {/* Response preview */}
-          {showOptions && <ChoicePreview question={question} />}
+          {/* Choice options are editable here; text/scale previews are non-interactive sketches */}
+          {showOptions && (
+            <ChoiceOptionsEditor question={question} onQuestionChange={onQuestionChange} />
+          )}
           {showScale && <ScalePreview question={question} />}
           {showTextInput && <TextInputPreview question={question} />}
           {showMatrix && <MatrixPreview question={question} />}

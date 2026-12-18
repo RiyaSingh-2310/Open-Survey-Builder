@@ -87,7 +87,7 @@ describe('question inline editor', () => {
     expect(html).toContain('<textarea');
   });
 
-  it('renders dropdown blocks with a select-style preview so turn-into is visible in the editor', () => {
+  it('renders editable choice options for dropdown blocks on the canvas', () => {
     const question: Question = {
       id: 'choice-dropdown',
       type: 'multipleChoice',
@@ -109,7 +109,35 @@ describe('question inline editor', () => {
       />,
     );
 
-    expect(html).toContain('Select an option');
-    expect(html).toContain('<select');
+    expect(html).toContain('Dropdown options');
+    expect(html).toContain('Add option');
+    expect(html).toContain('value="Design"');
+    expect(html).toContain('value="Engineering"');
+  });
+
+  it('renders a non-interactive respondent answer sketch for text blocks', () => {
+    const question: Question = {
+      id: 'text-short',
+      type: 'text',
+      blockType: 'shortText',
+      inputType: 'text',
+      text: 'Your name',
+      description: '',
+      isRequired: false,
+      options: [],
+      placeholder: 'Type your answer here…',
+    };
+
+    const html = renderToStaticMarkup(
+      <QuestionInlineEditor
+        question={question}
+        isActive
+        onQuestionChange={() => {}}
+      />,
+    );
+
+    expect(html).toContain('Respondent answer field');
+    expect(html).toContain('Type your answer here…');
+    expect(html).not.toContain('disabled=""');
   });
 });

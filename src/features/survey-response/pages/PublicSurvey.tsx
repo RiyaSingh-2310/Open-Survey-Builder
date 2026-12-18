@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
 import { Loader } from 'lucide-react';
 import { Answer } from '@/types/survey';
+import { getFirstValidationError } from '@/lib/answer-values';
 import { PublicSurveyLayout } from '@/features/survey-editor/components/PublicSurveyLayout';
 import { WelcomePage } from '../../survey-editor/components/WelcomePage';
 import { ThankYouPage } from '../../survey-editor/components/ThankYouPage';
@@ -152,6 +153,17 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     
     try {
       if (!survey) return;
+
+      const visibleQuestions = (survey.questions || []).filter((question) => isQuestionVisible(question));
+      const validationError = getFirstValidationError(visibleQuestions, answers);
+      if (validationError) {
+        toast.error('Please complete required questions', {
+          description: validationError.message,
+        });
+        const target = document.getElementById(`question-${validationError.questionId}`);
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       
       // In preview mode, don't actually submit the response
       if (isPreviewMode) {

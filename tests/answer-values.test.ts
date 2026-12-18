@@ -9,8 +9,10 @@ import type {
 } from '@/types/survey';
 import {
   getAnswerAnalyticsValues,
+  getFirstValidationError,
   isAnswerValueEmpty,
   serializeFilesForAnswer,
+  validateNumericAnswer,
   validateRequiredAnswer,
 } from '@/lib/answer-values';
 
@@ -138,5 +140,34 @@ describe('answer-values helpers', () => {
         selections: { 'row-1': 'col-2' },
       }),
     ).toBe('Please answer each row.');
+  });
+
+  it('rejects non-numeric values for number input questions', () => {
+    const numberQuestion: Question = {
+      id: 'q-number',
+      type: 'text',
+      blockType: 'number',
+      inputType: 'number',
+      text: 'Age',
+      isRequired: false,
+      options: [],
+    };
+
+    expect(validateNumericAnswer(numberQuestion, '12')).toBeNull();
+    expect(validateNumericAnswer(numberQuestion, '12.5')).toBeNull();
+    expect(validateNumericAnswer(numberQuestion, 'abc')).toBe('Enter a valid number.');
+    expect(validateRequiredAnswer(numberQuestion, 'not-a-number')).toBe('Enter a valid number.');
+  });
+
+  it('surfaces the first missing required answer across a survey', () => {
+    const error = getFirstValidationError(
+      [choiceQuestion, verificationQuestion],
+      { 'q-verify': { kind: 'verification', verified: true, provider: 'local' } },
+    );
+
+    expect(error).toEqual({
+      questionId: 'q-choice',
+      message: 'This field is required.',
+    });
   });
 });

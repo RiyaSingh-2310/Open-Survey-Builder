@@ -27,7 +27,10 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   const safeFigmaUrl = getSafeHttpUrl(question.figmaPrototypeUrl);
   
   return (
-    <div className="py-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div
+      id={`question-${question.id}`}
+      className="py-12 animate-in fade-in slide-in-from-bottom-4 duration-700"
+    >
       {!isContent && (
         <div className="space-y-4 mb-8">
           <h3 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight leading-tight">

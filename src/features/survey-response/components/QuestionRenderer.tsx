@@ -152,24 +152,43 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
       );
     }
 
+    const inputType = question.inputType || 'text';
+
     return (
       <Input
         value={value}
-        onChange={(event) => onAnswerChange(question.id, event.target.value)}
-        type={question.inputType || 'text'}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (inputType === 'number' && next !== '' && !/^-?\d*\.?\d*$/.test(next)) {
+            return;
+          }
+          onAnswerChange(question.id, next);
+        }}
+        type={inputType === 'number' ? 'text' : inputType}
+        inputMode={inputType === 'number' ? 'decimal' : undefined}
         placeholder={question.placeholder || 'Type your answer here...'}
         className="h-14 rounded-[24px] border-border/70 bg-muted/10 px-5 text-base shadow-none"
+        aria-label={question.text || 'Answer'}
       />
     );
   }
 
   if (question.type === 'multipleChoice') {
+    if (!question.options?.length) {
+      return (
+        <div className="rounded-[24px] border border-dashed border-border/70 bg-muted/10 px-5 py-4 text-sm text-muted-foreground">
+          No options have been configured for this question.
+        </div>
+      );
+    }
+
     if (normalizedBlockType === 'dropdown') {
       return (
         <select
           value={(answers[question.id] as string) || ''}
           onChange={(event) => onAnswerChange(question.id, event.target.value)}
           className="h-14 w-full rounded-[24px] border border-border/70 bg-muted/10 px-5 text-base text-foreground outline-none"
+          aria-label={question.text || 'Select an option'}
         >
           <option value="">Select an option</option>
           {question.options.map((option) => (
@@ -191,6 +210,14 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
   }
 
   if (question.type === 'checkboxes') {
+    if (!question.options?.length) {
+      return (
+        <div className="rounded-[24px] border border-dashed border-border/70 bg-muted/10 px-5 py-4 text-sm text-muted-foreground">
+          No options have been configured for this question.
+        </div>
+      );
+    }
+
     if (normalizedBlockType === 'multiSelect') {
       const selected = Array.isArray(answers[question.id]) ? (answers[question.id] as string[]) : [];
 
@@ -203,6 +230,7 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
             onAnswerChange(question.id, values);
           }}
           className="min-h-[180px] w-full rounded-[24px] border border-border/70 bg-muted/10 px-5 py-4 text-base text-foreground outline-none"
+          aria-label={question.text || 'Select options'}
         >
           {question.options.map((option) => (
             <option key={option.id} value={option.id}>
@@ -318,5 +346,9 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
     );
   }
 
-  return null;
+  return (
+    <div className="rounded-[24px] border border-dashed border-border/70 bg-muted/10 px-5 py-4 text-sm text-muted-foreground">
+      This question type cannot be answered in the current build.
+    </div>
+  );
 };
