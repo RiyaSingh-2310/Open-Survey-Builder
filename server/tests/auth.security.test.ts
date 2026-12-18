@@ -121,7 +121,7 @@ describe('auth security', () => {
     }
 
     expect(lastResponse?.status).toBe(429);
-    expect(lastResponse?.body.message).toBe('Too many requests');
+    expect(lastResponse?.body.message).toBe('Too many login attempts. Please try again later.');
   });
 
   it('uses forwarded client identity for rate limiting when trust proxy headers are present', async () => {
@@ -142,5 +142,21 @@ describe('auth security', () => {
     }
 
     expect(lastResponse?.status).toBe(429);
+    expect(lastResponse?.body.message).toBe('Too many login attempts. Please try again later.');
+  });
+
+  it('rejects login for rejected users with a distinct message', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      ...mockUser,
+      status: 'rejected',
+    } as never);
+
+    const res = await request(app).post('/api/auth/login').send({
+      email: mockUser.email,
+      password: 'secret123',
+    });
+
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe('Account has been rejected');
   });
 });

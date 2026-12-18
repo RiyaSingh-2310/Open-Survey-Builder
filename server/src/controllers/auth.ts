@@ -96,8 +96,16 @@ export const login = async (req: Request, res: Response) => {
             return res.status(400).json({ message: 'Invalid credentials' });
         }
 
-        if (user.status !== 'approved') {
+        if (user.status === 'pending') {
             return res.status(403).json({ message: 'Account pending approval' });
+        }
+
+        if (user.status === 'rejected') {
+            return res.status(403).json({ message: 'Account has been rejected' });
+        }
+
+        if (user.status !== 'approved') {
+            return res.status(403).json({ message: 'Account is not approved for login' });
         }
 
         const isMatch = await bcrypt.compare(password, user.passwordHash);

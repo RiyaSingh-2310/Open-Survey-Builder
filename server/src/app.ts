@@ -83,10 +83,32 @@ app.disable('x-powered-by');
 // Railway (and most reverse proxies) set X-Forwarded-For; required for accurate rate-limit keys.
 app.set('trust proxy', 1);
 
-const authRateLimit = createRateLimitMiddleware({
-  keyPrefix: 'auth',
-  maxRequests: 10,
-  windowMs: 15 * 60 * 1000,
+// Production (and automated tests) keep a tight brute-force window.
+// Local development allows more retries so register→login and pending-approval
+// retries on the shared localhost IP are not blocked for 15 minutes after a
+// handful of attempts. Production rate limiting is unchanged.
+const authWindowMs = 15 * 60 * 1000;
+const authMaxRequests = process.env.NODE_ENV === 'development' ? 100 : 10;
+
+const loginRateLimit = createRateLimitMiddleware({
+  keyPrefix: 'auth-login',
+  maxRequests: authMaxRequests,
+  windowMs: authWindowMs,
+  message: 'Too many login attempts. Please try again later.',
+});
+
+const registerRateLimit = createRateLimitMiddleware({
+  keyPrefix: 'auth-register',
+  maxRequests: authMaxRequests,
+  windowMs: authWindowMs,
+  message: 'Too many registration attempts. Please try again later.',
+});
+
+const passwordResetRateLimit = createRateLimitMiddleware({
+  keyPrefix: 'auth-password-reset',
+  maxRequests: authMaxRequests,
+  windowMs: authWindowMs,
+  message: 'Too many password reset attempts. Please try again later.',
 });
 
 const publicWriteRateLimit = createRateLimitMiddleware({
@@ -141,10 +163,10 @@ app.get('/api/system/capabilities', (_req, res) => {
   res.json(config.capabilities);
 });
 
-app.post('/api/auth/register', authRateLimit, register);
-app.post('/api/auth/login', authRateLimit, login);
-app.post('/api/auth/request-reset', authRateLimit, requestPasswordReset);
-app.post('/api/auth/reset-password', authRateLimit, resetPasswordWithToken);
+app.post('/api/auth/register', registerRateLimit, register);
+app.post('/api/auth/login', loginRateLimit, login);
+app.post('/api/auth/request-reset', passwordResetRateLimit, requestPasswordReset);
+app.post('/api/auth/reset-password', passwordResetRateLimit, resetPasswordWithToken);
 
 app.get('/api/auth/admin/pending', auth, getPendingProfiles);
 app.put('/api/auth/admin/profiles/:id', auth, updateProfileStatus);
