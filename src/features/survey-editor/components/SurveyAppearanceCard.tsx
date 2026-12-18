@@ -4,6 +4,7 @@ import { Palette } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 import type { SurveyAppearance } from '@/types/survey';
 import { mergeSurveyAppearance } from '../lib/survey-appearance';
 import { FontSelect } from './FontSelect';
@@ -91,6 +92,8 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
       },
     });
   };
+
+  const progressEnabled = Boolean(mergedAppearance.progressBar?.enabled);
 
   return (
     <section className="rounded-[34px] border border-border/70 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)]">
@@ -269,15 +272,26 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="survey-progress-position" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <div className={cn('space-y-1.5', !progressEnabled && 'opacity-50')}>
+              <Label
+                htmlFor="survey-progress-position"
+                className={cn(
+                  'text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground',
+                  !progressEnabled && 'cursor-not-allowed',
+                )}
+              >
                 Progress Position
               </Label>
               <select
                 id="survey-progress-position"
-                value={mergedAppearance.progressBar?.position}
+                value={mergedAppearance.progressBar?.position ?? 'top'}
+                disabled={!progressEnabled}
+                aria-disabled={!progressEnabled}
                 onChange={(e) => updateProgress({ position: e.target.value as typeof progressPositions[number] })}
-                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25"
+                className={cn(
+                  'osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25',
+                  !progressEnabled && 'cursor-not-allowed pointer-events-none',
+                )}
               >
                 {progressPositions.map((option) => (
                   <option key={option} value={option}>
@@ -323,12 +337,11 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
               const spacingLabel = spacingOptions.find((o) => o.value === mergedAppearance.layout?.questionSpacing)?.label
                 ?? 'Comfortable';
 
-              const progressEnabled = Boolean(mergedAppearance.progressBar?.enabled);
               const progressAtTop = (mergedAppearance.progressBar?.position ?? 'top') === 'top';
               const showProductBranding = mergedAppearance.layout?.showProductBranding !== false;
 
               const progressBlock = progressEnabled ? (
-                <div className="space-y-2">
+                <div className="w-full space-y-2" data-progress-position={progressAtTop ? 'top' : 'bottom'}>
                   <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ opacity: 0.72 }}>
                     <span>Page 2 of 4</span>
                     <span>52% complete</span>
@@ -345,6 +358,21 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                 </div>
               ) : null;
 
+              const continueButton = (
+                <div
+                  className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold"
+                  style={{
+                    background: 'var(--survey-primary)',
+                    color: 'var(--survey-primary-foreground)',
+                    boxShadow: mergedAppearance.buttons?.shadow
+                      ? '0 18px 36px rgba(15,15,15,0.14)'
+                      : 'none',
+                  }}
+                >
+                  Continue
+                </div>
+              );
+
               return (
                 <div
                   className="mt-4 overflow-hidden rounded-[28px] border border-border/60 p-4"
@@ -354,7 +382,6 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                   }}
                 >
                   <div className="mx-auto space-y-3 transition-all" style={{ width: previewWidth }}>
-                    {progressEnabled && progressAtTop ? progressBlock : null}
                     <div
                       className="overflow-hidden transition-all"
                       style={{
@@ -382,20 +409,11 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                         {widthLabel} · {cardLabel} · {spacingLabel} spacing
                         {progressEnabled ? ` · Progress ${progressAtTop ? 'top' : 'bottom'}` : ''}
                       </p>
-                      <div
-                        className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold"
-                        style={{
-                          background: 'var(--survey-primary)',
-                          color: 'var(--survey-primary-foreground)',
-                          boxShadow: mergedAppearance.buttons?.shadow
-                            ? '0 18px 36px rgba(15,15,15,0.14)'
-                            : 'none',
-                        }}
-                      >
-                        Continue
-                      </div>
+                      {/* Progress sits directly above/below the Continue CTA */}
+                      {progressEnabled && progressAtTop ? progressBlock : null}
+                      {continueButton}
+                      {progressEnabled && !progressAtTop ? progressBlock : null}
                     </div>
-                    {progressEnabled && !progressAtTop ? progressBlock : null}
                     {showProductBranding ? (
                       <p className="pt-1 text-center text-[10px] font-bold uppercase tracking-widest" style={{ opacity: 0.42 }}>
                         Built with Survey-Builder

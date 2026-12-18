@@ -6,11 +6,9 @@ import type { SurveyAppearance, SurveyBranding } from '@/types/survey';
 import { resolveApiUrl } from '@/lib/api-url';
 import { normalizeBrandingAsset } from '@/features/survey-editor/lib/survey-appearance';
 import {
-  getProgressState,
   getPublicSurveyThemeStyles,
   getPublicSurveyWidthClass,
   shouldShowProductBranding,
-  type PublicSurveyProgressState,
 } from '@/features/survey-response/lib/public-survey-theme';
 
 interface PublicSurveyLayoutProps {
@@ -18,7 +16,6 @@ interface PublicSurveyLayoutProps {
   surveyTitle: string;
   appearance?: SurveyAppearance;
   branding?: SurveyBranding;
-  progress?: PublicSurveyProgressState;
   isPreviewMode?: boolean;
   showBackButton?: boolean;
   onBack?: () => void;
@@ -32,7 +29,6 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
   surveyTitle,
   appearance,
   branding,
-  progress,
   isPreviewMode = false,
   showBackButton = false,
   onBack,
@@ -42,51 +38,9 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
 }) => {
   const widthClass = getPublicSurveyWidthClass(appearance);
   const themeStyles = getPublicSurveyThemeStyles(appearance);
-  const progressState = getProgressState(appearance, progress);
   const showBranding = !forceHideProductBranding && shouldShowProductBranding(appearance);
   const logo = normalizeBrandingAsset(branding?.logo);
   const coverImage = normalizeBrandingAsset(branding?.coverImage);
-
-  const renderProgress = () => {
-    if (!progressState) {
-      return null;
-    }
-
-    return (
-      <div
-        aria-label="Form progress"
-        data-progress-position={progressState.position}
-        className={cn(
-          'px-6',
-          progressState.position === 'top' ? 'pb-2' : 'pt-2',
-        )}
-      >
-        <div className={cn('mx-auto w-full', widthClass)}>
-          <div className="mb-2 flex items-center justify-between gap-4 text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--survey-text)', opacity: 0.72 }}>
-            <span>{progressState.summaryLabel}</span>
-            <span>{progressState.valueLabel}</span>
-          </div>
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progressState.value}
-            aria-valuetext={progressState.valueLabel}
-            className="h-2 overflow-hidden rounded-full"
-            style={{ background: 'var(--survey-border)' }}
-          >
-            <div
-              className="h-full rounded-full transition-all"
-              style={{
-                width: `${progressState.value}%`,
-                background: 'var(--survey-progress)',
-              }}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   return (
     <div id="public-survey-shell" className="flex min-h-screen flex-col" style={themeStyles}>
@@ -135,8 +89,6 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
         </div>
       </header>
 
-      {progressState?.position === 'top' ? renderProgress() : null}
-
       <main className={cn('mx-auto flex w-full flex-1 px-6 pb-20 sm:px-8', widthClass)}>
         <div
           className="w-full overflow-hidden"
@@ -173,8 +125,6 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
           </div>
         </div>
       </main>
-
-      {progressState?.position === 'bottom' ? renderProgress() : null}
 
       {showBranding ? (
         <footer className="py-12 text-center">

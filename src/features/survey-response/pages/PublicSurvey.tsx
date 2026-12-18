@@ -33,6 +33,8 @@ import {
 } from '@/features/survey-response/lib/insights-client';
 import { isContentBlock, getNormalizedBlockType } from '@/features/survey-editor/lib/editor-blocks';
 import { buildQuestionSerialMap } from '@/lib/question-serial';
+import { getProgressState } from '@/features/survey-response/lib/public-survey-theme';
+import { PublicSurveyProgressBar } from '@/features/survey-response/components/PublicSurveyProgressBar';
 
 interface PublicSurveyProps {
   isPreviewMode?: boolean;
@@ -287,6 +289,14 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     [visibleQuestions],
   );
 
+  const progressState = useMemo(
+    () => getProgressState(survey?.appearance, {
+      currentPage: pageIndex + 1,
+      totalPages: Math.max(questionPages.length, 1),
+    }),
+    [pageIndex, questionPages.length, survey?.appearance],
+  );
+
   if (isLoading) {
     return (
       <PublicSurveyLayout surveyTitle="Loading..." isPreviewMode={isPreviewMode}>
@@ -466,56 +476,66 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                 />
               ))}
 
-              <div className="flex flex-wrap gap-3 pt-4">
-                {pageIndex > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setPageIndex((current) => Math.max(0, current - 1))}
-                  >
-                    Previous
-                  </Button>
-                )}
+              <div className="space-y-4 pt-4">
+                {progressState?.position === 'top' ? (
+                  <PublicSurveyProgressBar progressState={progressState} />
+                ) : null}
 
-                {!isLastPage ? (
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      if (publicCode) {
-                        void trackSurveyInsight(publicCode, {
-                          sessionId: getOrCreateInsightsSessionId(publicCode),
-                          eventType: 'question_reached',
-                          pageIndex: pageIndex + 1,
-                        });
-                      }
-                      setPageIndex((current) => Math.min(questionPages.length - 1, current + 1));
-                    }}
-                  >
-                    Next
-                  </Button>
-                ) : (
-                  <Button 
-                    type="submit" 
-                    className="w-full md:w-auto" 
-                    disabled={isSubmitting || isStartingSession || (!isPreviewMode && (!responseId || !sessionToken))}
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader className="mr-2 h-4 w-4 animate-spin" />
-                        Submitting...
-                      </>
-                    ) : isStartingSession ? (
-                      <>
-                        <Loader className="mr-2 h-4 w-4 animate-spin" />
-                        Preparing...
-                      </>
-                    ) : isPreviewMode ? (
-                      "Preview Submit"
-                    ) : (
-                      "Submit Response"
-                    )}
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-3">
+                  {pageIndex > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setPageIndex((current) => Math.max(0, current - 1))}
+                    >
+                      Previous
+                    </Button>
+                  )}
+
+                  {!isLastPage ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (publicCode) {
+                          void trackSurveyInsight(publicCode, {
+                            sessionId: getOrCreateInsightsSessionId(publicCode),
+                            eventType: 'question_reached',
+                            pageIndex: pageIndex + 1,
+                          });
+                        }
+                        setPageIndex((current) => Math.min(questionPages.length - 1, current + 1));
+                      }}
+                    >
+                      Next
+                    </Button>
+                  ) : (
+                    <Button 
+                      type="submit" 
+                      className="w-full md:w-auto" 
+                      disabled={isSubmitting || isStartingSession || (!isPreviewMode && (!responseId || !sessionToken))}
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader className="mr-2 h-4 w-4 animate-spin" />
+                          Submitting...
+                        </>
+                      ) : isStartingSession ? (
+                        <>
+                          <Loader className="mr-2 h-4 w-4 animate-spin" />
+                          Preparing...
+                        </>
+                      ) : isPreviewMode ? (
+                        "Preview Submit"
+                      ) : (
+                        "Submit Response"
+                      )}
+                    </Button>
+                  )}
+                </div>
+
+                {progressState?.position === 'bottom' ? (
+                  <PublicSurveyProgressBar progressState={progressState} />
+                ) : null}
               </div>
             </form>
           </>
