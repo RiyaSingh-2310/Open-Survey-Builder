@@ -92,8 +92,8 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
   };
 
   return (
-    <section className="overflow-hidden rounded-[34px] border border-border/70 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)]">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 bg-muted/[0.18] px-6 py-4 sm:px-8">
+    <section className="rounded-[34px] border border-border/70 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)]">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-t-[34px] border-b border-border/60 bg-muted/[0.18] px-6 py-4 sm:px-8">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border/70 bg-background">
             <Palette className="h-4 w-4 text-foreground/70" />
@@ -109,7 +109,7 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
         </div>
       </div>
 
-      <div className="grid gap-0 lg:grid-cols-[1.1fr_0.9fr] lg:divide-x lg:divide-border/60">
+      <div className="grid gap-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)] lg:divide-x lg:divide-border/60">
         <div className="space-y-8 px-6 py-8 sm:px-8">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -301,55 +301,57 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
           </div>
         </div>
 
-        <div className="bg-muted/[0.05] px-6 py-8 sm:px-8">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            Preview
-          </p>
-          <div
-            className="mt-4 overflow-hidden rounded-[28px] border p-5 shadow-[0_18px_40px_rgba(15,15,15,0.08)]"
-            style={{
-              background: mergedAppearance.colors?.cardBackground,
-              borderColor: mergedAppearance.colors?.border,
-              color: mergedAppearance.colors?.text,
-              fontFamily: mergedAppearance.fonts?.body,
-            }}
-          >
-            <div className="space-y-4">
-              <div
-                className="text-3xl leading-tight"
-                style={{ fontFamily: mergedAppearance.fonts?.heading }}
-              >
-                A more intentional public form
-              </div>
-              <p className="text-sm leading-6" style={{ opacity: 0.75 }}>
-                The shell, buttons, and progress bar will follow these settings in preview and public mode.
-              </p>
-              <div className="space-y-2">
-                <div className="h-2 rounded-full" style={{ background: mergedAppearance.colors?.border }}>
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: '52%',
-                      background: mergedAppearance.colors?.progress,
-                    }}
-                  />
+        <div className="rounded-b-[34px] bg-muted/[0.05] px-6 py-8 sm:px-8 lg:rounded-none lg:rounded-br-[34px]">
+          <div className="lg:sticky lg:top-6 lg:self-start">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              Preview
+            </p>
+            <div
+              className="mt-4 overflow-hidden rounded-[28px] border p-5 shadow-[0_18px_40px_rgba(15,15,15,0.08)]"
+              style={{
+                background: mergedAppearance.colors?.cardBackground,
+                borderColor: mergedAppearance.colors?.border,
+                color: mergedAppearance.colors?.text,
+                fontFamily: mergedAppearance.fonts?.body,
+              }}
+            >
+              <div className="space-y-4">
+                <div
+                  className="text-3xl leading-tight"
+                  style={{ fontFamily: mergedAppearance.fonts?.heading }}
+                >
+                  A more intentional public form
                 </div>
-                <div className="flex items-center justify-between text-xs" style={{ opacity: 0.72 }}>
-                  <span>Page 2 of 4</span>
-                  <span>52% complete</span>
+                <p className="text-sm leading-6" style={{ opacity: 0.75 }}>
+                  The shell, buttons, and progress bar will follow these settings in preview and public mode.
+                </p>
+                <div className="space-y-2">
+                  <div className="h-2 rounded-full" style={{ background: mergedAppearance.colors?.border }}>
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: '52%',
+                        background: mergedAppearance.colors?.progress,
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs" style={{ opacity: 0.72 }}>
+                    <span>Page 2 of 4</span>
+                    <span>52% complete</span>
+                  </div>
                 </div>
-              </div>
-              <div
-                className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold"
-                style={{
-                  background: mergedAppearance.colors?.primary,
-                  color: mergedAppearance.colors?.primaryForeground,
-                  boxShadow: mergedAppearance.buttons?.shadow
-                    ? '0 18px 36px rgba(15,15,15,0.14)'
-                    : 'none',
-                }}
-              >
-                Continue
+                <div
+                  className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold"
+                  style={{
+                    background: mergedAppearance.colors?.primary,
+                    color: mergedAppearance.colors?.primaryForeground,
+                    boxShadow: mergedAppearance.buttons?.shadow
+                      ? '0 18px 36px rgba(15,15,15,0.14)'
+                      : 'none',
+                  }}
+                >
+                  Continue
+                </div>
               </div>
             </div>
           </div>

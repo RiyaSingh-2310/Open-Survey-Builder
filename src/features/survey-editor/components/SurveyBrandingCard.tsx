@@ -70,8 +70,8 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
   const cover = normalizeBrandingAsset(mergedBranding.coverImage);
 
   return (
-    <section className="overflow-hidden rounded-[34px] border border-border/70 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)]">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 bg-muted/[0.18] px-6 py-4 sm:px-8">
+    <section className="rounded-[34px] border border-border/70 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)]">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-t-[34px] border-b border-border/60 bg-muted/[0.18] px-6 py-4 sm:px-8">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border/70 bg-background">
             <ImagePlus className="h-4 w-4 text-foreground/70" />
@@ -87,7 +87,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
         </div>
       </div>
 
-      <div className="grid gap-0 lg:grid-cols-[1.1fr_0.9fr] lg:divide-x lg:divide-border/60">
+      <div className="grid gap-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)] lg:divide-x lg:divide-border/60">
         <div className="space-y-8 px-6 py-8 sm:px-8">
           {uploadError ? (
             <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
@@ -231,41 +231,43 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
           </div>
         </div>
 
-        <div className="bg-muted/[0.05] px-6 py-8 sm:px-8">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            Preview
-          </p>
+        <div className="rounded-b-[34px] bg-muted/[0.05] px-6 py-8 sm:px-8 lg:rounded-none lg:rounded-br-[34px]">
+          <div className="lg:sticky lg:top-6 lg:self-start">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              Preview
+            </p>
 
-          <div className="mt-4 overflow-hidden rounded-[28px] border border-border/70 bg-background shadow-[0_18px_40px_rgba(15,15,15,0.08)]">
-            {cover?.url ? (
-              <img
-                src={resolveApiUrl(cover.url)}
-                alt={cover.alt || 'Cover image'}
-                className="h-36 w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-36 items-center justify-center bg-muted/[0.18] text-sm text-muted-foreground">
-                Cover image preview
-              </div>
-            )}
-
-            <div className="flex items-center gap-4 px-5 py-5">
-              {logo?.url ? (
+            <div className="mt-4 overflow-hidden rounded-[28px] border border-border/70 bg-background shadow-[0_18px_40px_rgba(15,15,15,0.08)]">
+              {cover?.url ? (
                 <img
-                  src={resolveApiUrl(logo.url)}
-                  alt={logo.alt || 'Logo'}
-                  className="max-h-12 w-auto rounded-md object-contain"
-                  style={{ width: logo.width ? `${logo.width}px` : undefined }}
+                  src={resolveApiUrl(cover.url)}
+                  alt={cover.alt || 'Cover image'}
+                  className="h-36 w-full object-cover"
                 />
               ) : (
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground">
-                  Logo
+                <div className="flex h-36 items-center justify-center bg-muted/[0.18] text-sm text-muted-foreground">
+                  Cover image preview
                 </div>
               )}
 
-              <div>
-                <p className="text-sm font-medium text-foreground">Public shell branding</p>
-                <p className="text-xs text-muted-foreground">Logo in the header, cover image above the form canvas.</p>
+              <div className="flex items-center gap-4 px-5 py-5">
+                {logo?.url ? (
+                  <img
+                    src={resolveApiUrl(logo.url)}
+                    alt={logo.alt || 'Logo'}
+                    className="max-h-12 w-auto rounded-md object-contain"
+                    style={{ width: logo.width ? `${logo.width}px` : undefined }}
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground">
+                    Logo
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-sm font-medium text-foreground">Public shell branding</p>
+                  <p className="text-xs text-muted-foreground">Logo in the header, cover image above the form canvas.</p>
+                </div>
               </div>
             </div>
           </div>

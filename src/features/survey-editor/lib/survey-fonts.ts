@@ -25,6 +25,9 @@ export const SURVEY_FONT_OPTIONS: SurveyFontOption[] = [
 
 const loadedFamilies = new Set<string>();
 
+const fontLinkId = (family: string) =>
+  `osb-survey-font-${family.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
 export const resolveFontOption = (stack?: string): SurveyFontOption | undefined => {
   if (!stack) return undefined;
   const normalized = stack.toLowerCase();
@@ -35,6 +38,10 @@ export const resolveFontOption = (stack?: string): SurveyFontOption | undefined 
   ));
 };
 
+/**
+ * Load Google Fonts without rewriting a shared stylesheet href.
+ * Rewriting one mega-link on every selection can thrash layout and reset scroll.
+ */
 export const ensureSurveyFontsLoaded = (...stacks: Array<string | undefined>) => {
   if (typeof document === 'undefined') return;
 
@@ -45,19 +52,15 @@ export const ensureSurveyFontsLoaded = (...stacks: Array<string | undefined>) =>
 
   if (families.length === 0) return;
 
-  families.forEach((family) => loadedFamilies.add(family));
+  families.forEach((family) => {
+    loadedFamilies.add(family);
+    const id = fontLinkId(family);
+    if (document.getElementById(id)) return;
 
-  const familyQuery = [...loadedFamilies]
-    .map((family) => `family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;500;600;700`)
-    .join('&');
-
-  const href = `https://fonts.googleapis.com/css2?${familyQuery}&display=swap`;
-  let link = document.getElementById('osb-survey-fonts') as HTMLLinkElement | null;
-  if (!link) {
-    link = document.createElement('link');
-    link.id = 'osb-survey-fonts';
+    const link = document.createElement('link');
+    link.id = id;
     link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;500;600;700&display=swap`;
     document.head.appendChild(link);
-  }
-  link.href = href;
+  });
 };

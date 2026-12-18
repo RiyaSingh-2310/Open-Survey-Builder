@@ -17,7 +17,20 @@ describe('editor appearance cards', () => {
     expect(html).toContain('Background Color');
     expect(html).toContain('Primary Color');
     expect(html).toContain('Progress Bar');
-    expect(html).toContain('value="#f4efe2"');
+    expect(html).toContain('value="#f6f5f3"');
+    expect(html).toContain('lg:sticky');
+    expect(html).toContain('Heading Font');
+    expect(html).toContain('Body Font');
+    expect(html).not.toContain('Search Fonts');
+  });
+
+  it('keeps branding preview sticky on large screens', () => {
+    const html = renderToStaticMarkup(
+      <SurveyBrandingCard onBrandingChange={() => {}} />,
+    );
+
+    expect(html).toContain('Branding');
+    expect(html).toContain('lg:sticky');
   });
 
   it('renders branding values in the editor when logo and cover image are configured', () => {

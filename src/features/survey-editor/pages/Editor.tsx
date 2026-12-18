@@ -71,6 +71,34 @@ const SurveyEditorPage = () => {
     if (!surveyId) navigate('/dashboard');
   }, [surveyId, navigate]);
 
+  // Lock document scroll so only the editor canvas scrolls (prevents body jump/extra height).
+  useEffect(() => {
+    const html = document.documentElement;
+    const { body } = document;
+    const prev = {
+      htmlOverflow: html.style.overflow,
+      bodyOverflow: body.style.overflow,
+      htmlHeight: html.style.height,
+      bodyHeight: body.style.height,
+      htmlOverscroll: html.style.overscrollBehavior,
+      bodyOverscroll: body.style.overscrollBehavior,
+    };
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    html.style.height = '100%';
+    body.style.height = '100%';
+    html.style.overscrollBehavior = 'none';
+    body.style.overscrollBehavior = 'none';
+    return () => {
+      html.style.overflow = prev.htmlOverflow;
+      body.style.overflow = prev.bodyOverflow;
+      html.style.height = prev.htmlHeight;
+      body.style.height = prev.bodyHeight;
+      html.style.overscrollBehavior = prev.htmlOverscroll;
+      body.style.overscrollBehavior = prev.bodyOverscroll;
+    };
+  }, []);
+
   const { activeUsers } = useActiveUsers(surveyId) as { activeUsers: ActiveUser[] };
 
   const {
@@ -322,9 +350,9 @@ const SurveyEditorPage = () => {
         onInsert={handleBulkInsert}
       />
 
-      <div className="flex h-screen w-full overflow-hidden bg-background">
+      <div className="flex h-dvh max-h-dvh w-full overflow-hidden bg-background">
         <SurveySidebar />
-        <SidebarInset className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+        <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <SurveyNavigationHeader
             activeUsers={activeUsers}
             isSaving={isSaving}
@@ -422,8 +450,6 @@ const SurveyEditorPage = () => {
                         onSave={handleSave}
                       />
                     </div>
-
-                    <div className="h-24 w-full" />
                   </EditorTabCanvas>
                 )}
 
@@ -450,7 +476,6 @@ const SurveyEditorPage = () => {
                       onSave={handleSave}
                       label="Save design"
                     />
-                    <div className="h-24 w-full" />
                   </EditorTabCanvas>
                 )}
 
@@ -496,7 +521,6 @@ const SurveyEditorPage = () => {
                       onSave={handleSave}
                       label="Save settings"
                     />
-                    <div className="h-24 w-full" />
                   </EditorTabCanvas>
                 )}
 

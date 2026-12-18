@@ -22,8 +22,8 @@ const tabs: Array<{ id: TabType; label: string; icon: React.ComponentType<{ clas
 
 const SurveyLayout = ({ children, activeTab, setActiveTab }: SurveyLayoutProps) => {
   return (
-    <div className="flex flex-col h-full pt-14">
-      <div className="flex items-center justify-center gap-2 px-6 py-3 border-b border-border/60 bg-muted/[0.07]">
+    <div className="flex h-full min-h-0 flex-col pt-14">
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-border/60 bg-muted/[0.07] px-4 py-3 sm:px-6">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (
@@ -45,7 +45,8 @@ const SurveyLayout = ({ children, activeTab, setActiveTab }: SurveyLayoutProps) 
           );
         })}
       </div>
-      <div className="flex-1 overflow-auto">
+      {/* Single scroll owner lives in children (EditorTabCanvas / AnswersTab). */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {children}
       </div>
     </div>

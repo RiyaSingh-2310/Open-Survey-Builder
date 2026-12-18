@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/providers/auth/AuthProvider';
@@ -24,7 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Check, X, Settings, Search } from 'lucide-react';
+import { Check, X, Settings, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Separator } from '@/components/ui/separator';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -46,17 +46,14 @@ type PendingAction = { id: string; name: string | null; action: 'approved' | 're
 
 const AdminPanel = () => {
   const { user } = useAuth();
-  const { profile } = useProfile();
+  const { profile, loading: profileLoading } = useProfile();
   const queryClient = useQueryClient();
-  const [isAdmin, setIsAdmin] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    if (profile?.role === 'admin') {
-      setIsAdmin(true);
-    }
-  }, [profile]);
+  // Prefer live profile role; fall back to auth session role while profile hydrates.
+  const isAdmin = profile?.role === 'admin' || user?.role === 'admin';
+  const authPending = profileLoading && !isAdmin;
 
   // Query to fetch pending access requests
   const { data: pendingRequests, isLoading } = useQuery({
@@ -97,6 +94,14 @@ const AdminPanel = () => {
     updateProfileStatus.mutate({ id: pendingAction.id, status: pendingAction.action });
     setPendingAction(null);
   };
+
+  if (authPending) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
 
   if (!isAdmin) {
     return (
