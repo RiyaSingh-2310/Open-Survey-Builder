@@ -1,10 +1,10 @@
 
 import React from 'react';
-import { PenLine, Palette, Settings, BarChart2, Video } from 'lucide-react';
+import { PenLine, Settings, BarChart2, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-type TabType = 'edit' | 'design' | 'settings' | 'answers' | 'recordings';
+type TabType = 'edit' | 'settings' | 'answers' | 'recordings';
 
 interface SurveyLayoutProps {
   children: React.ReactNode;
@@ -14,7 +14,6 @@ interface SurveyLayoutProps {
 
 const tabs: Array<{ id: TabType; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'edit', label: 'Edit', icon: PenLine },
-  { id: 'design', label: 'Design', icon: Palette },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'answers', label: 'Answers', icon: BarChart2 },
   { id: 'recordings', label: 'Recordings', icon: Video },

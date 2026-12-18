@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { useActiveUsers } from '@/hooks/useActiveUsers';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useAuth } from '@/providers/AuthProvider';
 import { ActiveUser } from '@/types/survey-organization';
 import { Question, QuestionType, QuestionOption } from '@/types/survey';
 
@@ -20,17 +21,7 @@ import { WelcomeCard } from '../components/WelcomeCard';
 import { QuestionSection } from '../components/QuestionSection';
 import { ThankYouCard } from '../components/ThankYouCard';
 import { ManualSaveBar } from '../components/ManualSaveBar';
-import { SurveyAppearanceCard } from '../components/SurveyAppearanceCard';
-import { SurveyBrandingCard } from '../components/SurveyBrandingCard';
-import { ShareMetadataCard } from '../components/ShareMetadataCard';
-import { FormSettingsCard } from '../components/FormSettingsCard';
-import { EmailNotificationsCard } from '../components/EmailNotificationsCard';
-import { DataRetentionCard } from '../components/DataRetentionCard';
-import { DeliveryModesCard } from '../components/DeliveryModesCard';
-import { HiddenFieldsCard } from '../components/HiddenFieldsCard';
-import { ComputedFieldsCard } from '../components/ComputedFieldsCard';
-import { AutomationRulesCard } from '../components/AutomationRulesCard';
-import { SurveyRecordingSettings } from '../components/SurveyRecordingSettings';
+import { SettingsWorkspace } from '../components/SettingsWorkspace';
 import { SurveyNavigationHeader } from '../components/SurveyNavigationHeader';
 import PreviewTab from '../components/PreviewTab';
 import { EditorSkeleton } from '../components/EditorSkeleton';
@@ -47,7 +38,7 @@ import { SurveySidebar } from '@/features/survey-editor/components/SurveySidebar
 
 
 const SurveyEditorPage = () => {
-  const [activeTab, setActiveTab] = useState<'edit' | 'design' | 'settings' | 'answers' | 'recordings'>('edit');
+  const [activeTab, setActiveTab] = useState<'edit' | 'settings' | 'answers' | 'recordings'>('edit');
   const [inserterOpen, setInserterOpen] = useState(false);
   const [inserterPos, setInserterPos] = useState({ top: 0, left: 0 });
   const [insertIndex, setInsertIndex] = useState<number | undefined>(undefined);
@@ -66,10 +57,16 @@ const SurveyEditorPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   useEffect(() => {
+    if (isAdmin) {
+      navigate('/admin', { replace: true });
+      return;
+    }
     if (!surveyId) navigate('/dashboard');
-  }, [surveyId, navigate]);
+  }, [surveyId, navigate, isAdmin]);
 
   // Lock document scroll so only the editor canvas scrolls (prevents body jump/extra height).
   useEffect(() => {
@@ -119,7 +116,7 @@ const SurveyEditorPage = () => {
     saveError,
     isLoading,
     error,
-  } = useSurveyState(surveyId);
+  } = useSurveyState(isAdmin ? undefined : surveyId);
 
   useEffect(() => {
     if (survey?.title) document.title = survey.title;
@@ -313,6 +310,17 @@ const SurveyEditorPage = () => {
     });
   };
 
+  if (isAdmin) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="max-w-md space-y-3 text-center">
+          <p className="text-sm text-muted-foreground">Admin accounts use the Admin Portal.</p>
+          <Button onClick={() => navigate('/admin', { replace: true })}>Open Admin Portal</Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!surveyId || !survey) return null;
 
   return (
@@ -453,73 +461,15 @@ const SurveyEditorPage = () => {
                   </EditorTabCanvas>
                 )}
 
-                {activeTab === 'design' && (
-                  <EditorTabCanvas width="full" contentClassName="space-y-8">
-                    <SurveyAppearanceCard
-                      appearance={survey.appearance}
-                      onAppearanceChange={(v) => updateSurveyField('appearance', v)}
-                    />
-                    <SurveyBrandingCard
-                      branding={survey.branding}
-                      onBrandingChange={(v) => updateSurveyField('branding', v)}
-                    />
-                    <ShareMetadataCard
-                      shareMeta={survey.shareMeta}
-                      seo={survey.seo}
-                      onShareMetaChange={(v) => updateSurveyField('shareMeta', v)}
-                      onSeoChange={(v) => updateSurveyField('seo', v)}
-                    />
-                    <ManualSaveBar
-                      pendingChanges={Boolean(pendingChanges)}
-                      isSaving={isSaving}
-                      saveError={saveError}
-                      onSave={handleSave}
-                      label="Save design"
-                    />
-                  </EditorTabCanvas>
-                )}
-
                 {activeTab === 'settings' && (
                   <EditorTabCanvas width="full" contentClassName="space-y-8">
-                    <FormSettingsCard
-                      settings={survey.settings}
-                      onSettingsChange={(v) => updateSurveyField('settings', v)}
-                    />
-                    <EmailNotificationsCard
-                      notifications={survey.notifications}
-                      onNotificationsChange={(v) => updateSurveyField('notifications', v)}
-                    />
-                    <HiddenFieldsCard
-                      hiddenFields={survey.hiddenFields}
-                      onHiddenFieldsChange={(v) => updateSurveyField('hiddenFields', v)}
-                    />
-                    <ComputedFieldsCard
-                      computedFields={survey.computedFields}
-                      onComputedFieldsChange={(v) => updateSurveyField('computedFields', v)}
-                    />
-                    <AutomationRulesCard
-                      automationRules={survey.automationRules}
-                      onAutomationRulesChange={(v) => updateSurveyField('automationRules', v)}
-                    />
-                    <DataRetentionCard
-                      retention={survey.retention}
-                      onRetentionChange={(v) => updateSurveyField('retention', v)}
-                    />
-                    <DeliveryModesCard
-                      publicCode={survey.publicCode}
-                      delivery={survey.delivery}
-                      onDeliveryChange={(v) => updateSurveyField('delivery', v)}
-                    />
-                    <SurveyRecordingSettings
+                    <SettingsWorkspace
                       survey={survey}
-                      onSurveyChange={updateSurveyField}
-                    />
-                    <ManualSaveBar
+                      updateSurveyField={updateSurveyField}
                       pendingChanges={Boolean(pendingChanges)}
                       isSaving={isSaving}
                       saveError={saveError}
                       onSave={handleSave}
-                      label="Save settings"
                     />
                   </EditorTabCanvas>
                 )}

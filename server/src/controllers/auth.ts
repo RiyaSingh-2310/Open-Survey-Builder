@@ -14,8 +14,23 @@ import {
     registerSchema,
     requestPasswordResetSchema,
     resetPasswordSchema,
+    twoFactorCodeSchema,
+    twoFactorDisableSchema,
+    twoFactorLoginSchema,
     updatePasswordSchema,
 } from '../validators/auth.js';
+import {
+    consumeBackupCode,
+    createQrCodeDataUrl,
+    createTotpSecret,
+    decryptSecret,
+    encryptSecret,
+    generateBackupCodes,
+    hashBackupCode,
+    parseBackupHashes,
+    serializeBackupHashes,
+    verifyTotpCode,
+} from '../security/totp.js';
 
 const logControllerError = (scope: string, error: unknown) => {
     const message = error instanceof Error ? error.message : 'Unknown error';
@@ -33,8 +48,54 @@ const profileSelect = {
     marketingEmails: true,
     role: true,
     status: true,
+    twoFactorEnabled: true,
     updatedAt: true,
 } as const;
+
+const issueAuthToken = (userId: string) => {
+    if (!config.jwtSecret) {
+        throw new Error('JWT_SECRET is not defined');
+    }
+    return jwt.sign({ userId }, config.jwtSecret, { expiresIn: '24h' });
+};
+
+const issueTwoFactorChallenge = (userId: string) => {
+    if (!config.jwtSecret) {
+        throw new Error('JWT_SECRET is not defined');
+    }
+    return jwt.sign({ userId, purpose: '2fa-login' }, config.jwtSecret, { expiresIn: '5m' });
+};
+
+const verifyTwoFactorChallenge = (token: string): string | null => {
+    if (!config.jwtSecret) {
+        return null;
+    }
+    try {
+        const payload = jwt.verify(token, config.jwtSecret) as { userId?: string; purpose?: string };
+        if (payload.purpose !== '2fa-login' || typeof payload.userId !== 'string') {
+            return null;
+        }
+        return payload.userId;
+    } catch {
+        return null;
+    }
+};
+
+const authUserPayload = (user: {
+    id: string;
+    email: string;
+    name: string | null;
+    role: string;
+    status: string;
+    twoFactorEnabled?: boolean;
+}) => ({
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    status: user.status,
+    twoFactorEnabled: Boolean(user.twoFactorEnabled),
+});
 
 export const register = async (req: Request, res: Response) => {
     const parsed = registerSchema.safeParse(req.body);
@@ -113,17 +174,265 @@ export const login = async (req: Request, res: Response) => {
             return res.status(400).json({ message: 'Invalid credentials' });
         }
 
-        if (!config.jwtSecret) {
-            throw new Error('JWT_SECRET is not defined');
+        if (user.twoFactorEnabled && user.twoFactorSecret) {
+            const challengeToken = issueTwoFactorChallenge(user.id);
+            return res.json({
+                requiresTwoFactor: true,
+                challengeToken,
+                user: {
+                    id: user.id,
+                    email: user.email,
+                    name: user.name,
+                },
+            });
         }
 
-        const token = jwt.sign({ userId: user.id }, config.jwtSecret, {
-            expiresIn: '24h',
-        });
-        res.json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status } });
+        const token = issueAuthToken(user.id);
+        res.json({ token, user: authUserPayload(user) });
     } catch (error) {
         logControllerError('auth.login', error);
         res.status(500).json({ message: 'Error logging in' });
+    }
+};
+
+export const verifyTwoFactorLogin = async (req: Request, res: Response) => {
+    const parsed = twoFactorLoginSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return res.status(400).json({ message: getValidationMessage(parsed.error.issues) });
+    }
+
+    const userId = verifyTwoFactorChallenge(parsed.data.challengeToken);
+    if (!userId) {
+        return res.status(401).json({ message: 'Two-factor challenge expired. Please sign in again.' });
+    }
+
+    try {
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        if (!user || !user.twoFactorEnabled || !user.twoFactorSecret) {
+            return res.status(400).json({ message: 'Two-factor authentication is not enabled for this account' });
+        }
+
+        const secret = decryptSecret(user.twoFactorSecret);
+        const code = parsed.data.code.trim();
+        let matched = verifyTotpCode(secret, code);
+
+        let backupHashesJson = user.twoFactorBackupHashes;
+        if (!matched) {
+            const consumed = consumeBackupCode(user.twoFactorBackupHashes, code);
+            matched = consumed.matched;
+            backupHashesJson = consumed.remainingHashesJson;
+            if (matched) {
+                await prisma.user.update({
+                    where: { id: user.id },
+                    data: { twoFactorBackupHashes: backupHashesJson },
+                });
+            }
+        }
+
+        if (!matched) {
+            return res.status(401).json({ message: 'Invalid verification code' });
+        }
+
+        const token = issueAuthToken(user.id);
+        res.json({ token, user: authUserPayload(user) });
+    } catch (error) {
+        logControllerError('auth.verifyTwoFactorLogin', error);
+        res.status(500).json({ message: 'Error verifying two-factor code' });
+    }
+};
+
+export const getTwoFactorStatus = async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    if (!userId) {
+        return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    try {
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+                twoFactorEnabled: true,
+                twoFactorTempSecret: true,
+                twoFactorBackupHashes: true,
+            },
+        });
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+
+        res.json({
+            enabled: Boolean(user.twoFactorEnabled),
+            pending: Boolean(user.twoFactorTempSecret) && !user.twoFactorEnabled,
+            backupCodesRemaining: parseBackupHashes(user.twoFactorBackupHashes).length,
+        });
+    } catch (error) {
+        logControllerError('auth.getTwoFactorStatus', error);
+        res.status(500).json({ message: 'Error fetching two-factor status' });
+    }
+};
+
+export const setupTwoFactor = async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    if (!userId) {
+        return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    if (!config.capabilities.twoFactor.enabled) {
+        return res.status(403).json({
+            message: config.capabilities.twoFactor.reason || 'Two-factor authentication is disabled',
+        });
+    }
+
+    try {
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { email: true, twoFactorEnabled: true },
+        });
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+        if (user.twoFactorEnabled) {
+            return res.status(400).json({ message: 'Two-factor authentication is already enabled' });
+        }
+
+        const { secret, otpauthUrl } = createTotpSecret(user.email);
+        await prisma.user.update({
+            where: { id: userId },
+            data: { twoFactorTempSecret: encryptSecret(secret) },
+        });
+
+        const qrCodeDataUrl = await createQrCodeDataUrl(otpauthUrl);
+        res.json({
+            otpauthUrl,
+            qrCodeDataUrl,
+            secret,
+        });
+    } catch (error) {
+        logControllerError('auth.setupTwoFactor', error);
+        res.status(500).json({ message: 'Error starting two-factor setup' });
+    }
+};
+
+export const enableTwoFactor = async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    if (!userId) {
+        return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    if (!config.capabilities.twoFactor.enabled) {
+        return res.status(403).json({
+            message: config.capabilities.twoFactor.reason || 'Two-factor authentication is disabled',
+        });
+    }
+
+    const parsed = twoFactorCodeSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return res.status(400).json({ message: getValidationMessage(parsed.error.issues) });
+    }
+
+    try {
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+                twoFactorEnabled: true,
+                twoFactorTempSecret: true,
+            },
+        });
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+        if (user.twoFactorEnabled) {
+            return res.status(400).json({ message: 'Two-factor authentication is already enabled' });
+        }
+        if (!user.twoFactorTempSecret) {
+            return res.status(400).json({ message: 'Start two-factor setup before confirming' });
+        }
+
+        const secret = decryptSecret(user.twoFactorTempSecret);
+        if (!verifyTotpCode(secret, parsed.data.code)) {
+            return res.status(401).json({ message: 'Invalid verification code' });
+        }
+
+        const backupCodes = generateBackupCodes();
+        const backupHashes = serializeBackupHashes(backupCodes.map(hashBackupCode));
+
+        await prisma.user.update({
+            where: { id: userId },
+            data: {
+                twoFactorEnabled: true,
+                twoFactorSecret: encryptSecret(secret),
+                twoFactorTempSecret: null,
+                twoFactorBackupHashes: backupHashes,
+            },
+        });
+
+        res.json({
+            enabled: true,
+            backupCodes,
+        });
+    } catch (error) {
+        logControllerError('auth.enableTwoFactor', error);
+        res.status(500).json({ message: 'Error enabling two-factor authentication' });
+    }
+};
+
+export const disableTwoFactor = async (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    if (!userId) {
+        return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const parsed = twoFactorDisableSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return res.status(400).json({ message: getValidationMessage(parsed.error.issues) });
+    }
+
+    try {
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+                passwordHash: true,
+                twoFactorEnabled: true,
+                twoFactorSecret: true,
+                twoFactorBackupHashes: true,
+            },
+        });
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+        if (!user.twoFactorEnabled || !user.twoFactorSecret) {
+            return res.status(400).json({ message: 'Two-factor authentication is not enabled' });
+        }
+
+        const passwordMatches = await bcrypt.compare(parsed.data.currentPassword, user.passwordHash);
+        if (!passwordMatches) {
+            return res.status(401).json({ message: 'Current password is incorrect' });
+        }
+
+        const secret = decryptSecret(user.twoFactorSecret);
+        const code = parsed.data.code.trim();
+        let matched = verifyTotpCode(secret, code);
+        if (!matched) {
+            matched = consumeBackupCode(user.twoFactorBackupHashes, code).matched;
+        }
+        if (!matched) {
+            return res.status(401).json({ message: 'Invalid verification code' });
+        }
+
+        await prisma.user.update({
+            where: { id: userId },
+            data: {
+                twoFactorEnabled: false,
+                twoFactorSecret: null,
+                twoFactorTempSecret: null,
+                twoFactorBackupHashes: null,
+            },
+        });
+
+        res.json({ enabled: false });
+    } catch (error) {
+        logControllerError('auth.disableTwoFactor', error);
+        res.status(500).json({ message: 'Error disabling two-factor authentication' });
     }
 };
 

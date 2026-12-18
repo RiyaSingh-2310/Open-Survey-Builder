@@ -11,7 +11,6 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/hooks/useProfile';
 import { apiFetch } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error-utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -23,7 +22,7 @@ import {
 
 const AccountSettingsTab = () => {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { signOut } = useAuth();
   const { profile, updateProfile } = useProfile();
 
   // Change password
@@ -132,7 +131,6 @@ const AccountSettingsTab = () => {
   };
 
   return (
-    <TooltipProvider>
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -182,16 +180,16 @@ const AccountSettingsTab = () => {
             >
               Change Password
             </Button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div className="w-full">
-                  <Button variant="outline" className="w-full" disabled>
-                    Enable Two-Factor Authentication
-                  </Button>
-                </div>
-              </TooltipTrigger>
-              <TooltipContent>On the roadmap</TooltipContent>
-            </Tooltip>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => navigate('/dashboard')}
+            >
+              Manage Two-Factor Authentication in Settings
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Open any survey → Settings → Account Security to enroll authenticator 2FA, recovery codes, and logout.
+            </p>
           </CardContent>
         </Card>
 
@@ -327,7 +325,6 @@ const AccountSettingsTab = () => {
           </DialogContent>
         </Dialog>
       </div>
-    </TooltipProvider>
   );
 };
 

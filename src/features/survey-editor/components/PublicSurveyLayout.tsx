@@ -161,8 +161,13 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
           ) : null}
 
           <div
-            className={cn('px-6 py-8 sm:px-10 sm:py-10', contentClassName)}
-            style={{ display: 'flex', flexDirection: 'column', gap: 'var(--survey-content-gap)' }}
+            className={cn(contentClassName)}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--survey-content-gap)',
+              padding: 'var(--survey-content-padding)',
+            }}
           >
             {children}
           </div>

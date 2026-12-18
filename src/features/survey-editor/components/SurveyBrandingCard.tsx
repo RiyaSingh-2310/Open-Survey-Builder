@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,10 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
   const mergedBranding = mergeSurveyBranding(branding);
   const [uploading, setUploading] = useState<'logo' | 'coverImage' | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const scrollAnchorRef = useRef<HTMLDivElement>(null);
 
   const updateAsset = (
     field: 'logo' | 'coverImage',
@@ -39,6 +43,22 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
     });
   };
 
+  const preserveScroll = () => {
+    const scroller = scrollAnchorRef.current?.closest('[data-editor-scroll]') as HTMLElement | null;
+    return scroller?.scrollTop ?? window.scrollY;
+  };
+
+  const restoreScroll = (top: number) => {
+    requestAnimationFrame(() => {
+      const scroller = scrollAnchorRef.current?.closest('[data-editor-scroll]') as HTMLElement | null;
+      if (scroller) {
+        scroller.scrollTop = top;
+      } else {
+        window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+      }
+    });
+  };
+
   const handleUpload = async (
     field: 'logo' | 'coverImage',
     event: React.ChangeEvent<HTMLInputElement>,
@@ -47,7 +67,9 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
     event.target.value = '';
     if (!file) return;
 
+    const scrollTop = preserveScroll();
     setUploadError(null);
+    setUploadSuccess(null);
     setUploading(field);
 
     try {
@@ -59,10 +81,12 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
       }) as { url: string };
 
       updateAsset(field, { url: result.url });
+      setUploadSuccess(field === 'logo' ? 'Logo uploaded.' : 'Cover image uploaded.');
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : 'Upload failed');
     } finally {
       setUploading(null);
+      restoreScroll(scrollTop);
     }
   };
 
@@ -87,11 +111,21 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
         </div>
       </div>
 
-      <div className="grid gap-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)] lg:divide-x lg:divide-border/60">
+      <div ref={scrollAnchorRef} className="grid gap-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)] lg:divide-x lg:divide-border/60">
         <div className="space-y-8 px-6 py-8 sm:px-8">
           {uploadError ? (
             <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {uploadError}
+            </p>
+          ) : null}
+          {uploadSuccess ? (
+            <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-700">
+              {uploadSuccess}
+            </p>
+          ) : null}
+          {uploading ? (
+            <p className="rounded-xl border border-border/70 bg-muted/[0.08] px-3 py-2 text-sm text-muted-foreground">
+              Uploading {uploading === 'logo' ? 'logo' : 'cover image'}…
             </p>
           ) : null}
 
@@ -108,18 +142,26 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
                   placeholder="https://example.com/logo.png"
                   className="min-w-[200px] flex-1 rounded-xl border-border/70 bg-muted/[0.08]"
                 />
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm hover:bg-muted/40">
-                  <input
-                    type="file"
-                    accept={ACCEPTED_TYPES}
-                    className="sr-only"
-                    onChange={(event) => {
-                      void handleUpload('logo', event);
-                    }}
-                  />
-                  {uploading === 'logo' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept={ACCEPTED_TYPES}
+                  className="sr-only"
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    void handleUpload('logo', event);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-xl"
+                  disabled={uploading !== null}
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  {uploading === 'logo' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                   Upload
-                </label>
+                </Button>
                 {logo?.url ? (
                   <Button
                     type="button"
@@ -174,18 +216,26 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
                   placeholder="https://example.com/cover.png"
                   className="min-w-[200px] flex-1 rounded-xl border-border/70 bg-muted/[0.08]"
                 />
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm hover:bg-muted/40">
-                  <input
-                    type="file"
-                    accept={ACCEPTED_TYPES}
-                    className="sr-only"
-                    onChange={(event) => {
-                      void handleUpload('coverImage', event);
-                    }}
-                  />
-                  {uploading === 'coverImage' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept={ACCEPTED_TYPES}
+                  className="sr-only"
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    void handleUpload('coverImage', event);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-xl"
+                  disabled={uploading !== null}
+                  onClick={() => coverInputRef.current?.click()}
+                >
+                  {uploading === 'coverImage' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                   Upload
-                </label>
+                </Button>
                 {cover?.url ? (
                   <Button
                     type="button"

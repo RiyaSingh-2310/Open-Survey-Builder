@@ -26,8 +26,16 @@ type BackendProfile = {
 };
 
 type BackendLoginResponse = {
-  token: string;
+  token?: string;
+  requiresTwoFactor?: boolean;
+  challengeToken?: string;
   user: BackendProfile;
+};
+
+export type TwoFactorChallenge = {
+  requiresTwoFactor: true;
+  challengeToken: string;
+  email?: string | null;
 };
 
 const clearStoredAuth = () => {
@@ -222,6 +230,18 @@ export async function signInWithEmail(email: string, password: string) {
       body: JSON.stringify({ email, password }),
     }) as BackendLoginResponse;
 
+    if (data.requiresTwoFactor && data.challengeToken) {
+      return {
+        requiresTwoFactor: true as const,
+        challengeToken: data.challengeToken,
+        email: data.user?.email || email,
+      };
+    }
+
+    if (!data.token || !data.user?.id) {
+      throw new Error('Invalid login response from server');
+    }
+
     const user = normalizeUser(data.user);
     storeAuth(data.token, user);
 
@@ -237,6 +257,36 @@ export async function signInWithEmail(email: string, password: string) {
   } catch (error) {
     console.error('Error signing in with email:', error);
     toast.error(error instanceof Error ? error.message : 'Failed to sign in. Please check your credentials.');
+    throw error;
+  }
+}
+
+export async function verifyTwoFactorLogin(challengeToken: string, code: string) {
+  try {
+    const data = await apiFetch('/auth/2fa/login', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken, code }),
+    }) as BackendLoginResponse;
+
+    if (!data.token || !data.user?.id) {
+      throw new Error('Invalid two-factor login response from server');
+    }
+
+    const user = normalizeUser(data.user);
+    storeAuth(data.token, user);
+
+    debugLog('Two-factor sign-in successful:', { userId: user.id });
+    return {
+      user,
+      session: {
+        access_token: data.token,
+        token_type: 'bearer',
+        user,
+      },
+    };
+  } catch (error) {
+    console.error('Error verifying two-factor code:', error);
+    toast.error(error instanceof Error ? error.message : 'Invalid verification code.');
     throw error;
   }
 }

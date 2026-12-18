@@ -8,6 +8,7 @@ import type { SurveyAppearance } from '@/types/survey';
 import { mergeSurveyAppearance } from '../lib/survey-appearance';
 import { FontSelect } from './FontSelect';
 import { ensureSurveyFontsLoaded } from '../lib/survey-fonts';
+import { getPublicSurveyThemeStyles } from '@/features/survey-response/lib/public-survey-theme';
 
 interface SurveyAppearanceCardProps {
   appearance?: SurveyAppearance;
@@ -306,54 +307,91 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
               Preview
             </p>
-            <div
-              className="mt-4 overflow-hidden rounded-[28px] border p-5 shadow-[0_18px_40px_rgba(15,15,15,0.08)]"
-              style={{
-                background: mergedAppearance.colors?.cardBackground,
-                borderColor: mergedAppearance.colors?.border,
-                color: mergedAppearance.colors?.text,
-                fontFamily: mergedAppearance.fonts?.body,
-              }}
-            >
-              <div className="space-y-4">
+            {(() => {
+              const themeStyles = getPublicSurveyThemeStyles(mergedAppearance);
+              const width = mergedAppearance.layout?.width ?? 'standard';
+              const previewWidth = width === 'narrow'
+                ? '62%'
+                : width === 'wide'
+                  ? '92%'
+                  : width === 'full'
+                    ? '100%'
+                    : '78%';
+              const widthLabel = widthOptions.find((o) => o.value === width)?.label ?? 'Standard';
+              const cardLabel = cardStyles.find((o) => o.value === mergedAppearance.layout?.cardStyle)?.label
+                ?? 'Elevated';
+              const spacingLabel = spacingOptions.find((o) => o.value === mergedAppearance.layout?.questionSpacing)?.label
+                ?? 'Comfortable';
+
+              return (
                 <div
-                  className="text-3xl leading-tight"
-                  style={{ fontFamily: mergedAppearance.fonts?.heading }}
-                >
-                  A more intentional public form
-                </div>
-                <p className="text-sm leading-6" style={{ opacity: 0.75 }}>
-                  The shell, buttons, and progress bar will follow these settings in preview and public mode.
-                </p>
-                <div className="space-y-2">
-                  <div className="h-2 rounded-full" style={{ background: mergedAppearance.colors?.border }}>
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: '52%',
-                        background: mergedAppearance.colors?.progress,
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-xs" style={{ opacity: 0.72 }}>
-                    <span>Page 2 of 4</span>
-                    <span>52% complete</span>
-                  </div>
-                </div>
-                <div
-                  className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold"
+                  className="mt-4 overflow-hidden rounded-[28px] border border-border/60 p-4"
                   style={{
-                    background: mergedAppearance.colors?.primary,
-                    color: mergedAppearance.colors?.primaryForeground,
-                    boxShadow: mergedAppearance.buttons?.shadow
-                      ? '0 18px 36px rgba(15,15,15,0.14)'
-                      : 'none',
+                    ...themeStyles,
+                    background: 'var(--survey-background)',
                   }}
                 >
-                  Continue
+                  <div className="mx-auto transition-all" style={{ width: previewWidth }}>
+                    <div
+                      className="overflow-hidden transition-all"
+                      style={{
+                        background: 'var(--survey-card-background)',
+                        borderColor: 'var(--survey-border)',
+                        borderStyle: 'solid',
+                        borderWidth: 'var(--survey-card-border-width)',
+                        borderRadius: 'var(--survey-card-radius)',
+                        boxShadow: 'var(--survey-card-shadow)',
+                        padding: 'var(--survey-content-padding)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 'var(--survey-content-gap)',
+                        color: 'var(--survey-text)',
+                        fontFamily: 'var(--survey-font-body)',
+                      }}
+                    >
+                      <div
+                        className="text-2xl leading-tight sm:text-3xl"
+                        style={{ fontFamily: 'var(--survey-font-heading)' }}
+                      >
+                        A more intentional public form
+                      </div>
+                      <p className="text-sm leading-6" style={{ opacity: 0.75 }}>
+                        {widthLabel} · {cardLabel} · {spacingLabel} spacing
+                      </p>
+                      {mergedAppearance.progressBar?.enabled ? (
+                        <div className="space-y-2">
+                          <div className="h-2 rounded-full" style={{ background: 'var(--survey-border)' }}>
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: '52%',
+                                background: 'var(--survey-progress)',
+                              }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-xs" style={{ opacity: 0.72 }}>
+                            <span>Page 2 of 4</span>
+                            <span>52% complete</span>
+                          </div>
+                        </div>
+                      ) : null}
+                      <div
+                        className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold"
+                        style={{
+                          background: 'var(--survey-primary)',
+                          color: 'var(--survey-primary-foreground)',
+                          boxShadow: mergedAppearance.buttons?.shadow
+                            ? '0 18px 36px rgba(15,15,15,0.14)'
+                            : 'none',
+                        }}
+                      >
+                        Continue
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              );
+            })()}
           </div>
         </div>
       </div>

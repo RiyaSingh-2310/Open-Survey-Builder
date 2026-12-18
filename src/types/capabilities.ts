@@ -27,7 +27,7 @@ export const CAPABILITY_KEYS: CapabilityKey[] = [
 export const DEFAULT_CAPABILITIES: CapabilityMap = {
   googleAuth: { enabled: false, reason: 'Google sign-in is not configured in this environment yet.' },
   passwordReset: { enabled: false, reason: 'Password reset is not wired to an email delivery flow yet.' },
-  twoFactor: { enabled: false, reason: 'Two-factor authentication is not available yet.' },
+  twoFactor: { enabled: true },
   accountExport: { enabled: true },
   accountDeletion: { enabled: true },
   payment: { enabled: false, reason: 'Payment provider integration is not available yet.' },

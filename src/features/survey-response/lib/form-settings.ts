@@ -1,16 +1,15 @@
 import type { SurveySettings } from '@/types/survey';
+import { getSafeHttpUrl } from '@/lib/safe-url';
 
 export const getEffectiveCompletionRedirect = (survey: {
   redirectUrl?: string;
   settings?: SurveySettings;
 }) => {
   const settingsRedirect = survey.settings?.completion?.redirectUrl?.trim();
+  const legacyRedirect = survey.redirectUrl?.trim() || '';
+  const candidate = settingsRedirect || legacyRedirect;
 
-  if (settingsRedirect) {
-    return settingsRedirect;
-  }
-
-  return survey.redirectUrl?.trim() || '';
+  return getSafeHttpUrl(candidate) || '';
 };
 
 export const getClosedFormContent = (

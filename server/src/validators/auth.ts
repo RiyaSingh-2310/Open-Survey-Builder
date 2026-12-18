@@ -94,6 +94,20 @@ export const resetPasswordSchema = z.object({
   password: passwordSchema,
 }).strict();
 
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().min(6, 'Verification code is required').max(64),
+}).strict();
+
+export const twoFactorLoginSchema = z.object({
+  challengeToken: z.string().min(1, 'Challenge token is required'),
+  code: z.string().trim().min(6, 'Verification code is required').max(64),
+}).strict();
+
+export const twoFactorDisableSchema = z.object({
+  currentPassword: currentPasswordSchema,
+  code: z.string().trim().min(6, 'Verification or recovery code is required').max(64),
+}).strict();
+
 export const getValidationMessage = (issues: { message?: string }[]) => (
   issues[0]?.message || 'Invalid request body'
 );

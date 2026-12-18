@@ -18,7 +18,7 @@ interface EmailAuthFormProps {
 }
 
 const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp }) => {
-  const { signInWithEmail, signUpWithEmail, resetPassword } = useAuth();
+  const { signInWithEmail, verifyTwoFactorLogin, signUpWithEmail, resetPassword } = useAuth();
   const { capabilities } = useCapabilities();
   const passwordResetEnabled = isCapabilityEnabled('passwordReset', capabilities);
   const [email, setEmail] = useState('');
@@ -27,13 +27,19 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
   const [fullName, setFullName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [twoFactorChallenge, setTwoFactorChallenge] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
     try {
-      if (showForgotPassword) {
+      if (twoFactorChallenge) {
+        await verifyTwoFactorLogin(twoFactorChallenge, twoFactorCode.trim());
+        setTwoFactorChallenge(null);
+        setTwoFactorCode('');
+      } else if (showForgotPassword) {
         await resetPassword(email);
         setShowForgotPassword(false);
         setEmail('');
@@ -43,7 +49,11 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
         }
         await signUpWithEmail(email, password, fullName);
       } else {
-        await signInWithEmail(email, password);
+        const result = await signInWithEmail(email, password);
+        if (result?.requiresTwoFactor && result.challengeToken) {
+          setTwoFactorChallenge(result.challengeToken);
+          setTwoFactorCode('');
+        }
       }
     } catch (error) {
       console.error('Auth error:', error);
@@ -56,14 +66,57 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
     setShowForgotPassword(true);
     setPassword('');
     setConfirmPassword('');
+    setTwoFactorChallenge(null);
   };
 
   const handleBackToLogin = () => {
     setShowForgotPassword(false);
+    setTwoFactorChallenge(null);
+    setTwoFactorCode('');
     setEmail('');
     setPassword('');
     setConfirmPassword('');
   };
+
+  if (twoFactorChallenge) {
+    return (
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="two-factor-code">Authenticator code</Label>
+          <Input
+            id="two-factor-code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="Enter 6-digit or recovery code"
+            value={twoFactorCode}
+            onChange={(e) => setTwoFactorCode(e.target.value)}
+            required
+          />
+          <p className="text-xs text-muted-foreground">
+            Open your authenticator app for a code, or use a one-time recovery code.
+          </p>
+        </div>
+        <Button type="submit" className="w-full" disabled={isLoading || !twoFactorCode.trim()}>
+          {isLoading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Verifying...
+            </>
+          ) : (
+            'Verify and continue'
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          onClick={handleBackToLogin}
+        >
+          Back to Login
+        </Button>
+      </form>
+    );
+  }
 
   if (showForgotPassword) {
     return (

@@ -4,6 +4,11 @@ import multer from 'multer';
 import {
   register,
   login,
+  verifyTwoFactorLogin,
+  getTwoFactorStatus,
+  setupTwoFactor,
+  enableTwoFactor,
+  disableTwoFactor,
   getProfile,
   updateProfile,
   updatePassword,
@@ -210,6 +215,11 @@ app.get('/api/system/capabilities', (_req, res) => {
 
 app.post('/api/auth/register', registerRateLimit, register);
 app.post('/api/auth/login', loginRateLimit, login);
+app.post('/api/auth/2fa/login', loginRateLimit, verifyTwoFactorLogin);
+app.get('/api/auth/2fa/status', auth, getTwoFactorStatus);
+app.post('/api/auth/2fa/setup', auth, setupTwoFactor);
+app.post('/api/auth/2fa/enable', auth, enableTwoFactor);
+app.post('/api/auth/2fa/disable', auth, disableTwoFactor);
 app.post('/api/auth/request-reset', passwordResetRateLimit, requestPasswordReset);
 app.post('/api/auth/reset-password', passwordResetRateLimit, resetPasswordWithToken);
 

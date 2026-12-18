@@ -14,16 +14,24 @@ export const getPublicSurveyThemeStyles = (appearance?: SurveyAppearance): CSSPr
   ensureSurveyFontsLoaded(merged.fonts?.heading, merged.fonts?.body);
 
   const outline = merged.layout?.outline ?? 'subtle';
-  const borderWidth = outline === 'none' ? '0px' : outline === 'strong' ? '2px' : '1px';
   const cardStyle = merged.layout?.cardStyle ?? 'elevated';
+  // Outlined cards always show a border; minimal/elevated respect outline intensity.
+  const borderWidth = cardStyle === 'outlined'
+    ? (outline === 'strong' ? '2px' : '1.5px')
+    : outline === 'none'
+      ? '0px'
+      : outline === 'strong'
+        ? '2px'
+        : '1px';
   const shadow = cardStyle === 'elevated'
-    ? '0 24px 90px rgba(15,15,15,0.08)'
+    ? '0 24px 90px rgba(15,15,15,0.12)'
     : cardStyle === 'outlined'
       ? 'none'
       : 'none';
-  const radius = cardStyle === 'minimal' ? '16px' : '32px';
+  const radius = cardStyle === 'minimal' ? '12px' : cardStyle === 'outlined' ? '24px' : '32px';
   const spacing = merged.layout?.questionSpacing ?? 'comfortable';
-  const contentGap = spacing === 'compact' ? '1rem' : spacing === 'relaxed' ? '2rem' : '1.5rem';
+  const contentGap = spacing === 'compact' ? '0.75rem' : spacing === 'relaxed' ? '2.25rem' : '1.5rem';
+  const contentPadding = spacing === 'compact' ? '1.25rem' : spacing === 'relaxed' ? '2.75rem' : '2rem';
 
   return {
     '--survey-background': merged.colors?.background,
@@ -39,6 +47,7 @@ export const getPublicSurveyThemeStyles = (appearance?: SurveyAppearance): CSSPr
     '--survey-card-shadow': shadow,
     '--survey-card-radius': radius,
     '--survey-content-gap': contentGap,
+    '--survey-content-padding': contentPadding,
     backgroundColor: 'var(--survey-background)',
     color: 'var(--survey-text)',
     fontFamily: 'var(--survey-font-body)',

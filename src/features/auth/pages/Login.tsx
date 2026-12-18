@@ -51,8 +51,14 @@ const Login = () => {
     }
   }, []); // Only run once on component mount
 
-  // Get the path to redirect to after login
-  const from = location.state?.from || '/dashboard';
+  // Get the path to redirect to after login. Admins default to the admin portal.
+  const requestedFrom = typeof location.state?.from === 'string' && location.state.from.startsWith('/')
+    ? location.state.from
+    : null;
+  const defaultDestination = user?.role === 'admin' ? '/admin' : '/dashboard';
+  const from = requestedFrom && !(user?.role === 'admin' && requestedFrom === '/dashboard')
+    ? requestedFrom
+    : defaultDestination;
 
   // Handle authenticated user and redirection
   useEffect(() => {
@@ -154,7 +160,9 @@ const Login = () => {
 
   // Already authenticated: allow continue OR switch account (needed for admin login).
   if (user && session?.access_token && !forceAccountSwitch) {
-    const continueTo = typeof from === 'string' && from.startsWith('/') ? from : '/dashboard';
+    const continueTo = typeof from === 'string' && from.startsWith('/')
+      ? from
+      : (user.role === 'admin' ? '/admin' : '/dashboard');
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <Card className="w-full max-w-md shadow-lg">

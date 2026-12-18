@@ -39,6 +39,7 @@ export interface AuthContextType {
   approvalStatus: ApprovalStatus;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<any>;
+  verifyTwoFactorLogin: (challengeToken: string, code: string) => Promise<any>;
   signUpWithEmail: (email: string, password: string, fullName?: string) => Promise<any>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;

@@ -7,6 +7,7 @@ import {
   refreshSession, 
   signInWithGoogle, 
   signInWithEmail,
+  verifyTwoFactorLogin,
   signUpWithEmail,
   resetPassword,
   signOut as authSignOut 
@@ -20,6 +21,7 @@ const AuthContext = createContext<AuthContextType>({
   approvalStatus: 'unknown',
   signInWithGoogle: async () => {},
   signInWithEmail: async () => {},
+  verifyTwoFactorLogin: async () => {},
   signUpWithEmail: async () => {},
   resetPassword: async () => {},
   signOut: async () => {},
@@ -98,6 +100,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleSignInWithEmail = async (email: string, password: string) => {
     const result = await signInWithEmail(email, password);
+    if (!('requiresTwoFactor' in result && result.requiresTwoFactor)) {
+      syncAuthStateFromStorage();
+    }
+    return result;
+  };
+
+  const handleVerifyTwoFactorLogin = async (challengeToken: string, code: string) => {
+    const result = await verifyTwoFactorLogin(challengeToken, code);
     syncAuthStateFromStorage();
     return result;
   };
@@ -123,6 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     approvalStatus,
     signInWithGoogle,
     signInWithEmail: handleSignInWithEmail,
+    verifyTwoFactorLogin: handleVerifyTwoFactorLogin,
     signUpWithEmail: handleSignUpWithEmail,
     resetPassword,
     signOut: handleSignOut,

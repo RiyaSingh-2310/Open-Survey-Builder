@@ -319,6 +319,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
             password={password}
             errorMessage={passwordError}
             isUnlocking={isUnlocking}
+            locale={survey.settings?.locale}
             onPasswordChange={setPassword}
             onUnlock={handleUnlock}
           />

@@ -132,10 +132,6 @@ export const FontSelect: React.FC<FontSelectProps> = ({ id, label, value, onChan
           </div>
         </PopoverContent>
       </Popover>
-
-      <p className="truncate text-sm text-muted-foreground" style={{ fontFamily: selected.stack }}>
-        Preview — {selected.label}
-      </p>
     </div>
   );
 };

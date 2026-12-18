@@ -59,8 +59,8 @@ export const createSystemCapabilities = (env: Env = process.env): SystemCapabili
       env.PASSWORD_RESET_REASON,
     ),
     twoFactor: readCapabilityState(
-      false,
-      'Two-factor authentication is not implemented in this build',
+      parseBooleanOverride(env.TWO_FACTOR_ENABLED) ?? true,
+      'Two-factor authentication is disabled',
       env.TWO_FACTOR_REASON,
     ),
     accountExport: readCapabilityState(

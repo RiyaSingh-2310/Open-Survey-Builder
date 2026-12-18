@@ -12,7 +12,7 @@ describe('system capabilities', () => {
     expect(res.body).toMatchObject({
       googleAuth: { enabled: false, reason: expect.any(String) },
       passwordReset: { enabled: false, reason: expect.any(String) },
-      twoFactor: { enabled: false, reason: expect.any(String) },
+      twoFactor: { enabled: true },
       accountExport: { enabled: true },
       accountDeletion: { enabled: true },
       payment: { enabled: false, reason: expect.any(String) },
@@ -26,7 +26,8 @@ describe('system capabilities', () => {
       GOOGLE_CLIENT_ID: 'client-id',
       GOOGLE_CLIENT_SECRET: 'client-secret',
       PASSWORD_RESET_ENABLED: 'true',
-      TWO_FACTOR_REASON: 'TOTP is not deployed',
+      TWO_FACTOR_ENABLED: 'false',
+      TWO_FACTOR_REASON: 'TOTP is temporarily disabled',
       ACCOUNT_EXPORT_ENABLED: 'false',
       ACCOUNT_DELETION_ENABLED: 'false',
       PAYMENT_ENABLED: 'yes',
@@ -41,7 +42,7 @@ describe('system capabilities', () => {
     expect(capabilities.passwordReset.enabled).toBe(true);
     expect(capabilities.twoFactor).toEqual({
       enabled: false,
-      reason: 'TOTP is not deployed',
+      reason: 'TOTP is temporarily disabled',
     });
     expect(capabilities.accountDeletion.enabled).toBe(false);
     expect(capabilities.accountExport.enabled).toBe(false);
