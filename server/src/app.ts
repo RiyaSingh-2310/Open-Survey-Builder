@@ -129,15 +129,43 @@ const invitationRateLimit = createRateLimitMiddleware({
   windowMs: 15 * 60 * 1000,
 });
 
+const isProductionRuntime = process.env.NODE_ENV === 'production';
+
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || config.allowedOrigins.includes(origin)) {
+    // Non-browser / same-origin proxy requests may omit Origin.
+    if (!origin) {
       callback(null, true);
       return;
     }
+
+    if (config.allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+
+    // Local Vite can bind any free port; allow loopback http only outside production.
+    if (!isProductionRuntime) {
+      try {
+        const url = new URL(origin);
+        if (
+          url.protocol === 'http:'
+          && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
+        ) {
+          callback(null, true);
+          return;
+        }
+      } catch {
+        // fall through to deny
+      }
+    }
+
     callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
+  methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
 }));
 app.use((_, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');

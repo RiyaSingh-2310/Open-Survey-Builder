@@ -33,6 +33,46 @@ describe('config', () => {
     expect(config.allowedOrigins).toEqual(['https://app.example.com']);
   });
 
+  it('merges local Vite origins in development even when ALLOWED_ORIGINS is set', () => {
+    const config = createConfig({
+      DATABASE_URL: 'mysql://db',
+      JWT_SECRET: 'dev-secret',
+      NODE_ENV: 'development',
+      ALLOWED_ORIGINS: 'http://localhost:8080',
+    });
+
+    expect(config.allowedOrigins).toEqual(expect.arrayContaining([
+      'http://localhost:8080',
+      'http://127.0.0.1:8080',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ]));
+  });
+
+  it('accepts CORS_ORIGINS as an alias and normalizes trailing slashes', () => {
+    const config = createConfig({
+      DATABASE_URL: 'mysql://db',
+      JWT_SECRET: 'this-is-a-long-production-jwt-secret-value',
+      NODE_ENV: 'production',
+      CORS_ORIGINS: 'https://open-survey-builder.vercel.app/',
+      ALLOWED_ORIGINS: 'https://open-survey-builder.vercel.app',
+    });
+
+    expect(config.allowedOrigins).toEqual(['https://open-survey-builder.vercel.app']);
+  });
+
+  it('does not inject localhost defaults in production', () => {
+    const config = createConfig({
+      DATABASE_URL: 'mysql://db',
+      JWT_SECRET: 'this-is-a-long-production-jwt-secret-value',
+      NODE_ENV: 'production',
+      ALLOWED_ORIGINS: 'https://open-survey-builder.vercel.app',
+    });
+
+    expect(config.allowedOrigins).toEqual(['https://open-survey-builder.vercel.app']);
+    expect(config.allowedOrigins.some((origin) => origin.includes('localhost'))).toBe(false);
+  });
+
   it('rejects weak placeholder jwt secrets in production', () => {
     expect(() => createConfig({
       PORT: '3001',
