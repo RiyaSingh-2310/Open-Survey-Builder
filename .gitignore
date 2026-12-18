@@ -30,6 +30,10 @@ survey.zip
 !.env.example
 screenshot-script.mjs
 
+# Local / runtime upload storage (use a volume in production)
+uploads/
+server/uploads/
+
 # Internal working files
 AGENTS.md
 findings.md

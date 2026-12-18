@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/sonner';
 import { useNavigate } from 'react-router-dom';
@@ -235,32 +236,32 @@ const AccountSettingsTab = () => {
             <div className="space-y-4 py-2">
               <div className="space-y-2">
                 <Label htmlFor="current-password">Current Password</Label>
-                <Input
+                <PasswordInput
                   id="current-password"
-                  type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Enter your current password"
+                  autoComplete="current-password"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="new-password">New Password</Label>
-                <Input
+                <PasswordInput
                   id="new-password"
-                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your new password"
+                  autoComplete="new-password"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="confirm-password">Confirm New Password</Label>
-                <Input
+                <PasswordInput
                   id="confirm-password"
-                  type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm your new password"
+                  autoComplete="new-password"
                 />
               </div>
             </div>
@@ -290,12 +291,12 @@ const AccountSettingsTab = () => {
               </p>
               <div className="space-y-2">
                 <Label htmlFor="delete-password">Confirm with your password</Label>
-                <Input
+                <PasswordInput
                   id="delete-password"
-                  type="password"
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}
                   placeholder="Enter your password"
+                  autoComplete="current-password"
                 />
               </div>
               <div className="space-y-2">

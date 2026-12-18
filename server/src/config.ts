@@ -78,7 +78,11 @@ export const createConfig = (env: NodeJS.ProcessEnv = process.env) => ({
   jwtSecret: validateJwtSecret(env),
   frontendUrl: env.FRONTEND_URL?.trim(),
   allowedOrigins: parseAllowedOrigins(env),
-  uploadsDir: env.UPLOADS_DIR?.trim() || path.join(process.cwd(), 'uploads'),
+  // Prefer UPLOADS_DIR; accept UPLOAD_DIR as an alias for hosting/env compatibility.
+  uploadsDir:
+    env.UPLOADS_DIR?.trim()
+    || env.UPLOAD_DIR?.trim()
+    || path.join(process.cwd(), 'uploads'),
   capabilities: createSystemCapabilities(env),
   smtp: {
     host: env.SMTP_HOST?.trim() || '',

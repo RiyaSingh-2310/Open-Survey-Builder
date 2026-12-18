@@ -18,11 +18,26 @@ const buildHeaders = (options: RequestInit) => {
   return headers;
 };
 
+const toNetworkError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
+    return new Error(
+      'Unable to reach the API server. Check your network connection and that the backend is online.',
+    );
+  }
+  return error instanceof Error ? error : new Error(message || 'Request failed');
+};
+
 async function apiRequest(endpoint: string, options: RequestInit = {}) {
-  const response = await fetch(resolveApiEndpoint(endpoint), {
-    ...options,
-    headers: buildHeaders(options),
-  });
+  let response: Response;
+  try {
+    response = await fetch(resolveApiEndpoint(endpoint), {
+      ...options,
+      headers: buildHeaders(options),
+    });
+  } catch (error) {
+    throw toNetworkError(error);
+  }
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));

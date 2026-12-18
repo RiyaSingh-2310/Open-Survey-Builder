@@ -41,4 +41,21 @@ describe('config', () => {
       NODE_ENV: 'production',
     })).toThrow('JWT_SECRET must be at least 32 characters long and not use a known placeholder in production');
   });
+
+  it('prefers UPLOADS_DIR and accepts UPLOAD_DIR as an alias', () => {
+    const fromAlias = createConfig({
+      DATABASE_URL: 'mysql://db',
+      JWT_SECRET: 'this-is-a-long-production-jwt-secret-value',
+      UPLOAD_DIR: './uploads-from-alias',
+    });
+    expect(fromAlias.uploadsDir).toBe('./uploads-from-alias');
+
+    const preferred = createConfig({
+      DATABASE_URL: 'mysql://db',
+      JWT_SECRET: 'this-is-a-long-production-jwt-secret-value',
+      UPLOADS_DIR: './uploads-preferred',
+      UPLOAD_DIR: './uploads-from-alias',
+    });
+    expect(preferred.uploadsDir).toBe('./uploads-preferred');
+  });
 });
