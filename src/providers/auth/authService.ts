@@ -145,6 +145,25 @@ export async function checkApprovalStatus(
     // Update cache with error attempt
     statusCacheRef.current.attemptCount += 1;
     statusCacheRef.current.timestamp = now;
+
+    // Prefer the status from the last successful login/session rather than
+    // forcing "unknown" (which redirects approved users to /pending on transient
+    // network failures after a valid login).
+    try {
+      const stored = localStorage.getItem(AUTH_USER_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored) as { status?: unknown; id?: string };
+        const fallback = normalizeApprovalStatus(parsed.status);
+        if (parsed.id === userId && (fallback === 'approved' || fallback === 'pending' || fallback === 'rejected')) {
+          statusCacheRef.current.status = fallback;
+          setApprovalStatus(fallback);
+          return fallback;
+        }
+      }
+    } catch {
+      // ignore storage parse errors
+    }
+
     setApprovalStatus('unknown');
     return 'unknown';
   } finally {
@@ -166,6 +185,12 @@ export async function refreshSession() {
     return true;
   } catch (error) {
     console.error('Exception during session refresh:', error);
+    const message = error instanceof Error ? error.message : String(error);
+    // Keep the existing session on transient network failures. Only clear auth
+    // when the backend explicitly rejects the token/credentials.
+    if (/unable to reach the api|failed to fetch|network request failed|load failed/i.test(message)) {
+      return Boolean(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY));
+    }
     clearStoredAuth();
     return false;
   }

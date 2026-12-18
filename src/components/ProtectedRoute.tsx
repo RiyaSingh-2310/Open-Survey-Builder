@@ -117,34 +117,42 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     );
   }
 
-  // Check if user has approval status
-  if (approvalStatus === 'approved') {
+  // Prefer live approvalStatus, but fall back to the authenticated user payload
+  // so a transient profile re-check cannot lock approved users out.
+  const effectiveStatus =
+    approvalStatus === 'approved'
+    || approvalStatus === 'pending'
+    || approvalStatus === 'rejected'
+      ? approvalStatus
+      : (user.status as typeof approvalStatus);
+
+  if (effectiveStatus === 'approved') {
     debugLog('ProtectedRoute - Access granted for:', location.pathname);
     return <>{children}</>;
-  } else if (approvalStatus === 'pending') {
+  }
+
+  if (effectiveStatus === 'pending') {
     debugLog('ProtectedRoute - User not approved, redirecting to pending');
     return <Navigate to="/pending" replace />;
-  } else if (approvalStatus === 'unknown') {
-    // Show loading state if we don't know the status yet
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Verifying your access permissions...</p>
-        </div>
-      </div>
-    );
-  } else {
-    // Show loading state if status is still being checked or on error
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Verifying your access...</p>
-        </div>
-      </div>
-    );
   }
+
+  if (effectiveStatus === 'rejected') {
+    debugLog('ProtectedRoute - User rejected, redirecting home');
+    toast.error('Access denied', {
+      description: 'Your access request was not approved.',
+    });
+    return <Navigate to="/" replace />;
+  }
+
+  // Still resolving (checking/unknown)
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Verifying your access permissions...</p>
+      </div>
+    </div>
+  );
 };
 
 export default ProtectedRoute;

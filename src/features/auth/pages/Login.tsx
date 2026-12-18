@@ -65,15 +65,25 @@ const Login = () => {
         setRedirecting(true);
         setCheckingStatus(true);
 
-        // Check user approval status using the throttled function
-        debugLog('Login page checking approval status');
-        const status = await checkApprovalStatus();
+        // Trust the status returned by login first so a transient profile-fetch
+        // failure cannot bounce an approved user to /pending.
+        const loginStatus = user.status;
+        debugLog('Login page stored user status is', loginStatus);
+
+        let status = loginStatus === 'approved' || loginStatus === 'pending' || loginStatus === 'rejected'
+          ? loginStatus
+          : await checkApprovalStatus();
+
+        if (loginStatus === 'approved' || loginStatus === 'pending' || loginStatus === 'rejected') {
+          // Refresh in the background when possible; ignore network errors.
+          void checkApprovalStatus().catch(() => undefined);
+        }
 
         debugLog('Login page: User status is', status);
 
         if (status === 'approved') {
-          debugLog('User is approved, redirecting to dashboard');
-          navigate('/dashboard', { replace: true });
+          debugLog('User is approved, redirecting to', from);
+          navigate(typeof from === 'string' && from.startsWith('/') ? from : '/dashboard', { replace: true });
         } else if (status === 'pending') {
           toast("Your account is pending approval", {
             description: "An administrator will review your request soon."
@@ -85,13 +95,13 @@ const Login = () => {
           });
           navigate('/', { replace: true });
         } else if (status === 'unknown') {
-          // If status is unknown, try to create a profile
-          debugLog('Status unknown, redirecting to pending page after creating profile');
-          navigate('/pending', { replace: true });
+          debugLog('Status unknown after login; waiting before retry');
+          setTimeout(() => {
+            setRedirecting(false);
+            setCheckingStatus(false);
+          }, 5000);
         } else {
-          // If status is unknown due to errors, don't get stuck in a redirect loop
-          debugLog('Status unknown, waiting before retry');
-          // Allow one more attempt after a delay
+          debugLog('Status still resolving, waiting before retry');
           setTimeout(() => {
             setRedirecting(false);
             setCheckingStatus(false);
@@ -99,8 +109,12 @@ const Login = () => {
         }
       } catch (error) {
         console.error('Error checking user approval status:', error);
+        // If login already told us the account is approved, proceed anyway.
+        if (user.status === 'approved') {
+          navigate(typeof from === 'string' && from.startsWith('/') ? from : '/dashboard', { replace: true });
+          return;
+        }
         toast.error("Unable to check access status");
-        // Release flags to allow one more attempt
         setTimeout(() => {
           setRedirecting(false);
           setCheckingStatus(false);
