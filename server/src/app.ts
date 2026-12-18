@@ -183,7 +183,12 @@ app.use('/uploads/avatars', express.static(avatarUploadsDir, {
   },
 }));
 
-app.get('/health', (req, res) => {
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok' });
+});
+
+// Same-origin proxy path used by Vercel (`/api/*` → Railway `/api/*`).
+app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 

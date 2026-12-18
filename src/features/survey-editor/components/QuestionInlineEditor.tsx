@@ -45,19 +45,28 @@ const ChoiceOptionsEditor: React.FC<{
   const blockType = getNormalizedBlockType(question);
   const badge = question.badgeType ?? 'letters';
   const { addOption, deleteOption, updateOptionText } = useQuestionOptions(question, onQuestionChange);
-  const isMulti = question.type === 'checkboxes' || blockType === 'multiSelect';
+  const isMulti = question.type === 'checkboxes' || blockType === 'multiSelect' || blockType === 'checkboxes';
   const isDropdown = blockType === 'dropdown' || blockType === 'multiSelect';
+  const isSingleChoice = blockType === 'multipleChoice';
 
   return (
     <div className="mt-4 space-y-2">
-      {isDropdown && (
-        <div className="pb-1 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">
-          {blockType === 'multiSelect' ? 'Multi-select options' : 'Dropdown options'}
-          <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground/50">
-            (shown as {blockType === 'multiSelect' ? 'multi-select' : 'dropdown'} to respondents)
-          </span>
-        </div>
-      )}
+      <div className="pb-1 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">
+        {isDropdown
+          ? blockType === 'multiSelect'
+            ? 'Multi-select options'
+            : 'Dropdown options'
+          : isMulti
+            ? 'Multiple choice options'
+            : 'Single choice options'}
+        <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground/50">
+          {isDropdown
+            ? '(dropdown for respondents)'
+            : isMulti
+              ? '(checkboxes for respondents)'
+              : '(radio buttons for respondents)'}
+        </span>
+      </div>
       {question.options.map((option, index) => (
         <div
           key={option.id}
@@ -65,6 +74,8 @@ const ChoiceOptionsEditor: React.FC<{
         >
           {isMulti ? (
             <Checkbox disabled className="shrink-0 opacity-60" aria-hidden tabIndex={-1} />
+          ) : isSingleChoice || !isDropdown ? (
+            <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background" aria-hidden />
           ) : (
             badge !== 'off' && (
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-[11px] font-semibold text-muted-foreground">
@@ -148,17 +159,34 @@ const ScalePreview: React.FC<{ question: Question }> = ({ question }) => {
 };
 
 /**
- * Non-interactive sketch of the respondent answer control.
- * Actual typing happens on the public survey / preview — not in the builder canvas.
+ * Non-interactive sketch of the respondent text input.
+ * Creators configure placeholder/validation here; respondents type on the public form.
  */
 const TextInputPreview: React.FC<{ question: Question }> = ({ question }) => {
   const placeholder = question.placeholder || 'Type your answer here…';
   const isLong = question.inputType === 'textarea';
+  const blockType = getNormalizedBlockType(question);
+  const previewLabel =
+    blockType === 'number'
+      ? 'Number input preview'
+      : blockType === 'email'
+        ? 'Email input preview'
+        : blockType === 'phoneNumber'
+          ? 'Phone input preview'
+          : blockType === 'link'
+            ? 'URL input preview'
+            : blockType === 'date'
+              ? 'Date picker preview'
+              : blockType === 'time'
+                ? 'Time picker preview'
+                : blockType === 'longText'
+                  ? 'Long answer preview'
+                  : 'Short answer preview';
 
   return (
     <div className="mt-4 space-y-2">
       <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">
-        Respondent answer field
+        {previewLabel}
       </div>
       <div
         aria-hidden

@@ -9,6 +9,10 @@
       "destination": "https://api-production-ea2740da.up.railway.app/api/:path*"
     },
     {
+      "source": "/health",
+      "destination": "https://api-production-ea2740da.up.railway.app/health"
+    },
+    {
       "source": "/uploads/:path*",
       "destination": "https://api-production-ea2740da.up.railway.app/uploads/:path*"
     },

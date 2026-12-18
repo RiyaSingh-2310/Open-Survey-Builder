@@ -15,9 +15,11 @@ import { useAnswersTab } from '../hooks/useAnswersTab';
 import SurveyLayout from '../components/SurveyLayout';
 import AnswersTab from '../components/AnswersTab';
 
+import SurveyTitle from '../components/SurveyTitle';
 import { WelcomeCard } from '../components/WelcomeCard';
 import { QuestionSection } from '../components/QuestionSection';
 import { ThankYouCard } from '../components/ThankYouCard';
+import { Save } from 'lucide-react';
 import { SurveyAppearanceCard } from '../components/SurveyAppearanceCard';
 import { SurveyBrandingCard } from '../components/SurveyBrandingCard';
 import { ShareMetadataCard } from '../components/ShareMetadataCard';
@@ -82,6 +84,7 @@ const SurveyEditorPage = () => {
     duplicateQuestion,
     togglePublish,
     handleSave,
+    pendingChanges,
     isSaving,
     lastSaved,
     retryCount,
@@ -305,7 +308,13 @@ const SurveyEditorPage = () => {
             survey={survey}
             onPublishToggle={togglePublish}
             onSave={handleSave}
-            statusText={saveError ? 'Save failed' : null}
+            statusText={
+              saveError
+                ? 'Save failed'
+                : pendingChanges
+                  ? 'Unsaved changes'
+                  : null
+            }
           />
           <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
             {isLoading ? (
@@ -324,9 +333,19 @@ const SurveyEditorPage = () => {
               <SurveyLayout activeTab={activeTab} setActiveTab={setActiveTab}>
                 {activeTab === 'edit' && (
                   <EditorTabCanvas
+                    width="full"
                     contentClassName="space-y-6"
                     onCanvasClick={handleDeactivate}
                   >
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <SurveyTitle
+                        title={survey.title || ''}
+                        description={survey.description || ''}
+                        onTitleChange={handleTitleChange}
+                        onDescriptionChange={handleDescriptionChange}
+                      />
+                    </div>
+
                     <div onClick={(e) => e.stopPropagation()}>
                       <WelcomeCard
                         welcomeTitle={survey.welcomeTitle || ''}
@@ -367,7 +386,31 @@ const SurveyEditorPage = () => {
                       />
                     </div>
 
-                    <div className="h-64 w-full" />
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="sticky bottom-4 z-20 flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/95 px-4 py-3 shadow-[0_12px_40px_rgba(15,15,15,0.08)] backdrop-blur"
+                    >
+                      <div className="text-sm text-muted-foreground">
+                        {saveError
+                          ? 'Save failed — your edits are still in the editor.'
+                          : pendingChanges
+                            ? 'You have unsaved changes.'
+                            : 'All changes saved.'}
+                      </div>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          void handleSave();
+                        }}
+                        disabled={isSaving || (!pendingChanges && !saveError)}
+                        className="gap-2"
+                      >
+                        <Save className="h-4 w-4" />
+                        {isSaving ? 'Saving…' : 'Save'}
+                      </Button>
+                    </div>
+
+                    <div className="h-24 w-full" />
                   </EditorTabCanvas>
                 )}
 

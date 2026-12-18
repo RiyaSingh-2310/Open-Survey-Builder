@@ -93,20 +93,29 @@ export function DraggableSurveyItem({
         await updateSurvey({
           surveyId: survey.id,
           updates: {
-            title: name
-          }
+            title: name,
+          },
         });
 
-        // Immediately update survey data in cache
+        // Keep both editor (title) and sidebar (name) caches aligned.
         queryClient.setQueriesData({ queryKey: ['survey', survey.id] }, (oldData: Survey | undefined) => {
           if (!oldData) return oldData;
           return {
             ...oldData,
-            title: name
+            title: name,
+            name,
           };
         });
 
-        // Also invalidate the surveys list
+        queryClient.setQueriesData({ queryKey: ['surveys'] }, (oldData: unknown) => {
+          if (!Array.isArray(oldData)) return oldData;
+          return oldData.map((item) =>
+            item && typeof item === 'object' && 'id' in item && (item as { id: string }).id === survey.id
+              ? { ...item, name, title: name }
+              : item,
+          );
+        });
+
         queryClient.invalidateQueries({ queryKey: ['surveys'] });
 
       } catch (error) {

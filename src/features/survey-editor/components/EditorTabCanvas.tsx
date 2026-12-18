@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 interface EditorTabCanvasProps {
   children: React.ReactNode;
-  width?: 'document' | 'wide';
+  width?: 'document' | 'wide' | 'full';
   className?: string;
   contentClassName?: string;
   onCanvasClick?: () => void;
@@ -24,8 +24,10 @@ export const EditorTabCanvas: React.FC<EditorTabCanvasProps> = ({
     >
       <div
         className={cn(
-          'mx-auto px-4 py-16 sm:px-8',
-          width === 'document' ? 'max-w-3xl' : 'max-w-6xl',
+          'w-full px-4 py-16 sm:px-8 lg:px-10',
+          width === 'full' && 'max-w-none',
+          width === 'wide' && 'mx-auto max-w-6xl',
+          width === 'document' && 'mx-auto max-w-3xl',
           contentClassName,
         )}
       >

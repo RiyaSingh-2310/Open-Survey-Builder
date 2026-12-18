@@ -13,6 +13,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -31,6 +33,7 @@ import {
   EDITOR_BLOCKS,
   getQuestionBlockLabel,
   getNormalizedBlockType,
+  getTurnIntoCategories,
   getTurnIntoGroup,
   getTurnIntoTargets,
   isContentBlock,
@@ -311,6 +314,7 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
   const isSystem = question.type === 'hiddenField' || question.type === 'calculatedField';
   const turnIntoGroup = getTurnIntoGroup(blockType);
   const turnIntoTargets = getTurnIntoTargets(turnIntoGroup);
+  const turnIntoCategories = getTurnIntoCategories(turnIntoGroup);
   const isChoiceBlock = ['multipleChoice', 'dropdown', 'checkboxes', 'multiSelect'].includes(blockType);
   const title = question.text?.trim() || (isSystem ? getQuestionBlockLabel(question) : 'Untitled question');
 
@@ -398,21 +402,29 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
               <DropdownMenuContent
                 {...getQuestionSettingsPortalProps()}
                 side="right"
-                className="rounded-[18px] border-border/70 p-1.5 min-w-[180px]"
+                className="rounded-[18px] border-border/70 p-1.5 min-w-[220px] max-h-[70vh] overflow-y-auto"
               >
-                {turnIntoTargets.map((target) => {
-                  const def = EDITOR_BLOCKS.find((b) => b.id === target);
-                  return (
-                    <DropdownMenuItem
-                      key={target}
-                      onClick={() => handleBlockTypeChange(target)}
-                      className="rounded-xl text-sm"
-                    >
-                      {def?.label ?? target}
-                      {target === blockType && <span className="ml-auto text-primary">✓</span>}
-                    </DropdownMenuItem>
-                  );
-                })}
+                {turnIntoCategories.map((category, categoryIndex) => (
+                  <React.Fragment key={category.id}>
+                    {categoryIndex > 0 && <DropdownMenuSeparator />}
+                    <DropdownMenuLabel className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+                      {category.label}
+                    </DropdownMenuLabel>
+                    {category.targets.map((target) => {
+                      const def = EDITOR_BLOCKS.find((b) => b.id === target);
+                      return (
+                        <DropdownMenuItem
+                          key={target}
+                          onClick={() => handleBlockTypeChange(target)}
+                          className="rounded-xl text-sm"
+                        >
+                          {def?.label ?? target}
+                          {target === blockType && <span className="ml-auto text-primary">✓</span>}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -489,21 +501,29 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
                 <DropdownMenuContent
                   {...getQuestionSettingsPortalProps()}
                   side="right"
-                  className="rounded-[18px] border-border/70 p-1.5 min-w-[180px]"
+                  className="rounded-[18px] border-border/70 p-1.5 min-w-[220px] max-h-[70vh] overflow-y-auto"
                 >
-                  {turnIntoTargets.map((target) => {
-                    const def = EDITOR_BLOCKS.find((b) => b.id === target);
-                    return (
-                      <DropdownMenuItem
-                        key={target}
-                        onClick={() => handleBlockTypeChange(target)}
-                        className="rounded-xl text-sm"
-                      >
-                        {def?.label ?? target}
-                        {target === blockType && <span className="ml-auto text-primary">✓</span>}
-                      </DropdownMenuItem>
-                    );
-                  })}
+                  {turnIntoCategories.map((category, categoryIndex) => (
+                    <React.Fragment key={category.id}>
+                      {categoryIndex > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuLabel className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+                        {category.label}
+                      </DropdownMenuLabel>
+                      {category.targets.map((target) => {
+                        const def = EDITOR_BLOCKS.find((b) => b.id === target);
+                        return (
+                          <DropdownMenuItem
+                            key={target}
+                            onClick={() => handleBlockTypeChange(target)}
+                            className="rounded-xl text-sm"
+                          >
+                            {def?.label ?? target}
+                            {target === blockType && <span className="ml-auto text-primary">✓</span>}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </React.Fragment>
+                  ))}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

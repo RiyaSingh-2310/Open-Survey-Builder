@@ -93,10 +93,10 @@ export const EDITOR_BLOCKS: EditorBlockDefinition[] = [
   },
   {
     id: 'multipleChoice',
-    label: 'Multiple choice',
-    description: 'Choose one option',
+    label: 'Single choice',
+    description: 'Radio buttons — choose one option',
     group: 'Choice',
-    keywords: ['radio', 'single choice', 'option'],
+    keywords: ['radio', 'single choice', 'option', 'multiple choice single'],
   },
   {
     id: 'dropdown',
@@ -107,10 +107,10 @@ export const EDITOR_BLOCKS: EditorBlockDefinition[] = [
   },
   {
     id: 'checkboxes',
-    label: 'Checkboxes',
-    description: 'Choose multiple options',
+    label: 'Multiple choice',
+    description: 'Checkboxes — choose multiple options',
     group: 'Choice',
-    keywords: ['multi choice', 'checkbox'],
+    keywords: ['multi choice', 'checkbox', 'multiple choice'],
   },
   {
     id: 'multiSelect',
@@ -576,9 +576,9 @@ export const getQuestionBlockLabel = (question: Question): string => {
     case 'text':
       return 'Short answer';
     case 'multipleChoice':
-      return 'Multiple choice';
+      return 'Single choice';
     case 'checkboxes':
-      return 'Checkboxes';
+      return 'Multiple choice';
     case 'likert5':
       return 'Rating';
     case 'likert7':
@@ -615,11 +615,7 @@ export const getQuestionBlockGroup = (question: Question): EditorBlockDefinition
   return 'Input';
 };
 
-export const getNormalizedBlockType = (question: Question): QuestionBlockType => {
-  if (question.blockType) {
-    return question.blockType;
-  }
-
+export const inferBlockTypeFromQuestion = (question: Pick<Question, 'type' | 'inputType' | 'contentKind'>): QuestionBlockType => {
   switch (question.type) {
     case 'multipleChoice':
       return 'multipleChoice';
@@ -643,15 +639,48 @@ export const getNormalizedBlockType = (question: Question): QuestionBlockType =>
     case 'recaptcha':
       return 'recaptcha';
     case 'content':
+      if (question.contentKind === 'title') return 'title';
+      if (question.contentKind === 'heading' || question.contentKind === 'heading1') return 'heading1';
+      if (question.contentKind === 'heading2') return 'heading2';
+      if (question.contentKind === 'heading3') return 'heading3';
+      if (question.contentKind === 'label') return 'label';
+      if (question.contentKind === 'divider') return 'divider';
+      if (question.contentKind === 'pageBreak') return 'pageBreak';
       return 'textBlock';
     case 'hiddenField':
       return 'hiddenField';
     case 'calculatedField':
       return 'calculatedField';
     case 'text':
+      switch (question.inputType) {
+        case 'textarea':
+          return 'longText';
+        case 'number':
+          return 'number';
+        case 'email':
+          return 'email';
+        case 'tel':
+          return 'phoneNumber';
+        case 'url':
+          return 'link';
+        case 'date':
+          return 'date';
+        case 'time':
+          return 'time';
+        default:
+          return 'shortText';
+      }
     default:
       return 'shortText';
   }
+};
+
+export const getNormalizedBlockType = (question: Question): QuestionBlockType => {
+  if (question.blockType) {
+    return question.blockType;
+  }
+
+  return inferBlockTypeFromQuestion(question);
 };
 
 export const isContentBlock = (question: Question): boolean => question.type === 'content';
@@ -669,7 +698,39 @@ export const isScaleBlock = (question: Question): boolean =>
 
 // ── "Turn into" group support ────────────────────────────────────────────────
 
-export type TurnIntoGroup = 'choice' | 'content-text' | 'scale' | 'input' | 'none';
+export type TurnIntoGroup = 'choice' | 'content-text' | 'scale' | 'input' | 'question' | 'none';
+
+export const TURN_INTO_CATEGORIES: Array<{
+  id: string;
+  label: string;
+  targets: QuestionBlockType[];
+}> = [
+  {
+    id: 'text',
+    label: 'Text',
+    targets: ['shortText', 'longText'],
+  },
+  {
+    id: 'contact',
+    label: 'Contact Information',
+    targets: ['email', 'phoneNumber', 'link'],
+  },
+  {
+    id: 'numeric',
+    label: 'Numeric',
+    targets: ['number'],
+  },
+  {
+    id: 'datetime',
+    label: 'Date & Time',
+    targets: ['date', 'time'],
+  },
+  {
+    id: 'selection',
+    label: 'Selection',
+    targets: ['checkboxes', 'multipleChoice', 'dropdown', 'multiSelect'],
+  },
+];
 
 export const getTurnIntoGroup = (blockType: QuestionBlockType): TurnIntoGroup => {
   switch (blockType) {
@@ -677,7 +738,15 @@ export const getTurnIntoGroup = (blockType: QuestionBlockType): TurnIntoGroup =>
     case 'dropdown':
     case 'checkboxes':
     case 'multiSelect':
-      return 'choice';
+    case 'shortText':
+    case 'longText':
+    case 'number':
+    case 'email':
+    case 'phoneNumber':
+    case 'link':
+    case 'date':
+    case 'time':
+      return 'question';
     case 'textBlock':
     case 'label':
     case 'heading':
@@ -689,15 +758,6 @@ export const getTurnIntoGroup = (blockType: QuestionBlockType): TurnIntoGroup =>
     case 'rating':
     case 'linearScale':
       return 'scale';
-    case 'shortText':
-    case 'longText':
-    case 'number':
-    case 'email':
-    case 'phoneNumber':
-    case 'link':
-    case 'date':
-    case 'time':
-      return 'input';
     default:
       return 'none';
   }
@@ -706,14 +766,28 @@ export const getTurnIntoGroup = (blockType: QuestionBlockType): TurnIntoGroup =>
 export const getTurnIntoTargets = (group: TurnIntoGroup): QuestionBlockType[] => {
   switch (group) {
     case 'choice':
-      return ['multipleChoice', 'multiSelect', 'checkboxes', 'dropdown'];
+      return ['checkboxes', 'multipleChoice', 'dropdown', 'multiSelect'];
     case 'content-text':
       return ['textBlock', 'label', 'title', 'heading1', 'heading2', 'heading3'];
     case 'scale':
       return ['rating', 'linearScale'];
     case 'input':
-      return ['shortText', 'longText', 'number', 'email', 'phoneNumber', 'link', 'date', 'time'];
+    case 'question':
+      return TURN_INTO_CATEGORIES.flatMap((category) => category.targets);
     case 'none':
       return [];
   }
+};
+
+export const getTurnIntoCategories = (group: TurnIntoGroup) => {
+  if (group === 'question' || group === 'input' || group === 'choice') {
+    return TURN_INTO_CATEGORIES;
+  }
+  if (group === 'content-text') {
+    return [{ id: 'content', label: 'Content', targets: getTurnIntoTargets(group) }];
+  }
+  if (group === 'scale') {
+    return [{ id: 'scale', label: 'Rating & Ranking', targets: getTurnIntoTargets(group) }];
+  }
+  return [];
 };

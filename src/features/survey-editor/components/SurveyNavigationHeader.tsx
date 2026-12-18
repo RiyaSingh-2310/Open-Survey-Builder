@@ -117,6 +117,7 @@ export function SurveyNavigationHeader({
   };
 
   const current = getCurrentSurveyContext();
+  const displayName = survey?.title?.trim() || current?.name || 'Untitled Survey';
 
   // Show current user if no active users are available but we have a current user
   const displayUsers = activeUsers.length > 0 ? activeUsers : (currentUser ? [{
@@ -161,12 +162,16 @@ export function SurveyNavigationHeader({
       return <WifiOff className="h-4 w-4 text-gray-400" />;
     }
 
-    if (statusText === "Typing...") {
+    if (statusText === "Typing..." || statusText === 'Unsaved changes') {
       return <div className="h-4 w-4 rounded-full bg-blue-400"></div>;
     }
 
     if (showSaving || statusText === "Saving...") {
       return <RotateCw className="h-4 w-4 text-gray-400 animate-spin" />;
+    }
+
+    if (statusText === 'Save failed') {
+      return <WifiOff className="h-4 w-4 text-red-400" />;
     }
 
     return <Check className="h-4 w-4 text-gray-400" />;
@@ -191,18 +196,18 @@ export function SurveyNavigationHeader({
             <span>Dashboard</span>
           </Button>
         </div>
-        {current && (
+        {(current || survey) && (
           <>
             <Separator orientation="vertical" className="h-4" />
             <div className="flex items-center gap-1 text-sm text-muted-foreground">
-              {current.folder && (
+              {current?.folder && (
                 <>
                   <span>{current.folder}</span>
                   <span className="mx-1">/</span>
                 </>
               )}
               <FileText className="h-4 w-4" />
-              <span className="truncate">{current.name}</span>
+              <span className="truncate">{displayName}</span>
             </div>
           </>
         )}

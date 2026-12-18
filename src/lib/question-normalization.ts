@@ -1,3 +1,4 @@
+import { inferBlockTypeFromQuestion } from '@/features/survey-editor/lib/editor-blocks';
 import {
   LIKERT_10_LABELS,
   LIKERT_5_LABELS,
@@ -121,6 +122,11 @@ export const normalizeQuestion = (rawQuestion: unknown): Question => {
   }
 
   const matrixColumns = type === 'matrix' ? normalizeMatrixColumns(raw) : undefined;
+  const inputType = typeof raw.inputType === 'string' ? (raw.inputType as Question['inputType']) : undefined;
+  const contentKind = typeof raw.contentKind === 'string' ? (raw.contentKind as Question['contentKind']) : undefined;
+  const blockType = typeof raw.blockType === 'string'
+    ? (raw.blockType as Question['blockType'])
+    : inferBlockTypeFromQuestion({ type, inputType, contentKind });
 
   return {
     id,
@@ -129,6 +135,7 @@ export const normalizeQuestion = (rawQuestion: unknown): Question => {
     description: typeof raw.description === 'string' ? raw.description : undefined,
     isRequired: Boolean(raw.isRequired),
     options,
+    blockType,
     ...(matrixColumns && matrixColumns.length > 0 ? { matrixColumns } : {}),
     ...(typeof raw.maxSelections === 'number' ? { maxSelections: raw.maxSelections } : {}),
     ...(isRecord(raw.media) ? { media: raw.media as Question['media'] } : {}),
@@ -137,8 +144,7 @@ export const normalizeQuestion = (rawQuestion: unknown): Question => {
     ...(isRecord(raw.conditionalLogic) ? { conditionalLogic: raw.conditionalLogic as Question['conditionalLogic'] } : {}),
     ...(typeof raw.customLikertLabels === 'boolean' ? { customLikertLabels: raw.customLikertLabels } : {}),
     ...(raw.isVisible !== undefined ? { isVisible: Boolean(raw.isVisible) } : { isVisible: true }),
-    ...(typeof raw.blockType === 'string' ? { blockType: raw.blockType as Question['blockType'] } : {}),
-    ...(typeof raw.inputType === 'string' ? { inputType: raw.inputType as Question['inputType'] } : {}),
+    ...(inputType ? { inputType } : {}),
     ...(typeof raw.placeholder === 'string' ? { placeholder: raw.placeholder } : {}),
     ...(typeof raw.badgeType === 'string' ? { badgeType: raw.badgeType as Question['badgeType'] } : {}),
     ...(typeof raw.allowOther === 'boolean' ? { allowOther: raw.allowOther } : {}),
@@ -150,7 +156,7 @@ export const normalizeQuestion = (rawQuestion: unknown): Question => {
     ...(typeof raw.scaleRightLabel === 'string' ? { scaleRightLabel: raw.scaleRightLabel } : {}),
     ...(typeof raw.mediaUrl === 'string' ? { mediaUrl: raw.mediaUrl } : {}),
     ...(typeof raw.embedUrl === 'string' ? { embedUrl: raw.embedUrl } : {}),
-    ...(typeof raw.contentKind === 'string' ? { contentKind: raw.contentKind as Question['contentKind'] } : {}),
+    ...(contentKind ? { contentKind } : {}),
     ...(typeof raw.fieldKey === 'string' ? { fieldKey: raw.fieldKey } : {}),
     ...(typeof raw.fieldDefaultValue === 'string' ? { fieldDefaultValue: raw.fieldDefaultValue } : {}),
     ...(typeof raw.fieldName === 'string' ? { fieldName: raw.fieldName } : {}),

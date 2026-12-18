@@ -1,22 +1,25 @@
 
 import { useToast } from "@/hooks/use-toast";
-import { Question } from '@/types/survey';
+import { createQuestionFromBlock } from '@/features/survey-editor/lib/editor-blocks';
+import { Question, QuestionBlockType } from '@/types/survey';
 import { useState } from 'react';
 
 export const useQuestionManagement = (initialQuestions: Question[] = []) => {
   const [questions, setQuestions] = useState<Question[]>(initialQuestions);
   const { toast } = useToast();
 
-  const addQuestion = () => {
-    const newQuestion: Question = {
-      id: crypto.randomUUID(),
-      type: 'text',
-      text: '',
-      isRequired: false,
-      options: []
-    };
-    
-    setQuestions(prev => [...prev, newQuestion]);
+  const addQuestion = (blockType: QuestionBlockType = 'shortText', insertIndex?: number) => {
+    const newQuestion = createQuestionFromBlock(blockType);
+
+    setQuestions((prev) => {
+      if (insertIndex === undefined || insertIndex < 0 || insertIndex > prev.length) {
+        return [...prev, newQuestion];
+      }
+      const next = [...prev];
+      next.splice(insertIndex, 0, newQuestion);
+      return next;
+    });
+
     return newQuestion;
   };
 
@@ -50,10 +53,18 @@ export const useQuestionManagement = (initialQuestions: Question[] = []) => {
     const newQuestion: Question = {
       ...questionToDuplicate,
       id: crypto.randomUUID(),
-      options: questionToDuplicate.options.map(option => ({
+      options: (questionToDuplicate.options || []).map((option) => ({
         ...option,
-        id: `${Date.now()}-${option.id}`
-      }))
+        id: crypto.randomUUID(),
+      })),
+      ...(questionToDuplicate.matrixColumns
+        ? {
+            matrixColumns: questionToDuplicate.matrixColumns.map((column) => ({
+              ...column,
+              id: crypto.randomUUID(),
+            })),
+          }
+        : {}),
     };
 
     setQuestions(prev => {

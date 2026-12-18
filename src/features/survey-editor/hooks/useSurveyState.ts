@@ -12,6 +12,7 @@ import {
   fingerprintSurveyPayload,
   type AutosaveReason,
 } from '@/features/survey-editor/lib/autosave-controller';
+import type { QuestionBlockType } from '@/types/survey';
 
 export const useSurveyState = (surveyId: string | undefined) => {
   const { toast } = useToast();
@@ -105,6 +106,33 @@ export const useSurveyState = (surveyId: string | undefined) => {
       buildPersistablePayload(surveyData, surveyData.questions, {}),
     );
   }, [surveyData, surveyId, setQuestions]);
+
+  // Keep editor title/description in sync when renamed from the sidebar (or another tab)
+  // without clobbering an in-progress local title edit.
+  useEffect(() => {
+    if (!surveyId || !surveyData || surveyData.id !== surveyId || !hasHydratedRef.current) {
+      return;
+    }
+
+    const pending = pendingUpdatesRef.current;
+    const titlePending = Object.prototype.hasOwnProperty.call(pending, 'title');
+    const descriptionPending = Object.prototype.hasOwnProperty.call(pending, 'description');
+
+    setSurvey((prev) => {
+      let next = prev;
+      if (!titlePending && surveyData.title && surveyData.title !== prev.title) {
+        next = { ...next, title: surveyData.title };
+      }
+      if (
+        !descriptionPending &&
+        surveyData.description !== undefined &&
+        surveyData.description !== prev.description
+      ) {
+        next = next === prev ? { ...prev, description: surveyData.description } : { ...next, description: surveyData.description };
+      }
+      return next;
+    });
+  }, [surveyData?.title, surveyData?.description, surveyData?.id, surveyId]);
 
   const updateLocalCache = useCallback(
     (updates: Partial<Survey>) => {
@@ -323,6 +351,13 @@ export const useSurveyState = (surveyId: string | undefined) => {
         debugWarn('Invalid URL format for redirectUrl:', value);
       }
 
+      if (field === 'questions' && Array.isArray(value)) {
+        markLocalDirty();
+        setQuestions(value as Question[]);
+        markStructuralChange();
+        return;
+      }
+
       if (field === 'recordingEnabled' || field === 'recordingRequired') {
         debugLog(`Immediate save for recording field: ${field}`);
         void immediateUpdate({ [field]: value } as Partial<Survey>);
@@ -348,7 +383,15 @@ export const useSurveyState = (surveyId: string | undefined) => {
         markStructuralChange();
       }
     },
-    [surveyId, batchUpdate, immediateUpdate, markTextChange, markStructuralChange],
+    [
+      surveyId,
+      batchUpdate,
+      immediateUpdate,
+      markTextChange,
+      markStructuralChange,
+      markLocalDirty,
+      setQuestions,
+    ],
   );
 
   const handleQuestionChange = useCallback(
@@ -361,13 +404,16 @@ export const useSurveyState = (surveyId: string | undefined) => {
     [surveyId, updateQuestion, markTextChange, markLocalDirty],
   );
 
-  const handleAddQuestion = useCallback(() => {
-    debugLog(`Adding question to survey ${surveyId}`);
-    markLocalDirty();
-    const newQuestion = addQuestion();
-    markStructuralChange();
-    return newQuestion;
-  }, [surveyId, addQuestion, markStructuralChange, markLocalDirty]);
+  const handleAddQuestion = useCallback(
+    (blockType: QuestionBlockType = 'shortText', insertIndex?: number) => {
+      debugLog(`Adding ${blockType} question to survey ${surveyId} at index ${insertIndex ?? 'end'}`);
+      markLocalDirty();
+      const newQuestion = addQuestion(blockType, insertIndex);
+      markStructuralChange();
+      return newQuestion;
+    },
+    [surveyId, addQuestion, markStructuralChange, markLocalDirty],
+  );
 
   const handleDeleteQuestion = useCallback(
     (questionId: string) => {
@@ -471,7 +517,7 @@ export const useSurveyState = (surveyId: string | undefined) => {
     duplicateQuestion: handleDuplicateQuestion,
     togglePublish,
     handleSave: manualSave,
-    pendingChanges: hasPendingChanges(),
+    pendingChanges: hasPendingChanges() || isTyping || localDirtyRef.current,
     setPendingChanges: () => {},
     isLoading,
     error,
