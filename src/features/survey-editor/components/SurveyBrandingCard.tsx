@@ -271,7 +271,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
                 id="survey-cover-height"
                 value={cover?.height ?? 'md'}
                 onChange={(e) => updateAsset('coverImage', { height: e.target.value as 'sm' | 'md' | 'lg' })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25"
               >
                 <option value="sm">Small</option>
                 <option value="md">Medium</option>
@@ -288,17 +288,24 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
             </p>
 
             <div className="mt-4 overflow-hidden rounded-[28px] border border-border/70 bg-background shadow-[0_18px_40px_rgba(15,15,15,0.08)]">
-              {cover?.url ? (
-                <img
-                  src={resolveApiUrl(cover.url)}
-                  alt={cover.alt || 'Cover image'}
-                  className="h-36 w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-36 items-center justify-center bg-muted/[0.18] text-sm text-muted-foreground">
-                  Cover image preview
-                </div>
-              )}
+              {(() => {
+                const coverHeightClass = cover?.height === 'sm'
+                  ? 'h-32'
+                  : cover?.height === 'lg'
+                    ? 'h-56'
+                    : 'h-44';
+                return cover?.url ? (
+                  <img
+                    src={resolveApiUrl(cover.url)}
+                    alt={cover.alt || 'Cover image'}
+                    className={`${coverHeightClass} w-full object-cover transition-all`}
+                  />
+                ) : (
+                  <div className={`flex ${coverHeightClass} items-center justify-center bg-muted/[0.18] text-sm text-muted-foreground transition-all`}>
+                    Cover image preview · {cover?.height === 'sm' ? 'Small' : cover?.height === 'lg' ? 'Large' : 'Medium'}
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center gap-4 px-5 py-5">
                 {logo?.url ? (

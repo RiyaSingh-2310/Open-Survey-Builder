@@ -1,16 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Bell,
-  ImagePlus,
-  Lock,
-  Palette,
-  Settings2,
-  Share2,
-  Shield,
-  SlidersHorizontal,
-} from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
 
-import { cn } from '@/lib/utils';
 import type { Survey } from '@/types/survey';
 import { SurveyAppearanceCard } from './SurveyAppearanceCard';
 import { SurveyBrandingCard } from './SurveyBrandingCard';
@@ -32,23 +21,8 @@ export type SettingsSectionId =
   | 'share'
   | 'security'
   | 'notifications'
-  | 'account'
-  | 'advanced';
-
-const SECTIONS: Array<{
-  id: SettingsSectionId;
-  label: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'theme', label: 'Form Theme', description: 'Colors, typography, width, and card style', icon: Palette },
-  { id: 'branding', label: 'Branding', description: 'Logo and cover image', icon: ImagePlus },
-  { id: 'share', label: 'Share & Metadata', description: 'SEO and social sharing', icon: Share2 },
-  { id: 'security', label: 'Security & Access', description: 'Password, access, locale, redirect', icon: Lock },
-  { id: 'notifications', label: 'Notifications', description: 'Owner and respondent emails', icon: Bell },
-  { id: 'account', label: 'Account Security', description: 'Password, 2FA, and logout', icon: Shield },
-  { id: 'advanced', label: 'Advanced', description: 'Hidden fields, automation, delivery', icon: Settings2 },
-];
+  | 'advanced'
+  | 'account';
 
 interface SettingsWorkspaceProps {
   survey: Survey;
@@ -57,8 +31,18 @@ interface SettingsWorkspaceProps {
   isSaving: boolean;
   saveError: string | null | undefined;
   onSave: () => void | Promise<void>;
-  initialSection?: SettingsSectionId;
+  scrollToSection?: SettingsSectionId | null;
 }
+
+const SECTION_IDS: SettingsSectionId[] = [
+  'theme',
+  'branding',
+  'share',
+  'security',
+  'notifications',
+  'advanced',
+  'account',
+];
 
 export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({
   survey,
@@ -67,153 +51,125 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({
   isSaving,
   saveError,
   onSave,
-  initialSection = 'theme',
+  scrollToSection = null,
 }) => {
-  const [section, setSection] = useState<SettingsSectionId>(initialSection);
+  const sectionRefs = useRef<Partial<Record<SettingsSectionId, HTMLElement | null>>>({});
+  const didScrollRef = useRef(false);
 
   useEffect(() => {
-    const hash = window.location.hash.replace('#', '') as SettingsSectionId;
-    if (SECTIONS.some((item) => item.id === hash)) {
-      setSection(hash);
-    }
-  }, []);
+    didScrollRef.current = false;
+  }, [scrollToSection]);
 
   useEffect(() => {
-    const nextHash = `#${section}`;
-    if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
-    }
-  }, [section]);
+    const hash = window.location.hash.replace('#', '') as SettingsSectionId | 'account-profile';
+    const target = scrollToSection
+      || (hash === 'account-profile' ? 'account' : SECTION_IDS.includes(hash as SettingsSectionId) ? hash as SettingsSectionId : null);
 
-  const active = useMemo(() => SECTIONS.find((item) => item.id === section) ?? SECTIONS[0], [section]);
+    if (!target || didScrollRef.current) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const node = sectionRefs.current[target];
+      if (!node) return;
+      didScrollRef.current = true;
+      node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (target === 'account') {
+        const profileNode = document.getElementById('account-profile');
+        profileNode?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#account`);
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [scrollToSection]);
+
+  const setSectionRef = (id: SettingsSectionId) => (node: HTMLElement | null) => {
+    sectionRefs.current[id] = node;
+  };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
-      <nav className="lg:sticky lg:top-4 space-y-1 rounded-[28px] border border-border/70 bg-background p-3 shadow-[0_10px_36px_rgba(15,15,15,0.04)]">
-        <div className="mb-3 flex items-center gap-2 px-2 pt-1">
-          <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-            Settings
-          </p>
-        </div>
-        {SECTIONS.map((item) => {
-          const Icon = item.icon;
-          const selected = item.id === section;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSection(item.id)}
-              className={cn(
-                'flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors',
-                selected
-                  ? 'bg-[#111111] text-white'
-                  : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-              )}
-            >
-              <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium">{item.label}</span>
-                <span className={cn('mt-0.5 block text-xs', selected ? 'text-white/70' : 'text-muted-foreground')}>
-                  {item.description}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+    <div className="space-y-8">
+      <section id="settings-theme" ref={setSectionRef('theme')} className="scroll-mt-6">
+        <SurveyAppearanceCard
+          appearance={survey.appearance}
+          onAppearanceChange={(v) => updateSurveyField('appearance', v)}
+        />
+      </section>
 
-      <div className="space-y-8 min-w-0">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-foreground">{active.label}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{active.description}</p>
-        </div>
+      <section id="settings-branding" ref={setSectionRef('branding')} className="scroll-mt-6">
+        <SurveyBrandingCard
+          branding={survey.branding}
+          onBrandingChange={(v) => updateSurveyField('branding', v)}
+        />
+      </section>
 
-        {section === 'theme' ? (
-          <SurveyAppearanceCard
-            appearance={survey.appearance}
-            onAppearanceChange={(v) => updateSurveyField('appearance', v)}
-          />
-        ) : null}
+      <section id="settings-share" ref={setSectionRef('share')} className="scroll-mt-6">
+        <ShareMetadataCard
+          shareMeta={survey.shareMeta}
+          seo={survey.seo}
+          onShareMetaChange={(v) => updateSurveyField('shareMeta', v)}
+          onSeoChange={(v) => updateSurveyField('seo', v)}
+        />
+      </section>
 
-        {section === 'branding' ? (
-          <SurveyBrandingCard
-            branding={survey.branding}
-            onBrandingChange={(v) => updateSurveyField('branding', v)}
-          />
-        ) : null}
+      <section id="settings-security" ref={setSectionRef('security')} className="scroll-mt-6">
+        <FormSettingsCard
+          settings={survey.settings}
+          onSettingsChange={(v) => updateSurveyField('settings', v)}
+          mode="security"
+        />
+      </section>
 
-        {section === 'share' ? (
-          <ShareMetadataCard
-            shareMeta={survey.shareMeta}
-            seo={survey.seo}
-            onShareMetaChange={(v) => updateSurveyField('shareMeta', v)}
-            onSeoChange={(v) => updateSurveyField('seo', v)}
-          />
-        ) : null}
+      <section id="settings-notifications" ref={setSectionRef('notifications')} className="scroll-mt-6">
+        <EmailNotificationsCard
+          notifications={survey.notifications}
+          onNotificationsChange={(v) => updateSurveyField('notifications', v)}
+        />
+      </section>
 
-        {section === 'security' ? (
-          <FormSettingsCard
-            settings={survey.settings}
-            onSettingsChange={(v) => updateSurveyField('settings', v)}
-            mode="security"
-          />
-        ) : null}
+      <section id="settings-advanced" ref={setSectionRef('advanced')} className="scroll-mt-6 space-y-8">
+        <FormSettingsCard
+          settings={survey.settings}
+          onSettingsChange={(v) => updateSurveyField('settings', v)}
+          mode="advanced"
+        />
+        <HiddenFieldsCard
+          hiddenFields={survey.hiddenFields}
+          onHiddenFieldsChange={(v) => updateSurveyField('hiddenFields', v)}
+        />
+        <ComputedFieldsCard
+          computedFields={survey.computedFields}
+          onComputedFieldsChange={(v) => updateSurveyField('computedFields', v)}
+        />
+        <AutomationRulesCard
+          automationRules={survey.automationRules}
+          onAutomationRulesChange={(v) => updateSurveyField('automationRules', v)}
+        />
+        <DataRetentionCard
+          retention={survey.retention}
+          onRetentionChange={(v) => updateSurveyField('retention', v)}
+        />
+        <DeliveryModesCard
+          publicCode={survey.publicCode}
+          delivery={survey.delivery}
+          onDeliveryChange={(v) => updateSurveyField('delivery', v)}
+        />
+        <SurveyRecordingSettings
+          survey={survey}
+          onSurveyChange={updateSurveyField}
+        />
+      </section>
 
-        {section === 'notifications' ? (
-          <EmailNotificationsCard
-            notifications={survey.notifications}
-            onNotificationsChange={(v) => updateSurveyField('notifications', v)}
-          />
-        ) : null}
+      <ManualSaveBar
+        pendingChanges={Boolean(pendingChanges)}
+        isSaving={isSaving}
+        saveError={saveError}
+        onSave={onSave}
+        label="Save settings"
+      />
 
-        {section === 'account' ? <AccountSecurityCard /> : null}
-
-        {section === 'advanced' ? (
-          <div className="space-y-8">
-            <FormSettingsCard
-              settings={survey.settings}
-              onSettingsChange={(v) => updateSurveyField('settings', v)}
-              mode="behavior"
-            />
-            <HiddenFieldsCard
-              hiddenFields={survey.hiddenFields}
-              onHiddenFieldsChange={(v) => updateSurveyField('hiddenFields', v)}
-            />
-            <ComputedFieldsCard
-              computedFields={survey.computedFields}
-              onComputedFieldsChange={(v) => updateSurveyField('computedFields', v)}
-            />
-            <AutomationRulesCard
-              automationRules={survey.automationRules}
-              onAutomationRulesChange={(v) => updateSurveyField('automationRules', v)}
-            />
-            <DataRetentionCard
-              retention={survey.retention}
-              onRetentionChange={(v) => updateSurveyField('retention', v)}
-            />
-            <DeliveryModesCard
-              publicCode={survey.publicCode}
-              delivery={survey.delivery}
-              onDeliveryChange={(v) => updateSurveyField('delivery', v)}
-            />
-            <SurveyRecordingSettings
-              survey={survey}
-              onSurveyChange={updateSurveyField}
-            />
-          </div>
-        ) : null}
-
-        {section !== 'account' ? (
-          <ManualSaveBar
-            pendingChanges={Boolean(pendingChanges)}
-            isSaving={isSaving}
-            saveError={saveError}
-            onSave={onSave}
-            label="Save settings"
-          />
-        ) : null}
-      </div>
+      <section id="settings-account" ref={setSectionRef('account')} className="scroll-mt-6">
+        <AccountSecurityCard />
+      </section>
     </div>
   );
 };

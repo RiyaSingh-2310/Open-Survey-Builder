@@ -190,7 +190,7 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                 id="survey-width"
                 value={mergedAppearance.layout?.width}
                 onChange={(e) => updateLayout({ width: e.target.value as typeof widthOptions[number]['value'] })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25"
               >
                 {widthOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -208,7 +208,7 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                 id="survey-card-style"
                 value={mergedAppearance.layout?.cardStyle}
                 onChange={(e) => updateLayout({ cardStyle: e.target.value as typeof cardStyles[number]['value'] })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25"
               >
                 {cardStyles.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -226,7 +226,7 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                 id="survey-outline"
                 value={mergedAppearance.layout?.outline ?? 'subtle'}
                 onChange={(e) => updateLayout({ outline: e.target.value as typeof outlineOptions[number]['value'] })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25"
               >
                 {outlineOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -244,7 +244,7 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                 id="survey-spacing"
                 value={mergedAppearance.layout?.questionSpacing}
                 onChange={(e) => updateLayout({ questionSpacing: e.target.value as typeof spacingOptions[number]['value'] })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25"
               >
                 {spacingOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -277,11 +277,11 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                 id="survey-progress-position"
                 value={mergedAppearance.progressBar?.position}
                 onChange={(e) => updateProgress({ position: e.target.value as typeof progressPositions[number] })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 pr-10 text-sm outline-none focus:border-foreground/25"
               >
                 {progressPositions.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {option === 'top' ? 'Top' : 'Bottom'}
                   </option>
                 ))}
               </select>
@@ -323,6 +323,28 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
               const spacingLabel = spacingOptions.find((o) => o.value === mergedAppearance.layout?.questionSpacing)?.label
                 ?? 'Comfortable';
 
+              const progressEnabled = Boolean(mergedAppearance.progressBar?.enabled);
+              const progressAtTop = (mergedAppearance.progressBar?.position ?? 'top') === 'top';
+              const showProductBranding = mergedAppearance.layout?.showProductBranding !== false;
+
+              const progressBlock = progressEnabled ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ opacity: 0.72 }}>
+                    <span>Page 2 of 4</span>
+                    <span>52% complete</span>
+                  </div>
+                  <div className="h-2 rounded-full" style={{ background: 'var(--survey-border)' }}>
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: '52%',
+                        background: 'var(--survey-progress)',
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null;
+
               return (
                 <div
                   className="mt-4 overflow-hidden rounded-[28px] border border-border/60 p-4"
@@ -331,7 +353,8 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                     background: 'var(--survey-background)',
                   }}
                 >
-                  <div className="mx-auto transition-all" style={{ width: previewWidth }}>
+                  <div className="mx-auto space-y-3 transition-all" style={{ width: previewWidth }}>
+                    {progressEnabled && progressAtTop ? progressBlock : null}
                     <div
                       className="overflow-hidden transition-all"
                       style={{
@@ -357,24 +380,8 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                       </div>
                       <p className="text-sm leading-6" style={{ opacity: 0.75 }}>
                         {widthLabel} · {cardLabel} · {spacingLabel} spacing
+                        {progressEnabled ? ` · Progress ${progressAtTop ? 'top' : 'bottom'}` : ''}
                       </p>
-                      {mergedAppearance.progressBar?.enabled ? (
-                        <div className="space-y-2">
-                          <div className="h-2 rounded-full" style={{ background: 'var(--survey-border)' }}>
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: '52%',
-                                background: 'var(--survey-progress)',
-                              }}
-                            />
-                          </div>
-                          <div className="flex items-center justify-between text-xs" style={{ opacity: 0.72 }}>
-                            <span>Page 2 of 4</span>
-                            <span>52% complete</span>
-                          </div>
-                        </div>
-                      ) : null}
                       <div
                         className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold"
                         style={{
@@ -388,6 +395,12 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                         Continue
                       </div>
                     </div>
+                    {progressEnabled && !progressAtTop ? progressBlock : null}
+                    {showProductBranding ? (
+                      <p className="pt-1 text-center text-[10px] font-bold uppercase tracking-widest" style={{ opacity: 0.42 }}>
+                        Built with Survey-Builder
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               );

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, LogOut, Shield, Smartphone } from 'lucide-react';
+import { KeyRound, LogOut, Shield, Smartphone, UserRound } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/providers/AuthProvider';
+import { useProfile } from '@/hooks/useProfile';
 import { apiFetch } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error-utils';
 import {
@@ -24,6 +25,7 @@ import {
   isCapabilityEnabled,
   useCapabilities,
 } from '@/hooks/useCapabilities';
+import PersonalInfoTab from '@/components/profile/PersonalInfoTab';
 
 type TwoFactorStatus = {
   enabled: boolean;
@@ -45,6 +47,7 @@ type TwoFactorEnableResponse = {
 export const AccountSecurityCard: React.FC = () => {
   const navigate = useNavigate();
   const { signOut } = useAuth();
+  const { profile, updateProfile } = useProfile();
   const { capabilities, isLoading: capabilitiesLoading } = useCapabilities();
   const twoFactorAvailable = isCapabilityEnabled('twoFactor', capabilities);
 
@@ -202,15 +205,25 @@ export const AccountSecurityCard: React.FC = () => {
         </div>
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-            Account Security
+            Account Settings
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Change your password, manage authenticator 2FA, and sign out of this device.
+            Update your profile, change your password, manage 2FA, and sign out.
           </p>
         </div>
       </div>
 
       <div className="divide-y divide-border/40 px-6 sm:px-8">
+        <div id="account-profile" className="scroll-mt-6 space-y-4 py-7">
+          <div className="flex items-center gap-2">
+            <UserRound className="h-4 w-4 text-muted-foreground" />
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/70">
+              Profile
+            </p>
+          </div>
+          <PersonalInfoTab profile={profile} updateProfile={updateProfile} />
+        </div>
+
         <div className="space-y-4 py-7">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-muted-foreground" />

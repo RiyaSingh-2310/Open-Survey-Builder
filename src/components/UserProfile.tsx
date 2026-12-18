@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { LogOut, Loader2, Settings } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,8 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import { apiFetch } from '@/lib/api';
+import { buildAccountSettingsPath, getLastSurveyId } from '@/lib/last-survey';
 
 interface UserProfileProps {
   compact?: boolean;
@@ -26,6 +28,7 @@ const UserProfile = ({ compact = false }: UserProfileProps) => {
   const { user, signOut } = useAuth();
   const { profile, loading } = useProfile();
   const navigate = useNavigate();
+  const { id: routeSurveyId } = useParams();
 
   debugLog('UserProfile rendering:', { user: user?.id, profileId: profile?.id, loading, compact });
 
@@ -55,8 +58,26 @@ const UserProfile = ({ compact = false }: UserProfileProps) => {
     }
   };
 
-  const handleProfileClick = () => {
-    navigate('/profile');
+  const handleProfileClick = async () => {
+    const knownId = routeSurveyId || getLastSurveyId();
+    if (knownId) {
+      navigate(buildAccountSettingsPath(knownId));
+      return;
+    }
+
+    try {
+      const surveys = await apiFetch('/surveys') as Array<{ id?: string }>;
+      const firstId = Array.isArray(surveys) ? surveys.find((item) => item?.id)?.id : null;
+      if (firstId) {
+        navigate(buildAccountSettingsPath(firstId));
+        return;
+      }
+      toast('Create a survey first to open Account Settings.');
+      navigate('/dashboard');
+    } catch {
+      toast('Unable to open Account Settings right now.');
+      navigate('/dashboard');
+    }
   };
 
   if (loading && !compact) {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { debugLog, debugWarn } from '@/lib/logger';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useActiveUsers } from '@/hooks/useActiveUsers';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/providers/AuthProvider';
+import { rememberLastSurveyId } from '@/lib/last-survey';
 import { ActiveUser } from '@/types/survey-organization';
 import { Question, QuestionType, QuestionOption } from '@/types/survey';
 
@@ -21,7 +22,7 @@ import { WelcomeCard } from '../components/WelcomeCard';
 import { QuestionSection } from '../components/QuestionSection';
 import { ThankYouCard } from '../components/ThankYouCard';
 import { ManualSaveBar } from '../components/ManualSaveBar';
-import { SettingsWorkspace } from '../components/SettingsWorkspace';
+import { SettingsWorkspace, type SettingsSectionId } from '../components/SettingsWorkspace';
 import { SurveyNavigationHeader } from '../components/SurveyNavigationHeader';
 import PreviewTab from '../components/PreviewTab';
 import { EditorSkeleton } from '../components/EditorSkeleton';
@@ -36,9 +37,19 @@ import { getActiveQuestionShortcutAction } from '../lib/editor-shortcuts';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { SurveySidebar } from '@/features/survey-editor/components/SurveySidebar';
 
+const editorTabs = ['edit', 'settings', 'answers', 'recordings'] as const;
+type EditorTab = typeof editorTabs[number];
 
 const SurveyEditorPage = () => {
-  const [activeTab, setActiveTab] = useState<'edit' | 'settings' | 'answers' | 'recordings'>('edit');
+  const [searchParams] = useSearchParams();
+  const initialTabParam = searchParams.get('tab');
+  const initialTab = editorTabs.includes(initialTabParam as EditorTab)
+    ? (initialTabParam as EditorTab)
+    : 'edit';
+  const [activeTab, setActiveTab] = useState<EditorTab>(initialTab);
+  const [settingsScrollTarget, setSettingsScrollTarget] = useState<SettingsSectionId | null>(
+    initialTab === 'settings' && window.location.hash.includes('account') ? 'account' : null,
+  );
   const [inserterOpen, setInserterOpen] = useState(false);
   const [inserterPos, setInserterPos] = useState({ top: 0, left: 0 });
   const [insertIndex, setInsertIndex] = useState<number | undefined>(undefined);
@@ -59,6 +70,20 @@ const SurveyEditorPage = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+    rememberLastSurveyId(surveyId);
+  }, [surveyId]);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (editorTabs.includes(tab as EditorTab)) {
+      setActiveTab(tab as EditorTab);
+    }
+    if (tab === 'settings' && window.location.hash.includes('account')) {
+      setSettingsScrollTarget('account');
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -470,6 +495,7 @@ const SurveyEditorPage = () => {
                       isSaving={isSaving}
                       saveError={saveError}
                       onSave={handleSave}
+                      scrollToSection={settingsScrollTarget}
                     />
                   </EditorTabCanvas>
                 )}
