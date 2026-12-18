@@ -45,14 +45,22 @@ describe('autosave survey state regressions', () => {
     expect(surveyStateSource).toContain('structuralChangeDelay: 1000');
   });
 
-  it('wires save-failed status into the editor header', () => {
-    expect(editorSource).toContain("statusText={saveError ? 'Save failed' : null}");
+  it('wires save-failed and unsaved status into the editor header', () => {
+    expect(editorSource).toContain("saveError");
+    expect(editorSource).toContain("'Save failed'");
+    expect(editorSource).toContain("'Unsaved changes'");
   });
 
   it('exposes handleSave for the header Save button without toasting autosaves', () => {
     expect(editorSource).toContain('onSave={handleSave}');
     expect(surveyStateSource).toContain("if (reason === 'manual')");
     expect(surveyStateSource).toContain('handleSave: manualSave');
+  });
+
+  it('disables autosave and only persists on manual Save', () => {
+    expect(surveyStateSource).toContain('autoSaveEnabled: false');
+    expect(autoSaveSource).toContain('autoSaveEnabled = false');
+    expect(editorSource).toContain('ManualSaveBar');
   });
 
   it('keeps onSave behind a ref inside useSmartAutoSave', () => {

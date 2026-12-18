@@ -148,7 +148,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
   const showNoMatches = totalResponses > 0 && filteredResponses.length === 0 && hasActiveFilter && !debugViewVisible;
 
   return (
-    <EditorTabCanvas width="wide" contentClassName="space-y-8">
+    <EditorTabCanvas width="full" contentClassName="space-y-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex w-full items-center rounded-2xl border border-border/70 bg-background p-1 shadow-[0_10px_24px_rgba(15,15,15,0.04)] sm:w-auto">
             <Button

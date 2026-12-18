@@ -1,34 +1,73 @@
-import React from 'react';
-import { ImagePlus } from 'lucide-react';
+import React, { useState } from 'react';
+import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { apiFetch } from '@/lib/api';
+import { resolveApiUrl } from '@/lib/api-url';
 import type { SurveyBranding, SurveyBrandingAsset } from '@/types/survey';
-import { mergeSurveyBranding } from '../lib/survey-appearance';
+import { mergeSurveyBranding, normalizeBrandingAsset } from '../lib/survey-appearance';
 
 interface SurveyBrandingCardProps {
   branding?: SurveyBranding;
   onBrandingChange: (branding: SurveyBranding) => void;
 }
 
+const ACCEPTED_TYPES = 'image/png,image/jpeg,image/jpg,image/webp,image/svg+xml,.svg,.png,.jpg,.jpeg,.webp';
+
 export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
   branding,
   onBrandingChange,
 }) => {
   const mergedBranding = mergeSurveyBranding(branding);
+  const [uploading, setUploading] = useState<'logo' | 'coverImage' | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const updateAsset = (
-    field: keyof SurveyBranding,
-    updates: Partial<SurveyBrandingAsset>,
+    field: 'logo' | 'coverImage',
+    updates: Partial<SurveyBrandingAsset> | null,
   ) => {
     onBrandingChange({
       ...mergedBranding,
-      [field]: {
-        ...(mergedBranding[field] ?? { url: '' }),
-        ...updates,
-      },
+      [field]: updates
+        ? {
+            ...(normalizeBrandingAsset(mergedBranding[field]) ?? { url: '' }),
+            ...updates,
+          }
+        : undefined,
     });
   };
+
+  const handleUpload = async (
+    field: 'logo' | 'coverImage',
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploadError(null);
+    setUploading(field);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const result = await apiFetch('/upload/branding', {
+        method: 'POST',
+        body: formData,
+      }) as { url: string };
+
+      updateAsset(field, { url: result.url });
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Upload failed');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const logo = normalizeBrandingAsset(mergedBranding.logo);
+  const cover = normalizeBrandingAsset(mergedBranding.coverImage);
 
   return (
     <section className="overflow-hidden rounded-[34px] border border-border/70 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)]">
@@ -42,7 +81,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
               Branding
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Add a logo and a cover image to shape the public shell.
+              Upload from your device or paste a URL for logo and cover image.
             </p>
           </div>
         </div>
@@ -50,18 +89,49 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
 
       <div className="grid gap-0 lg:grid-cols-[1.1fr_0.9fr] lg:divide-x lg:divide-border/60">
         <div className="space-y-8 px-6 py-8 sm:px-8">
+          {uploadError ? (
+            <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              {uploadError}
+            </p>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="survey-logo-url" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Logo URL
               </Label>
-              <Input
-                id="survey-logo-url"
-                value={mergedBranding.logo?.url ?? ''}
-                onChange={(e) => updateAsset('logo', { url: e.target.value })}
-                placeholder="https://example.com/logo.png"
-                className="rounded-xl border-border/70 bg-muted/[0.08]"
-              />
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id="survey-logo-url"
+                  value={logo?.url ?? ''}
+                  onChange={(e) => updateAsset('logo', { url: e.target.value })}
+                  placeholder="https://example.com/logo.png"
+                  className="min-w-[200px] flex-1 rounded-xl border-border/70 bg-muted/[0.08]"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm hover:bg-muted/40">
+                  <input
+                    type="file"
+                    accept={ACCEPTED_TYPES}
+                    className="sr-only"
+                    onChange={(event) => {
+                      void handleUpload('logo', event);
+                    }}
+                  />
+                  {uploading === 'logo' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                  Upload
+                </label>
+                {logo?.url ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="rounded-xl text-muted-foreground"
+                    onClick={() => updateAsset('logo', null)}
+                    aria-label="Remove logo"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -70,7 +140,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
               </Label>
               <Input
                 id="survey-logo-alt"
-                value={mergedBranding.logo?.alt ?? ''}
+                value={logo?.alt ?? ''}
                 onChange={(e) => updateAsset('logo', { alt: e.target.value })}
                 placeholder="Brand logo"
                 className="rounded-xl border-border/70 bg-muted/[0.08]"
@@ -84,7 +154,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
               <Input
                 id="survey-logo-width"
                 type="number"
-                value={mergedBranding.logo?.width ?? 140}
+                value={logo?.width ?? 140}
                 onChange={(e) => updateAsset('logo', { width: Number(e.target.value) || 140 })}
                 className="rounded-xl border-border/70 bg-muted/[0.08]"
               />
@@ -96,13 +166,38 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
               <Label htmlFor="survey-cover-url" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Cover Image URL
               </Label>
-              <Input
-                id="survey-cover-url"
-                value={mergedBranding.coverImage?.url ?? ''}
-                onChange={(e) => updateAsset('coverImage', { url: e.target.value })}
-                placeholder="https://example.com/cover.png"
-                className="rounded-xl border-border/70 bg-muted/[0.08]"
-              />
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id="survey-cover-url"
+                  value={cover?.url ?? ''}
+                  onChange={(e) => updateAsset('coverImage', { url: e.target.value })}
+                  placeholder="https://example.com/cover.png"
+                  className="min-w-[200px] flex-1 rounded-xl border-border/70 bg-muted/[0.08]"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm hover:bg-muted/40">
+                  <input
+                    type="file"
+                    accept={ACCEPTED_TYPES}
+                    className="sr-only"
+                    onChange={(event) => {
+                      void handleUpload('coverImage', event);
+                    }}
+                  />
+                  {uploading === 'coverImage' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                  Upload
+                </label>
+                {cover?.url ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="rounded-xl text-muted-foreground"
+                    onClick={() => updateAsset('coverImage', null)}
+                    aria-label="Remove cover image"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -111,7 +206,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
               </Label>
               <Input
                 id="survey-cover-alt"
-                value={mergedBranding.coverImage?.alt ?? ''}
+                value={cover?.alt ?? ''}
                 onChange={(e) => updateAsset('coverImage', { alt: e.target.value })}
                 placeholder="Cover image"
                 className="rounded-xl border-border/70 bg-muted/[0.08]"
@@ -124,13 +219,13 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
               </Label>
               <select
                 id="survey-cover-height"
-                value={mergedBranding.coverImage?.height ?? 'md'}
+                value={cover?.height ?? 'md'}
                 onChange={(e) => updateAsset('coverImage', { height: e.target.value as 'sm' | 'md' | 'lg' })}
                 className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
               >
-                <option value="sm">sm</option>
-                <option value="md">md</option>
-                <option value="lg">lg</option>
+                <option value="sm">Small</option>
+                <option value="md">Medium</option>
+                <option value="lg">Large</option>
               </select>
             </div>
           </div>
@@ -142,10 +237,10 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
           </p>
 
           <div className="mt-4 overflow-hidden rounded-[28px] border border-border/70 bg-background shadow-[0_18px_40px_rgba(15,15,15,0.08)]">
-            {mergedBranding.coverImage?.url ? (
+            {cover?.url ? (
               <img
-                src={mergedBranding.coverImage.url}
-                alt={mergedBranding.coverImage.alt || 'Cover image'}
+                src={resolveApiUrl(cover.url)}
+                alt={cover.alt || 'Cover image'}
                 className="h-36 w-full object-cover"
               />
             ) : (
@@ -155,11 +250,12 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
             )}
 
             <div className="flex items-center gap-4 px-5 py-5">
-              {mergedBranding.logo?.url ? (
+              {logo?.url ? (
                 <img
-                  src={mergedBranding.logo.url}
-                  alt={mergedBranding.logo.alt || 'Logo'}
+                  src={resolveApiUrl(logo.url)}
+                  alt={logo.alt || 'Logo'}
                   className="max-h-12 w-auto rounded-md object-contain"
+                  style={{ width: logo.width ? `${logo.width}px` : undefined }}
                 />
               ) : (
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground">

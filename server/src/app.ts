@@ -47,8 +47,12 @@ import { unlockPublicForm } from './controllers/public-form-access.js';
 import {
   avatarUpload,
   avatarUploadsDir,
+  brandingUpload,
+  brandingUploadsDir,
   buildAvatarUrl,
+  buildBrandingUrl,
   recordingUpload,
+  sanitizeUploadedSvgFile,
 } from './uploads.js';
 import {
   createTeam,
@@ -183,6 +187,14 @@ app.use('/uploads/avatars', express.static(avatarUploadsDir, {
   },
 }));
 
+app.use('/uploads/branding', express.static(brandingUploadsDir, {
+  fallthrough: false,
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  },
+}));
+
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
@@ -297,6 +309,19 @@ app.delete('/api/auth/profile', auth, deleteAccount);
 app.post('/api/upload', avatarUploadRateLimit, auth, avatarUpload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
   const url = buildAvatarUrl(req, req.file.filename);
+  res.json({ url });
+});
+
+app.post('/api/upload/branding', avatarUploadRateLimit, auth, brandingUpload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
+  try {
+    sanitizeUploadedSvgFile(req.file.path);
+  } catch (error) {
+    return res.status(400).json({
+      message: error instanceof Error ? error.message : 'Failed to process uploaded image',
+    });
+  }
+  const url = buildBrandingUrl(req, req.file.filename);
   res.json({ url });
 });
 

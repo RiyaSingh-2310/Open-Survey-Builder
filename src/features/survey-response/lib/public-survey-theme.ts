@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 
 import type { SurveyAppearance } from '@/types/survey';
 import { mergeSurveyAppearance } from '@/features/survey-editor/lib/survey-appearance';
+import { ensureSurveyFontsLoaded } from '@/features/survey-editor/lib/survey-fonts';
 
 export interface PublicSurveyProgressState {
   currentPage: number;
@@ -10,6 +11,19 @@ export interface PublicSurveyProgressState {
 
 export const getPublicSurveyThemeStyles = (appearance?: SurveyAppearance): CSSProperties => {
   const merged = mergeSurveyAppearance(appearance);
+  ensureSurveyFontsLoaded(merged.fonts?.heading, merged.fonts?.body);
+
+  const outline = merged.layout?.outline ?? 'subtle';
+  const borderWidth = outline === 'none' ? '0px' : outline === 'strong' ? '2px' : '1px';
+  const cardStyle = merged.layout?.cardStyle ?? 'elevated';
+  const shadow = cardStyle === 'elevated'
+    ? '0 24px 90px rgba(15,15,15,0.08)'
+    : cardStyle === 'outlined'
+      ? 'none'
+      : 'none';
+  const radius = cardStyle === 'minimal' ? '16px' : '32px';
+  const spacing = merged.layout?.questionSpacing ?? 'comfortable';
+  const contentGap = spacing === 'compact' ? '1rem' : spacing === 'relaxed' ? '2rem' : '1.5rem';
 
   return {
     '--survey-background': merged.colors?.background,
@@ -21,6 +35,10 @@ export const getPublicSurveyThemeStyles = (appearance?: SurveyAppearance): CSSPr
     '--survey-progress': merged.colors?.progress,
     '--survey-font-heading': merged.fonts?.heading,
     '--survey-font-body': merged.fonts?.body,
+    '--survey-card-border-width': borderWidth,
+    '--survey-card-shadow': shadow,
+    '--survey-card-radius': radius,
+    '--survey-content-gap': contentGap,
     backgroundColor: 'var(--survey-background)',
     color: 'var(--survey-text)',
     fontFamily: 'var(--survey-font-body)',
@@ -32,9 +50,12 @@ export const getPublicSurveyWidthClass = (appearance?: SurveyAppearance) => {
 
   switch (width) {
     case 'narrow':
-      return 'max-w-4xl';
+    case 'compact':
+      return 'max-w-3xl';
     case 'wide':
       return 'max-w-6xl';
+    case 'full':
+      return 'max-w-none';
     case 'standard':
     default:
       return 'max-w-5xl';

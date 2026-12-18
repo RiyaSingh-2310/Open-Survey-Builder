@@ -246,9 +246,10 @@ export interface SurveyAppearance {
     source?: 'system' | 'google' | 'custom';
   };
   layout?: {
-    width?: 'narrow' | 'standard' | 'wide';
-    cardStyle?: 'soft' | 'flat' | 'outlined';
-    questionSpacing?: 'compact' | 'comfortable' | 'relaxed';
+    width?: 'narrow' | 'compact' | 'standard' | 'wide' | 'full';
+    cardStyle?: 'soft' | 'flat' | 'outlined' | 'sharp' | 'outline' | 'minimal' | 'elevated';
+    questionSpacing?: 'compact' | 'comfortable' | 'relaxed' | 'spacious';
+    outline?: 'none' | 'subtle' | 'strong';
     showProductBranding?: boolean;
   };
   inputs?: {
@@ -266,9 +267,17 @@ export interface SurveyAppearance {
   customCss?: string;
 }
 
+export interface SurveyBrandingAsset {
+  url?: string;
+  alt?: string;
+  width?: number;
+  height?: 'sm' | 'md' | 'lg';
+}
+
 export interface SurveyBranding {
-  logo?: string;
-  coverImage?: string;
+  /** Legacy string URL or structured asset object. */
+  logo?: string | SurveyBrandingAsset;
+  coverImage?: string | SurveyBrandingAsset;
 }
 
 export interface SurveyShareMeta {

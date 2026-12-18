@@ -6,15 +6,35 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import type { SurveyAppearance } from '@/types/survey';
 import { mergeSurveyAppearance } from '../lib/survey-appearance';
+import { FontSelect } from './FontSelect';
+import { ensureSurveyFontsLoaded } from '../lib/survey-fonts';
 
 interface SurveyAppearanceCardProps {
   appearance?: SurveyAppearance;
   onAppearanceChange: (appearance: SurveyAppearance) => void;
 }
 
-const widthOptions = ['narrow', 'standard', 'wide'] as const;
-const cardStyles = ['soft', 'sharp', 'outline'] as const;
-const spacingOptions = ['compact', 'comfortable', 'spacious'] as const;
+const widthOptions = [
+  { value: 'narrow', label: 'Compact' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'wide', label: 'Wide' },
+  { value: 'full', label: 'Full Width' },
+] as const;
+const cardStyles = [
+  { value: 'minimal', label: 'Minimal' },
+  { value: 'outlined', label: 'Outlined' },
+  { value: 'elevated', label: 'Elevated' },
+] as const;
+const spacingOptions = [
+  { value: 'compact', label: 'Compact' },
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'relaxed', label: 'Spacious' },
+] as const;
+const outlineOptions = [
+  { value: 'none', label: 'None' },
+  { value: 'subtle', label: 'Subtle' },
+  { value: 'strong', label: 'Strong' },
+] as const;
 const progressPositions = ['top', 'bottom'] as const;
 
 export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
@@ -40,13 +60,18 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
   };
 
   const updateFonts = (updates: Partial<NonNullable<SurveyAppearance['fonts']>>) => {
-    updateAppearance({
-      fonts: {
-        ...mergedAppearance.fonts,
-        ...updates,
-      },
-    });
+    const nextFonts = {
+      ...mergedAppearance.fonts,
+      ...updates,
+      source: 'google' as const,
+    };
+    ensureSurveyFontsLoaded(nextFonts.heading, nextFonts.body);
+    updateAppearance({ fonts: nextFonts });
   };
+
+  React.useEffect(() => {
+    ensureSurveyFontsLoaded(mergedAppearance.fonts?.heading, mergedAppearance.fonts?.body);
+  }, [mergedAppearance.fonts?.heading, mergedAppearance.fonts?.body]);
 
   const updateLayout = (updates: Partial<NonNullable<SurveyAppearance['layout']>>) => {
     updateAppearance({
@@ -141,32 +166,21 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="survey-heading-font" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                Heading Font
-              </Label>
-              <Input
-                id="survey-heading-font"
-                value={mergedAppearance.fonts?.heading}
-                onChange={(e) => updateFonts({ heading: e.target.value })}
-                className="rounded-xl border-border/70 bg-muted/[0.08]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="survey-body-font" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                Body Font
-              </Label>
-              <Input
-                id="survey-body-font"
-                value={mergedAppearance.fonts?.body}
-                onChange={(e) => updateFonts({ body: e.target.value })}
-                className="rounded-xl border-border/70 bg-muted/[0.08]"
-              />
-            </div>
+            <FontSelect
+              id="survey-heading-font"
+              label="Heading Font"
+              value={mergedAppearance.fonts?.heading}
+              onChange={(heading) => updateFonts({ heading })}
+            />
+            <FontSelect
+              id="survey-body-font"
+              label="Body Font"
+              value={mergedAppearance.fonts?.body}
+              onChange={(body) => updateFonts({ body })}
+            />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <Label htmlFor="survey-width" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Width
@@ -174,12 +188,12 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
               <select
                 id="survey-width"
                 value={mergedAppearance.layout?.width}
-                onChange={(e) => updateLayout({ width: e.target.value as typeof widthOptions[number] })}
+                onChange={(e) => updateLayout({ width: e.target.value as typeof widthOptions[number]['value'] })}
                 className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
               >
                 {widthOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>
@@ -192,12 +206,30 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
               <select
                 id="survey-card-style"
                 value={mergedAppearance.layout?.cardStyle}
-                onChange={(e) => updateLayout({ cardStyle: e.target.value as typeof cardStyles[number] })}
+                onChange={(e) => updateLayout({ cardStyle: e.target.value as typeof cardStyles[number]['value'] })}
                 className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
               >
                 {cardStyles.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="survey-outline" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                Outline
+              </Label>
+              <select
+                id="survey-outline"
+                value={mergedAppearance.layout?.outline ?? 'subtle'}
+                onChange={(e) => updateLayout({ outline: e.target.value as typeof outlineOptions[number]['value'] })}
+                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+              >
+                {outlineOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>
@@ -210,12 +242,12 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
               <select
                 id="survey-spacing"
                 value={mergedAppearance.layout?.questionSpacing}
-                onChange={(e) => updateLayout({ questionSpacing: e.target.value as typeof spacingOptions[number] })}
+                onChange={(e) => updateLayout({ questionSpacing: e.target.value as typeof spacingOptions[number]['value'] })}
                 className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
               >
                 {spacingOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>

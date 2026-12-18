@@ -13,6 +13,14 @@ const defaultLocalDevOrigins = [
   'http://localhost:8080',
   'http://127.0.0.1:8080',
 ];
+
+/**
+ * Known production frontends always merged (explicit allow-list, not a wildcard).
+ * Prevents "Origin not allowed" when Railway ALLOWED_ORIGINS is incomplete.
+ */
+const defaultProductionOrigins = [
+  'https://open-survey-builder.vercel.app',
+];
 const knownWeakJwtSecrets = new Set([
   'change-me-to-a-long-random-string',
   'your-super-secret-jwt-key-replace-in-production',
@@ -117,6 +125,10 @@ const parseAllowedOrigins = (env: NodeJS.ProcessEnv) => {
   // Production: never add localhost defaults — only explicit approved origins.
   if (!isProduction) {
     defaultLocalDevOrigins.forEach((origin) => {
+      addOriginWithLocalhostVariants(origins, origin);
+    });
+  } else {
+    defaultProductionOrigins.forEach((origin) => {
       addOriginWithLocalhostVariants(origins, origin);
     });
   }

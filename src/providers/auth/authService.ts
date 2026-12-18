@@ -252,8 +252,8 @@ export async function signUpWithEmail(email: string, password: string, fullName?
       }),
     });
 
-    toast.success('Account created', {
-      description: 'Your account is pending approval before you can sign in.',
+    toast.success('Your account has been created successfully.', {
+      description: 'Your account is awaiting administrator approval.',
     });
 
     return data;

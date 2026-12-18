@@ -237,6 +237,7 @@ export const useSurveyState = (surveyId: string | undefined) => {
     markStructuralChange,
     manualSave,
     hasPendingChanges,
+    hasUnsavedChanges,
     isSaving,
     isTyping,
     lastSaved,
@@ -247,6 +248,7 @@ export const useSurveyState = (surveyId: string | undefined) => {
     initialLastSaved,
     textFieldDelay: 2000,
     structuralChangeDelay: 1000,
+    autoSaveEnabled: false,
   });
 
   const markLocalDirty = useCallback(() => {
@@ -260,6 +262,8 @@ export const useSurveyState = (surveyId: string | undefined) => {
 
       const safeUpdates = { ...updates, id: surveyId };
 
+      // Keep edits in React state only until explicit Save. Do not write the
+      // query cache here — that would make unsaved drafts look persisted.
       setPendingUpdates((prev) => {
         const mergedUpdates = { ...prev, ...safeUpdates };
 
@@ -272,15 +276,10 @@ export const useSurveyState = (surveyId: string | undefined) => {
           return { ...prevSurvey, ...mergedUpdates };
         });
 
-        if (!surveyId) {
-          return mergedUpdates;
-        }
-
-        updateLocalCache(mergedUpdates);
         return mergedUpdates;
       });
     },
-    [surveyId, updateLocalCache, markLocalDirty],
+    [surveyId, markLocalDirty],
   );
 
   const immediateUpdate = useCallback(
@@ -358,12 +357,7 @@ export const useSurveyState = (surveyId: string | undefined) => {
         return;
       }
 
-      if (field === 'recordingEnabled' || field === 'recordingRequired') {
-        debugLog(`Immediate save for recording field: ${field}`);
-        void immediateUpdate({ [field]: value } as Partial<Survey>);
-        return;
-      }
-
+      // Recording toggles stay local until the user clicks Save (same as other fields).
       batchUpdate({ [field]: value } as Partial<Survey>);
 
       const textFields = [
@@ -383,15 +377,7 @@ export const useSurveyState = (surveyId: string | undefined) => {
         markStructuralChange();
       }
     },
-    [
-      surveyId,
-      batchUpdate,
-      immediateUpdate,
-      markTextChange,
-      markStructuralChange,
-      markLocalDirty,
-      setQuestions,
-    ],
+    [surveyId, batchUpdate, markTextChange, markStructuralChange, markLocalDirty, setQuestions],
   );
 
   const handleQuestionChange = useCallback(
@@ -517,7 +503,7 @@ export const useSurveyState = (surveyId: string | undefined) => {
     duplicateQuestion: handleDuplicateQuestion,
     togglePublish,
     handleSave: manualSave,
-    pendingChanges: hasPendingChanges() || isTyping || localDirtyRef.current,
+    pendingChanges: hasUnsavedChanges || hasPendingChanges() || isTyping || localDirtyRef.current,
     setPendingChanges: () => {},
     isLoading,
     error,

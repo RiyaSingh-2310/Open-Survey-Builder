@@ -6,6 +6,8 @@ export interface AutosaveControllerOptions {
   save: AutosaveSaveFn;
   textFieldDelay?: number;
   structuralChangeDelay?: number;
+  /** When false, edits only mark dirty — persistence requires manualSave. */
+  autoSaveEnabled?: boolean;
   now?: () => number;
   setTimeoutFn?: typeof setTimeout;
   clearTimeoutFn?: typeof clearTimeout;
@@ -31,6 +33,7 @@ export function createAutosaveController({
   save,
   textFieldDelay = 2000,
   structuralChangeDelay = 1000,
+  autoSaveEnabled = true,
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
 }: AutosaveControllerOptions): AutosaveController {
@@ -115,7 +118,7 @@ export function createAutosaveController({
   };
 
   const scheduleSave = (delay: number) => {
-    if (disposed) {
+    if (disposed || !autoSaveEnabled) {
       return;
     }
 
@@ -157,7 +160,7 @@ export function createAutosaveController({
       await runSave('manual');
     },
     flush: async () => {
-      if (disposed) {
+      if (disposed || !autoSaveEnabled) {
         return;
       }
       clearTimer();

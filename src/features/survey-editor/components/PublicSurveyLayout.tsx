@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SurveyAppearance, SurveyBranding } from '@/types/survey';
+import { resolveApiUrl } from '@/lib/api-url';
+import { normalizeBrandingAsset } from '@/features/survey-editor/lib/survey-appearance';
 import {
   getProgressState,
   getPublicSurveyThemeStyles,
@@ -42,6 +44,8 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
   const themeStyles = getPublicSurveyThemeStyles(appearance);
   const progressState = getProgressState(appearance, progress);
   const showBranding = !forceHideProductBranding && shouldShowProductBranding(appearance);
+  const logo = normalizeBrandingAsset(branding?.logo);
+  const coverImage = normalizeBrandingAsset(branding?.coverImage);
 
   const renderProgress = () => {
     if (!progressState) {
@@ -102,12 +106,12 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
               </Button>
             )}
 
-            {branding?.logo?.url ? (
+            {logo?.url ? (
               <img
-                src={branding.logo.url}
-                alt={branding.logo.alt || 'Survey logo'}
+                src={resolveApiUrl(logo.url)}
+                alt={logo.alt || 'Survey logo'}
                 className="max-h-10 w-auto rounded-md object-contain"
-                style={{ width: branding.logo.width ? `${branding.logo.width}px` : undefined }}
+                style={{ width: logo.width ? `${logo.width}px` : undefined }}
               />
             ) : null}
 
@@ -135,24 +139,31 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
 
       <main className={cn('mx-auto flex w-full flex-1 px-6 pb-20 sm:px-8', widthClass)}>
         <div
-          className="w-full overflow-hidden rounded-[32px] border shadow-[0_24px_90px_rgba(15,15,15,0.08)]"
+          className="w-full overflow-hidden"
           style={{
             background: 'var(--survey-card-background)',
             borderColor: 'var(--survey-border)',
+            borderStyle: 'solid',
+            borderWidth: 'var(--survey-card-border-width)',
+            borderRadius: 'var(--survey-card-radius)',
+            boxShadow: 'var(--survey-card-shadow)',
           }}
         >
-          {branding?.coverImage?.url ? (
+          {coverImage?.url ? (
             <img
-              src={branding.coverImage.url}
-              alt={branding.coverImage.alt || 'Survey cover image'}
+              src={resolveApiUrl(coverImage.url)}
+              alt={coverImage.alt || 'Survey cover image'}
               className={cn(
                 'w-full object-cover',
-                branding.coverImage.height === 'sm' ? 'h-32' : branding.coverImage.height === 'lg' ? 'h-56' : 'h-44',
+                coverImage.height === 'sm' ? 'h-32' : coverImage.height === 'lg' ? 'h-56' : 'h-44',
               )}
             />
           ) : null}
 
-          <div className={cn('px-6 py-8 sm:px-10 sm:py-10', contentClassName)}>
+          <div
+            className={cn('px-6 py-8 sm:px-10 sm:py-10', contentClassName)}
+            style={{ display: 'flex', flexDirection: 'column', gap: 'var(--survey-content-gap)' }}
+          >
             {children}
           </div>
         </div>

@@ -25,6 +25,8 @@ interface SurveyNavigationHeaderProps {
   onPublishToggle?: () => void;
   onSave?: () => void | Promise<void>;
   statusText?: string | null;
+  /** Return false to cancel leaving the editor (e.g. unsaved changes). */
+  onNavigateAway?: () => boolean;
 }
 
 export function SurveyNavigationHeader({ 
@@ -34,7 +36,8 @@ export function SurveyNavigationHeader({
   survey,
   onPublishToggle,
   onSave,
-  statusText 
+  statusText,
+  onNavigateAway,
 }: SurveyNavigationHeaderProps) {
   const navigate = useNavigate();
   const { id: surveyId } = useParams();
@@ -189,7 +192,10 @@ export function SurveyNavigationHeader({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate('/dashboard')}
+            onClick={() => {
+              if (onNavigateAway && !onNavigateAway()) return;
+              navigate('/dashboard');
+            }}
             className="w-full flex items-center gap-2 justify-start"
           >
             <Home className="h-4 w-4" />
