@@ -20,4 +20,16 @@ describe('editor save status wiring', () => {
     expect(headerSource).toContain('statusText?: string | null;');
     expect(headerSource).toContain('if (statusText) return statusText;');
   });
+
+  it('wires manual Save from useSurveyState handleSave into the header', () => {
+    const editorSource = readFileSync(editorPath, 'utf8');
+    const headerSource = readFileSync(headerPath, 'utf8');
+
+    expect(editorSource).toContain('handleSave');
+    expect(editorSource).toContain('onSave={handleSave}');
+    expect(headerSource).toContain('onSave?: () => void | Promise<void>');
+    expect(headerSource).toContain('aria-label="Save survey"');
+    expect(headerSource).toContain('disabled={Boolean(isSaving) || !isOnline}');
+    expect(headerSource).toContain('<span>Save</span>');
+  });
 });

@@ -49,6 +49,12 @@ describe('autosave survey state regressions', () => {
     expect(editorSource).toContain("statusText={saveError ? 'Save failed' : null}");
   });
 
+  it('exposes handleSave for the header Save button without toasting autosaves', () => {
+    expect(editorSource).toContain('onSave={handleSave}');
+    expect(surveyStateSource).toContain("if (reason === 'manual')");
+    expect(surveyStateSource).toContain('handleSave: manualSave');
+  });
+
   it('keeps onSave behind a ref inside useSmartAutoSave', () => {
     expect(autoSaveSource).toContain('onSaveRef');
     expect(autoSaveSource).toContain('createAutosaveController');

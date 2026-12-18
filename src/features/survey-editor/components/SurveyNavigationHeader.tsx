@@ -1,7 +1,7 @@
 import { debugLog, debugWarn } from '@/lib/logger';
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Home, FileText, Check, RotateCw, WifiOff, Share } from 'lucide-react';
+import { Home, FileText, Check, RotateCw, WifiOff, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useSurveyData } from '@/hooks/useSurveyData';
@@ -12,7 +12,6 @@ import {
   TooltipProvider
 } from '@/components/ui/tooltip';
 import { useAuth } from '@/providers/AuthProvider';
-import { cn } from '@/lib/utils';
 import { useSidebar } from '@/components/ui/sidebar';
 import { ShareSurveyButton } from '@/features/survey-editor/components/ShareSurveyButton';
 import { Survey } from '@/types/survey';
@@ -24,6 +23,7 @@ interface SurveyNavigationHeaderProps {
   lastSaved?: Date | null;
   survey?: Survey;
   onPublishToggle?: () => void;
+  onSave?: () => void | Promise<void>;
   statusText?: string | null;
 }
 
@@ -33,6 +33,7 @@ export function SurveyNavigationHeader({
   lastSaved, 
   survey,
   onPublishToggle,
+  onSave,
   statusText 
 }: SurveyNavigationHeaderProps) {
   const navigate = useNavigate();
@@ -207,14 +208,35 @@ export function SurveyNavigationHeader({
         )}
       </div>
 
-      {/* Right: Share button, Save status, Active user avatars */}
+      {/* Right: Save status, Save button, Share, Active user avatars */}
       <TooltipProvider>
-        <div className="flex items-center gap-4 pr-2 z-50 relative">
+        <div className="flex items-center gap-3 pr-2 z-50 relative">
           {/* Save Status */}
           <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
             {getSaveStatusIcon()}
             <span className="text-xs">{getSaveStatusText()}</span>
           </div>
+
+          {onSave && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void onSave();
+              }}
+              disabled={Boolean(isSaving) || !isOnline}
+              aria-label="Save survey"
+              className="h-8 gap-1.5 px-3"
+            >
+              {isSaving ? (
+                <RotateCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              <span>Save</span>
+            </Button>
+          )}
 
           {survey && surveyId && (
             <ShareSurveyButton

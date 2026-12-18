@@ -81,6 +81,7 @@ const SurveyEditorPage = () => {
     deleteQuestion,
     duplicateQuestion,
     togglePublish,
+    handleSave,
     isSaving,
     lastSaved,
     retryCount,
@@ -303,6 +304,7 @@ const SurveyEditorPage = () => {
             lastSaved={lastSaved}
             survey={survey}
             onPublishToggle={togglePublish}
+            onSave={handleSave}
             statusText={saveError ? 'Save failed' : null}
           />
           <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
