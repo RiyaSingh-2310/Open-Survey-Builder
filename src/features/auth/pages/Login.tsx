@@ -12,11 +12,13 @@ import EmailAuthForm from '@/components/auth/EmailAuthForm';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const Login = () => {
-  const { user, isLoading, session, checkApprovalStatus } = useAuth();
+  const { user, isLoading, session, checkApprovalStatus, signOut } = useAuth();
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
+  const [forceAccountSwitch, setForceAccountSwitch] = useState(false);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -55,7 +57,14 @@ const Login = () => {
   // Handle authenticated user and redirection
   useEffect(() => {
     // Don't try to check status if we're already redirecting or don't have a user/session
-    if (!user || !session?.access_token || isLoading || redirecting || checkingStatus) {
+    if (
+      !user
+      || !session?.access_token
+      || isLoading
+      || redirecting
+      || checkingStatus
+      || forceAccountSwitch
+    ) {
       return;
     }
 
@@ -143,14 +152,54 @@ const Login = () => {
     );
   }
 
-  // If user is already authenticated, show a message while redirecting
-  if (user && session?.access_token) {
+  // Already authenticated: allow continue OR switch account (needed for admin login).
+  if (user && session?.access_token && !forceAccountSwitch) {
+    const continueTo = typeof from === 'string' && from.startsWith('/') ? from : '/dashboard';
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-4">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-          <p className="text-muted-foreground">Already authenticated, redirecting...</p>
-        </div>
+        <Card className="w-full max-w-md shadow-lg">
+          <CardHeader>
+            <CardTitle className="text-2xl text-center">Already signed in</CardTitle>
+            <CardDescription className="text-center">
+              You are signed in as{' '}
+              <span className="font-medium text-foreground">{user.email || 'your account'}</span>
+              {user.role ? ` (${user.role})` : ''}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              className="w-full"
+              onClick={() => navigate(continueTo, { replace: true })}
+            >
+              Continue
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={switchingAccount}
+              onClick={async () => {
+                setSwitchingAccount(true);
+                try {
+                  await signOut();
+                  setForceAccountSwitch(true);
+                  setRedirecting(false);
+                  setCheckingStatus(false);
+                } finally {
+                  setSwitchingAccount(false);
+                }
+              }}
+            >
+              {switchingAccount ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing out...
+                </>
+              ) : (
+                'Use a different account'
+              )}
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -165,7 +214,9 @@ const Login = () => {
           <CardDescription className="text-center">
             {isSignUp
               ? 'Sign up to create and manage your surveys'
-              : 'Sign in to create and manage your surveys'
+              : forceAccountSwitch
+                ? 'Sign in with the account you want to use'
+                : 'Sign in to create and manage your surveys'
             }
           </CardDescription>
         </CardHeader>

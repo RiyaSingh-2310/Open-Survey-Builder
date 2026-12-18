@@ -69,7 +69,8 @@ const UserProfile = ({ compact = false }: UserProfileProps) => {
 
   // Use avatar from profile
   const avatarUrl = profile?.avatar_url;
-  const isAdmin = profile?.role === 'admin';
+  // Prefer live profile role; fall back to auth session role (covers hydration lag).
+  const isAdmin = profile?.role === 'admin' || user?.role === 'admin';
 
   if (compact) {
     return (
