@@ -2,7 +2,23 @@ const DEFAULT_API_URL = '/api';
 
 const trimTrailingSlash = (value: string) => value.replace(/\/+$/, '');
 
-export const getApiBaseUrl = () => trimTrailingSlash(import.meta.env.VITE_API_URL || DEFAULT_API_URL);
+/**
+ * Prefer same-origin `/api` in production browsers so the Vercel rewrite can
+ * proxy to Railway. That avoids client ISP DNS failures resolving
+ * `*.up.railway.app` (which surface as "Unable to reach the API server").
+ * Local Vite continues to use VITE_API_URL or the `/api` → backend proxy.
+ */
+export const getApiBaseUrl = () => {
+  const configured = import.meta.env.VITE_API_URL?.trim();
+
+  if (import.meta.env.PROD && typeof globalThis.location?.origin === 'string') {
+    if (!configured || /up\.railway\.app/i.test(configured)) {
+      return DEFAULT_API_URL;
+    }
+  }
+
+  return trimTrailingSlash(configured || DEFAULT_API_URL);
+};
 
 export const getApiOrigin = () => {
   const apiBaseUrl = getApiBaseUrl();
