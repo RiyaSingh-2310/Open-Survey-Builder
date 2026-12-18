@@ -84,6 +84,7 @@ const SurveyEditorPage = () => {
     isSaving,
     lastSaved,
     retryCount,
+    saveError,
     isLoading,
     error,
   } = useSurveyState(surveyId);
@@ -302,6 +303,7 @@ const SurveyEditorPage = () => {
             lastSaved={lastSaved}
             survey={survey}
             onPublishToggle={togglePublish}
+            statusText={saveError ? 'Save failed' : null}
           />
           <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
             {isLoading ? (
