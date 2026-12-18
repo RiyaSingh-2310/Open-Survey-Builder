@@ -21,6 +21,8 @@ interface QuestionInlineEditorProps {
   question: Question;
   isActive: boolean;
   isDragging?: boolean;
+  /** 1-based display serial among answerable questions */
+  serialNumber?: number | null;
   onActivate?: (element: HTMLElement) => void;
   onSelect?: () => void;
   onQuestionChange: (updated: Question) => void;
@@ -423,6 +425,7 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
   question,
   isActive: _isActive,
   isDragging = false,
+  serialNumber = null,
   onSelect,
   onQuestionChange,
 }) => {
@@ -563,14 +566,24 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
       ) : (
         <>
           {/* Title */}
-          <Textarea
-            value={question.text}
-            onChange={(e) => handleTextChange(e.target.value)}
-            onClick={(e) => e.stopPropagation()}
-            placeholder="Untitled question"
-            rows={1}
-            className="min-h-0 w-full resize-none border-0 bg-transparent px-0 py-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/30"
-          />
+          <div className="flex items-start gap-3">
+            {typeof serialNumber === 'number' && serialNumber > 0 && (
+              <span
+                className="mt-1 min-w-[1.5rem] shrink-0 text-right text-2xl font-semibold tabular-nums tracking-tight text-muted-foreground/45"
+                aria-hidden="true"
+              >
+                {serialNumber}.
+              </span>
+            )}
+            <Textarea
+              value={question.text}
+              onChange={(e) => handleTextChange(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              placeholder="Untitled question"
+              rows={1}
+              className="min-h-0 w-full resize-none border-0 bg-transparent px-0 py-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/30"
+            />
+          </div>
 
           {/* Description */}
           <Textarea

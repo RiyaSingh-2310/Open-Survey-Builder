@@ -32,6 +32,7 @@ import {
   trackSurveyInsight,
 } from '@/features/survey-response/lib/insights-client';
 import { isContentBlock, getNormalizedBlockType } from '@/features/survey-editor/lib/editor-blocks';
+import { buildQuestionSerialMap } from '@/lib/question-serial';
 
 interface PublicSurveyProps {
   isPreviewMode?: boolean;
@@ -280,6 +281,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const currentPageQuestions = questionPages[Math.min(pageIndex, Math.max(questionPages.length - 1, 0))] || [];
   const isLastPage = pageIndex >= Math.max(questionPages.length - 1, 0);
 
+  // Global serials across the whole survey (not page-local), among visible answerable questions.
+  const questionSerialMap = useMemo(
+    () => buildQuestionSerialMap(visibleQuestions),
+    [visibleQuestions],
+  );
+
   if (isLoading) {
     return (
       <PublicSurveyLayout surveyTitle="Loading..." isPreviewMode={isPreviewMode}>
@@ -448,11 +455,11 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                 </div>
               )}
 
-              {currentPageQuestions.map((question, index) => (
+              {currentPageQuestions.map((question) => (
                 <QuestionItem
                   key={question.id}
                   question={question}
-                  index={index}
+                  index={questionSerialMap.get(question.id) ?? null}
                   answers={answers}
                   onAnswerChange={handleAnswerChange}
                   responseId={responseId}

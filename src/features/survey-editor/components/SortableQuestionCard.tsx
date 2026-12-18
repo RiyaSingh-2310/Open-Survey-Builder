@@ -14,6 +14,7 @@ interface SortableQuestionCardProps {
   questions: Question[];
   isActive: boolean;
   logicOpen?: boolean;
+  serialNumber?: number | null;
   onSelectQuestion: (questionId: string) => void;
   onActivateQuestion: (questionId: string, element: HTMLElement) => void;
   onQuestionChange: (updatedQuestion: Question) => void;
@@ -28,6 +29,7 @@ export const SortableQuestionCard: React.FC<SortableQuestionCardProps> = ({
   questions,
   isActive,
   logicOpen = false,
+  serialNumber = null,
   onSelectQuestion,
   onActivateQuestion,
   onQuestionChange,
@@ -117,6 +119,7 @@ export const SortableQuestionCard: React.FC<SortableQuestionCardProps> = ({
         question={question}
         isActive={isActive}
         isDragging={isDragging}
+        serialNumber={serialNumber}
         onSelect={() => onSelectQuestion(question.id)}
         onQuestionChange={onQuestionChange}
       />

@@ -8,7 +8,8 @@ import { getSafeHttpUrl } from '@/lib/safe-url';
 
 interface QuestionItemProps {
   question: Question;
-  index: number;
+  /** 1-based display serial among answerable questions; omit/null for unnumbered blocks */
+  index: number | null;
   answers: Record<string, AnswerValue>;
   onAnswerChange: (questionId: string, value: AnswerValue) => void;
   responseId?: string;
@@ -25,6 +26,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
 }) => {
   const isContent = isContentBlock(question);
   const safeFigmaUrl = getSafeHttpUrl(question.figmaPrototypeUrl);
+  const serialNumber = typeof index === 'number' && index > 0 ? index : null;
   
   return (
     <div
@@ -34,7 +36,12 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
       {!isContent && (
         <div className="space-y-4 mb-8">
           <h3 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight leading-tight">
-            {question.text}
+            {serialNumber !== null && (
+              <span className="mr-2 tabular-nums text-muted-foreground/70" aria-hidden="true">
+                {serialNumber}.{" "}
+              </span>
+            )}
+            <span>{question.text}</span>
             {question.isRequired && (
               <span className="ml-2 text-rose-500 inline-block w-1.5 h-1.5 rounded-full bg-rose-500 mb-6" />
             )}

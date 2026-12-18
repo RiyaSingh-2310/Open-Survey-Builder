@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { QuestionItem } from '@/features/survey-response/components/QuestionItem';
@@ -12,6 +12,7 @@ import { RecordingPermissionDialog } from '../../survey-editor/components/Record
 import { RecordingWidget } from '../../survey-editor/components/RecordingWidget';
 import { useRecordingPermissions } from '../../survey-editor/hooks/useRecordingPermissions';
 import { useRecordingUpload } from '@/hooks/survey/useRecordingUpload';
+import { buildQuestionSerialMap } from '@/lib/question-serial';
 
 
 type SurveyState = 'permissions' | 'survey' | 'thankYou';
@@ -90,6 +91,16 @@ const SurveyResponse = () => {
     setSurveyState('thankYou');
   };
 
+  const questions = surveyData?.questions || [];
+  const visibleQuestions = useMemo(
+    () => questions.filter((question) => isQuestionVisible(question)),
+    [questions, isQuestionVisible],
+  );
+  const questionSerialMap = useMemo(
+    () => buildQuestionSerialMap(visibleQuestions),
+    [visibleQuestions],
+  );
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-pebble flex items-center justify-center">
@@ -110,7 +121,6 @@ const SurveyResponse = () => {
   }
 
   const isPublished = surveyData.isPublished === true;
-  const questions = surveyData?.questions || [];
 
   // Show thank you page
   if (surveyState === 'thankYou') {
@@ -207,18 +217,16 @@ const SurveyResponse = () => {
           {/* Survey Questions */}
           {surveyState === 'survey' && (
             <>
-              {questions.map((question, index) => (
-                isQuestionVisible(question) && (
+              {visibleQuestions.map((question) => (
                   <QuestionItem 
                     key={question.id}
                     question={question}
-                    index={index}
+                    index={questionSerialMap.get(question.id) ?? null}
                     answers={answers}
                     onAnswerChange={handleAnswerChange}
                     responseId={responseId}
                     onRecordingComplete={handleQuestionRecordingComplete}
                   />
-                )
               ))}
 
               {questions.length > 0 && (

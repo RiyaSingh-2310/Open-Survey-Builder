@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -16,6 +16,7 @@ import {
 } from '@dnd-kit/sortable';
 
 import { Question } from '@/types/survey';
+import { buildQuestionSerialMap } from '@/lib/question-serial';
 import { EditorInsertGuide } from './EditorInsertGuide';
 import { SortableQuestionCard } from './SortableQuestionCard';
 
@@ -49,6 +50,11 @@ export const QuestionSection: React.FC<QuestionSectionProps> = ({
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const questionSerialMap = useMemo(
+    () => buildQuestionSerialMap(questions),
+    [questions],
   );
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -90,6 +96,7 @@ export const QuestionSection: React.FC<QuestionSectionProps> = ({
                     questions={questions}
                     isActive={question.id === activeQuestionId}
                     logicOpen={question.id === logicQuestionId}
+                    serialNumber={questionSerialMap.get(question.id) ?? null}
                     onSelectQuestion={onSelectQuestion}
                     onActivateQuestion={onActivateQuestion}
                     onQuestionChange={updateQuestion}

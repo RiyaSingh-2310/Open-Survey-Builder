@@ -59,6 +59,9 @@ const SurveyEditorPage = () => {
   const [popoverAnchorRect, setPopoverAnchorRect] = useState<DOMRect | null>(null);
   const activeQuestionElementRef = useRef<HTMLElement | null>(null);
   const [bulkInsertOpen, setBulkInsertOpen] = useState(false);
+  // Pin the target question so bulk insert still works after the settings
+  // popover closes (dialog mousedown clears activeQuestionId).
+  const [bulkInsertQuestionId, setBulkInsertQuestionId] = useState<string | null>(null);
   // logicQuestionId is independent from activeQuestionId so interacting with the
   // logic panel (which deactivates the question) doesn't close it.
   const [logicQuestionId, setLogicQuestionId] = useState<string | null>(null);
@@ -266,6 +269,7 @@ const SurveyEditorPage = () => {
           return;
         case 'bulk-insert':
           e.preventDefault();
+          setBulkInsertQuestionId(activeQuestionId);
           setBulkInsertOpen(true);
           return;
         case 'toggle-logic':
@@ -327,13 +331,23 @@ const SurveyEditorPage = () => {
 
   const activeQuestion = survey?.questions.find((q) => q.id === activeQuestionId) ?? null;
 
-  const handleBulkInsert = (options: QuestionOption[]) => {
-    if (!activeQuestion) return;
+  const openBulkInsert = useCallback((questionId: string | null) => {
+    if (!questionId) return;
+    setBulkInsertQuestionId(questionId);
+    setBulkInsertOpen(true);
+  }, []);
+
+  const handleBulkInsert = useCallback((options: QuestionOption[]) => {
+    const targetId = bulkInsertQuestionId ?? activeQuestionId;
+    const target = survey?.questions.find((q) => q.id === targetId);
+    if (!target || options.length === 0) return;
+
     updateQuestion({
-      ...activeQuestion,
-      options: [...activeQuestion.options, ...options],
+      ...target,
+      options: [...(target.options ?? []), ...options],
     });
-  };
+    setBulkInsertQuestionId(null);
+  }, [activeQuestionId, bulkInsertQuestionId, survey?.questions, updateQuestion]);
 
   if (isAdmin) {
     return (
@@ -370,7 +384,10 @@ const SurveyEditorPage = () => {
             handleDeactivate();
           }}
           onDuplicate={() => duplicateQuestion(activeQuestion)}
-          onBulkInsert={() => setBulkInsertOpen(true)}
+          onBulkInsert={() => {
+            openBulkInsert(activeQuestion.id);
+            handleDeactivate();
+          }}
           onOpenLogic={() => setLogicQuestionId(activeQuestionId)}
           onClose={handleDeactivate}
         />
@@ -379,7 +396,10 @@ const SurveyEditorPage = () => {
       {/* Bulk insert dialog */}
       <BulkInsertOptionsDialog
         open={bulkInsertOpen}
-        onOpenChange={setBulkInsertOpen}
+        onOpenChange={(open) => {
+          setBulkInsertOpen(open);
+          if (!open) setBulkInsertQuestionId(null);
+        }}
         onInsert={handleBulkInsert}
       />
 

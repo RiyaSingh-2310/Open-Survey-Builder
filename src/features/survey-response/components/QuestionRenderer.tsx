@@ -218,29 +218,8 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
       );
     }
 
-    if (normalizedBlockType === 'multiSelect') {
-      const selected = Array.isArray(answers[question.id]) ? (answers[question.id] as string[]) : [];
-
-      return (
-        <select
-          multiple
-          value={selected}
-          onChange={(event) => {
-            const values = Array.from(event.currentTarget.selectedOptions, (option) => option.value);
-            onAnswerChange(question.id, values);
-          }}
-          className="min-h-[180px] w-full rounded-[24px] border border-border/70 bg-muted/10 px-5 py-4 text-base text-foreground outline-none"
-          aria-label={question.text || 'Select options'}
-        >
-          {question.options.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.text}
-            </option>
-          ))}
-        </select>
-      );
-    }
-
+    // multiSelect and checkboxes both use checkbox controls so bulk-inserted
+    // options render as selectable choices (not a native multi-select list box).
     return (
       <CheckboxesRenderer
         question={question}
