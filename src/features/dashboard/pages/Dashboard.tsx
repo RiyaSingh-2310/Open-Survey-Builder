@@ -129,7 +129,7 @@ const Dashboard = () => {
                 <div className="text-center py-12">
                   <h3 className="text-lg font-medium text-muted-foreground mb-2">No surveys yet</h3>
                   <p className="text-muted-foreground">
-                    Use Create Survey in the sidebar to start your first form.
+                    Use New survey in the sidebar to start your first form.
                   </p>
                 </div>
               )}

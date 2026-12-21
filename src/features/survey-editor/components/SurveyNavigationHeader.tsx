@@ -12,7 +12,7 @@ import {
   TooltipProvider
 } from '@/components/ui/tooltip';
 import { useAuth } from '@/providers/AuthProvider';
-import { useSidebar } from '@/components/ui/sidebar';
+import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { ShareSurveyButton } from '@/features/survey-editor/components/ShareSurveyButton';
 import { Survey } from '@/types/survey';
 import { ActiveUser } from '@/types/survey-organization';
@@ -29,6 +29,12 @@ interface SurveyNavigationHeaderProps {
   onNavigateAway?: () => boolean;
 }
 
+const getInitials = (name: string) => {
+  const parts = name.replace(/@.*$/, '').split(/[\s._-]+/).filter(Boolean);
+  const letters = parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : (parts[0] ?? '?').slice(0, 2);
+  return letters.toUpperCase();
+};
+
 export function SurveyNavigationHeader({ 
   activeUsers, 
   isSaving, 
@@ -43,7 +49,7 @@ export function SurveyNavigationHeader({
   const { id: surveyId } = useParams();
   const { surveyData } = useSurveyData();
   const { user: currentUser } = useAuth();
-  const { collapsed } = useSidebar();
+  const { isMobile } = useSidebar();
 
   // Tick every 30s to refresh relative time display
   const [, setTick] = React.useState(0);
@@ -185,10 +191,11 @@ export function SurveyNavigationHeader({
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 h-14 border-b bg-background px-4 flex items-center justify-between">
+    <header className="fixed top-0 left-0 right-0 z-50 h-14 border-b bg-background px-2 sm:px-4 flex items-center justify-between gap-2">
       {/* Left: Navigation path */}
-      <div className="flex items-center gap-4">
-        <div style={{ width: "224px" }}>
+      <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        {isMobile && <SidebarTrigger />}
+        <div className="md:w-56 flex-shrink-0">
           <Button
             variant="ghost"
             size="sm"
@@ -196,16 +203,17 @@ export function SurveyNavigationHeader({
               if (onNavigateAway && !onNavigateAway()) return;
               navigate('/dashboard');
             }}
+            aria-label="Dashboard"
             className="w-full flex items-center gap-2 justify-start"
           >
             <Home className="h-4 w-4" />
-            <span>Dashboard</span>
+            <span className="hidden sm:inline">Dashboard</span>
           </Button>
         </div>
         {(current || survey) && (
           <>
-            <Separator orientation="vertical" className="h-4" />
-            <div className="flex items-center gap-1 text-sm text-muted-foreground">
+            <Separator orientation="vertical" className="hidden h-4 sm:block" />
+            <div className="hidden min-w-0 items-center gap-1 text-sm text-muted-foreground sm:flex">
               {current?.folder && (
                 <>
                   <span>{current.folder}</span>
@@ -221,12 +229,14 @@ export function SurveyNavigationHeader({
 
       {/* Right: Save status, Save button, Share, Active user avatars */}
       <TooltipProvider>
-        <div className="flex items-center gap-3 pr-2 z-50 relative">
+        <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3 sm:pr-2 z-50 relative">
           {/* Save Status */}
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            {getSaveStatusIcon()}
-            <span className="text-xs">{getSaveStatusText()}</span>
-          </div>
+          {(survey || onSave) && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground" title={getSaveStatusText()} role="status">
+              {getSaveStatusIcon()}
+              <span className="sr-only text-xs md:not-sr-only">{getSaveStatusText()}</span>
+            </div>
+          )}
 
           {onSave && (
             <Button
@@ -238,14 +248,14 @@ export function SurveyNavigationHeader({
               }}
               disabled={Boolean(isSaving) || !isOnline}
               aria-label="Save survey"
-              className="h-8 gap-1.5 px-3"
+              className="h-8 gap-1.5 px-2 sm:px-3"
             >
               {isSaving ? (
                 <RotateCw className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Save className="h-3.5 w-3.5" />
               )}
-              <span>Save</span>
+              <span className="hidden sm:inline">Save</span>
             </Button>
           )}
 
@@ -260,13 +270,23 @@ export function SurveyNavigationHeader({
           <div className="flex items-center -space-x-2">
             {displayUsers.map((user, index) => (
               <Tooltip key={user.id} delayDuration={0}>
-                <TooltipTrigger>
+                <TooltipTrigger type="button" aria-label={user.name}>
                   <div className="relative">
-                    <img
-                      src={user.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.name)}&backgroundColor=6366f1&textColor=ffffff`}
-                      alt={user.name}
-                      className="w-8 h-8 rounded-full border-2 border-white bg-gray-200"
-                    />
+                    {user.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt={user.name}
+                        className="w-8 h-8 rounded-full border-2 border-white bg-gray-200 object-cover"
+                      />
+                    ) : (
+                      // Initials are rendered locally: no user name or email is sent to a third-party avatar service.
+                      <span
+                        aria-hidden="true"
+                        className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-foreground text-[11px] font-semibold uppercase text-background"
+                      >
+                        {getInitials(user.name)}
+                      </span>
+                    )}
                     <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-400 border border-white rounded-full" />
                   </div>
                 </TooltipTrigger>

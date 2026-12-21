@@ -51,6 +51,35 @@ describe('error safety', () => {
     expect(res.body.error).toBeUndefined();
   });
 
+  it('answers a malformed JSON body with 400, not 500', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{bad');
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('INVALID_JSON');
+    expect(JSON.stringify(res.body)).not.toMatch(/Unexpected|SyntaxError|at /);
+  });
+
+  it('answers unknown API routes with a JSON 404', async () => {
+    const res = await request(app).get('/api/this-route-does-not-exist');
+
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('NOT_FOUND');
+    expect(res.headers['content-type']).toMatch(/application\/json/);
+  });
+
+  it('answers an oversized JSON body with 413, not 500', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'a@b.test', password: 'x'.repeat(11 * 1024 * 1024) }));
+
+    expect(res.status).toBe(413);
+    expect(res.body.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
   it('persists team descriptions when creating teams', async () => {
     vi.mocked(prisma.team.create).mockResolvedValue({
       id: 'team-1',

@@ -22,7 +22,7 @@ const tabs: Array<{ id: TabType; label: string; icon: React.ComponentType<{ clas
 const SurveyLayout = ({ children, activeTab, setActiveTab }: SurveyLayoutProps) => {
   return (
     <div className="flex h-full min-h-0 flex-col pt-14">
-      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-border/60 bg-muted/[0.07] px-4 py-3 sm:px-6">
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-b border-border/60 bg-muted/[0.07] px-2 py-3 sm:gap-2 sm:px-6">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (
@@ -31,14 +31,15 @@ const SurveyLayout = ({ children, activeTab, setActiveTab }: SurveyLayoutProps) 
               variant="ghost"
               size="sm"
               onClick={() => setActiveTab(tab.id)}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
               className={cn(
-                'h-9 rounded-full border border-border/70 px-4 text-sm font-medium shadow-none',
+                'h-9 rounded-full border border-border/70 px-3 text-sm font-medium shadow-none sm:px-4',
                 activeTab === tab.id
-                  ? 'bg-[#111111] text-white hover:bg-[#111111]/95 hover:text-white'
+                  ? 'bg-foreground text-background hover:bg-foreground/95 hover:text-background'
                   : 'bg-muted/[0.18] text-muted-foreground hover:bg-background hover:text-foreground',
               )}
             >
-              <Icon className="mr-2 h-4 w-4" />
+              <Icon className="mr-1.5 h-4 w-4 sm:mr-2" />
               {tab.label}
             </Button>
           );

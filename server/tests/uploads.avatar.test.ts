@@ -5,6 +5,9 @@ import './setup.js';
 
 import { app } from '../src/app.js';
 
+// Minimal valid PNG signature + padding: uploads are checked by magic bytes, not only by Content-Type.
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+
 const bearer = `Bearer ${jwt.sign({ userId: 'user-1' }, process.env.JWT_SECRET as string)}`;
 
 describe('avatar uploads', () => {
@@ -12,7 +15,7 @@ describe('avatar uploads', () => {
     const res = await request(app)
       .post('/api/upload')
       .set('Authorization', bearer)
-      .attach('file', Buffer.from('img'), {
+      .attach('file', PNG, {
         filename: 'avatar.png',
         contentType: 'image/png',
       });
@@ -20,6 +23,19 @@ describe('avatar uploads', () => {
     expect(res.status).toBe(200);
     expect(typeof res.body.url).toBe('string');
     expect(res.body.url).toContain('/uploads/avatars/');
+  });
+
+  it('rejects a non-image file that only claims to be a PNG (magic-byte check)', async () => {
+    const res = await request(app)
+      .post('/api/upload')
+      .set('Authorization', bearer)
+      .attach('file', Buffer.from('<script>alert(1)</script>'), {
+        filename: 'avatar.png',
+        contentType: 'image/png',
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('Invalid file type. Only image files are allowed.');
   });
 
   it('rejects svg uploads on the avatar route', async () => {
@@ -39,7 +55,7 @@ describe('avatar uploads', () => {
     const res = await request(app)
       .post('/api/upload')
       .set('Authorization', bearer)
-      .attach('file', Buffer.from('img'), {
+      .attach('file', PNG, {
         filename: 'avatar.html',
         contentType: 'image/png',
       });
@@ -57,7 +73,7 @@ describe('avatar uploads', () => {
       lastResponse = await request(app)
         .post('/api/upload')
         .set('Authorization', bearer)
-        .attach('file', Buffer.from('img'), {
+        .attach('file', PNG, {
           filename: `avatar-${attempt}.png`,
           contentType: 'image/png',
         });

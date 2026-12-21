@@ -30,6 +30,6 @@ describe('editor save status wiring', () => {
     expect(headerSource).toContain('onSave?: () => void | Promise<void>');
     expect(headerSource).toContain('aria-label="Save survey"');
     expect(headerSource).toContain('disabled={Boolean(isSaving) || !isOnline}');
-    expect(headerSource).toContain('<span>Save</span>');
+    expect(headerSource).toContain('>Save</span>');
   });
 });

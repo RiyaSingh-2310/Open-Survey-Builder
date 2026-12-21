@@ -107,6 +107,17 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   debugLog('PublicSurvey survey data:', survey);
 
+  // Respondents should see the survey's own title in the browser tab, not the builder's.
+  const surveyTabTitle = (survey?.seo?.title?.trim() || survey?.title?.trim() || '');
+  useEffect(() => {
+    if (!surveyTabTitle || isPreviewMode) return undefined;
+    const previous = document.title;
+    document.title = surveyTabTitle;
+    return () => {
+      document.title = previous;
+    };
+  }, [surveyTabTitle, isPreviewMode]);
+
   // Check if recording is enabled and required
   const recordingEnabled = survey?.recordingEnabled || false;
   const recordingRequired = survey?.recordingRequired || false;

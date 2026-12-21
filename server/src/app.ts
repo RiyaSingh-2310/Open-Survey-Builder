@@ -54,6 +54,7 @@ import {
   avatarUploadsDir,
   brandingUpload,
   brandingUploadsDir,
+  rejectInvalidImageUpload,
   buildAvatarUrl,
   buildBrandingUrl,
   recordingUpload,
@@ -349,12 +350,18 @@ app.delete('/api/auth/profile', auth, deleteAccount);
 
 app.post('/api/upload', avatarUploadRateLimit, auth, avatarUpload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
+  if (rejectInvalidImageUpload(req.file)) {
+    return res.status(400).json({ message: 'Invalid file type. Only image files are allowed.' });
+  }
   const url = buildAvatarUrl(req, req.file.filename);
   res.json({ url });
 });
 
 app.post('/api/upload/branding', avatarUploadRateLimit, auth, brandingUpload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
+  if (rejectInvalidImageUpload(req.file)) {
+    return res.status(400).json({ message: 'Invalid file type. Only SVG, PNG, JPG, JPEG, or WebP images are allowed.' });
+  }
   try {
     sanitizeUploadedSvgFile(req.file.path);
   } catch (error) {
@@ -364,6 +371,11 @@ app.post('/api/upload/branding', avatarUploadRateLimit, auth, brandingUpload.sin
   }
   const url = buildBrandingUrl(req, req.file.filename);
   res.json({ url });
+});
+
+// Unknown API routes answer with JSON (not Express' default HTML page).
+app.use('/api', (_req, res) => {
+  res.status(404).json({ message: 'Not found', code: 'NOT_FOUND' });
 });
 
 app.use(((error, _req, res, next) => {
@@ -395,6 +407,17 @@ app.use(((error, _req, res, next) => {
     /multipart|boundary|Unexpected end of form|Unexpected field/i.test(error.message)
   ) {
     res.status(400).json({ message: 'Recording file is required' });
+    return;
+  }
+
+  // body-parser errors are client mistakes, not server faults.
+  const bodyError = error as { type?: string; status?: number } | null;
+  if (bodyError?.type === 'entity.parse.failed') {
+    res.status(400).json({ message: 'Request body is not valid JSON', code: 'INVALID_JSON' });
+    return;
+  }
+  if (bodyError?.type === 'entity.too.large') {
+    res.status(413).json({ message: 'Request body is too large', code: 'PAYLOAD_TOO_LARGE' });
     return;
   }
 

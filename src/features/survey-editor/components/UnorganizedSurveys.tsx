@@ -45,6 +45,7 @@ export function UnorganizedSurveys({
                 size="icon"
                 variant="ghost"
                 onClick={handleCreateSurveyClick}
+                aria-label="Create survey"
                 className="h-7 w-7 rounded-lg text-muted-foreground transition-colors hover:bg-muted/[0.18] hover:text-foreground"
                 data-create-survey-btn
               >

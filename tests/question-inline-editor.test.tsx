@@ -141,4 +141,27 @@ describe('question inline editor', () => {
     expect(html).toContain('Type your answer here…');
     expect(html).not.toContain('disabled=""');
   });
+
+  it('sketches a ten-point linear scale as 1-10, matching what respondents answer', () => {
+    const question: Question = {
+      id: 'scale-q',
+      type: 'likert10',
+      blockType: 'linearScale',
+      text: 'Effort',
+      isRequired: false,
+      options: Array.from({ length: 10 }, (_, i) => ({ id: `o${i}`, text: String(i + 1) })),
+    };
+
+    const html = renderToStaticMarkup(
+      <QuestionInlineEditor
+        question={question}
+        isActive
+        onActivate={() => {}}
+        onQuestionChange={() => {}}
+      />,
+    );
+
+    expect(html).toMatch(/>10<\/div>/);
+    expect(html).not.toMatch(/>0<\/div>/);
+  });
 });

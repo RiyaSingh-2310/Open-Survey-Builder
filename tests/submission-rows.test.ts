@@ -93,4 +93,25 @@ describe('submission row helpers', () => {
     expect(rows[0].searchText).toContain('beta');
     expect(rows[1].participantLabel).toBe('Anonymous');
   });
+
+  it('never renders a numeric NPS answer (sent as a bare number by API clients) as blank', () => {
+    const npsSurvey: Survey = {
+      ...survey,
+      questions: [
+        { id: 'q-nps', type: 'nps', blockType: 'nps', text: 'Recommend us?', isRequired: true, options: [] },
+      ],
+    };
+    const rows = buildSubmissionRows(npsSurvey, [
+      {
+        id: 'resp-num',
+        surveyId: 'survey-1',
+        submittedAt: '2026-03-25T10:00:00.000Z',
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        answers: [{ questionId: 'q-nps', value: 9 as any }],
+      } as SurveyResponse,
+    ]);
+
+    expect(rows[0].answers[0].valueLabel).toBe('9');
+    expect(rows[0].searchText).toContain('9');
+  });
 });

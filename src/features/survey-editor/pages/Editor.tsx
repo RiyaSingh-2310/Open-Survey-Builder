@@ -430,12 +430,17 @@ const SurveyEditorPage = () => {
               <EditorSkeleton />
             ) : error ? (
               <div className="flex items-center justify-center h-full">
-                <div className="text-center p-8 max-w-md text-destructive">
-                  <h2 className="text-2xl font-semibold mb-4">Error Loading Survey</h2>
-                  <p>{error instanceof Error ? error.message : 'An unexpected error occurred'}</p>
-                  <Button variant="outline" className="mt-6 gap-2" onClick={() => window.location.reload()}>
-                    Try Again
-                  </Button>
+                <div role="alert" className="text-center p-8 max-w-md">
+                  <h2 className="text-2xl font-semibold mb-3 text-foreground">Error Loading Survey</h2>
+                  <p className="text-muted-foreground">{error instanceof Error ? error.message : 'An unexpected error occurred'}</p>
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <Button variant="outline" className="gap-2" onClick={() => window.location.reload()}>
+                      Try Again
+                    </Button>
+                    <Button className="gap-2" onClick={() => navigate('/dashboard')}>
+                      Back to dashboard
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : (

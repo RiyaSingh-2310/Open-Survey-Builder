@@ -30,6 +30,11 @@ const formatChoiceValue = (question: Question, value: string | string[]): string
 };
 
 const formatAnswerValue = (question: Question, value: AnswerValue): string => {
+  // The API also accepts bare numbers / booleans (e.g. NPS scores sent by API clients); never render them blank.
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+
   if (typeof value === 'string' || Array.isArray(value)) {
     const isChoiceLikeQuestion =
       question.type === 'multipleChoice' ||

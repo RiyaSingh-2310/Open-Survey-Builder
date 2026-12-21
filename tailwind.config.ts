@@ -63,15 +63,16 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Custom color palette
-				abyss: '#00506D',
-				magma: '#E51A1A',
-				carbon: '#182126',
-				flame: '#FD830B',
-				spark: '#F4C64C',
-				ice: '#CBDDE4',
-				pebble: '#F5F5F5',
-				snow: '#FFFFFF'
+				// Legacy palette names, resolved through the central theme variables in src/index.css
+				// so the builder, preview and public survey share one design language.
+				abyss: 'hsl(var(--abyss) / <alpha-value>)',
+				magma: 'hsl(var(--magma) / <alpha-value>)',
+				carbon: 'hsl(var(--carbon) / <alpha-value>)',
+				flame: 'hsl(var(--flame) / <alpha-value>)',
+				spark: 'hsl(var(--spark) / <alpha-value>)',
+				ice: 'hsl(var(--ice) / <alpha-value>)',
+				pebble: 'hsl(var(--pebble) / <alpha-value>)',
+				snow: 'hsl(var(--snow) / <alpha-value>)'
 			},
 			fontFamily: {
 				sans: ['Lato', 'sans-serif'],

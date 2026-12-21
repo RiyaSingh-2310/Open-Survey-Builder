@@ -148,9 +148,9 @@ const PersonalInfoTab = ({ profile, updateProfile }: PersonalInfoTabProps) => {
               </Button>
             )}
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-2xl font-semibold">{profile?.full_name || user?.email?.split('@')[0] || 'User'}</h2>
-            <p className="text-sm text-muted-foreground">{profile?.email || user?.email}</p>
+            <p className="break-all text-sm text-muted-foreground">{profile?.email || user?.email}</p>
           </div>
           <input
             ref={fileInputRef}
@@ -221,7 +221,7 @@ const PersonalInfoTab = ({ profile, updateProfile }: PersonalInfoTabProps) => {
               
               <div>
                 <h3 className="text-sm font-semibold text-muted-foreground mb-1">Email</h3>
-                <p className="font-medium">{profile?.email || user?.email || 'Not set'}</p>
+                <p className="break-all font-medium">{profile?.email || user?.email || 'Not set'}</p>
               </div>
               
               <div className="flex justify-end">

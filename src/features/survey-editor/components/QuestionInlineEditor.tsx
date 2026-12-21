@@ -174,8 +174,10 @@ const NpsPreview: React.FC<{ question: Question }> = ({ question }) => (
 );
 
 const ScalePreview: React.FC<{ question: Question }> = ({ question }) => {
-  const start = question.scaleStart ?? 0;
-  const end = question.scaleEnd ?? (question.options.length > 0 ? question.options.length - 1 : 10);
+  // Likert-style scales are answered as 1..N by respondents, so the sketch must not start at 0.
+  const isOptionScale = question.type.startsWith('likert') && question.options.length > 0;
+  const start = question.scaleStart ?? (isOptionScale ? 1 : 0);
+  const end = question.scaleEnd ?? (isOptionScale ? question.options.length : (question.options.length > 0 ? question.options.length - 1 : 10));
   const step = question.scaleStep ?? 1;
   const ticks: number[] = [];
   for (let v = start; v <= end; v += step) ticks.push(v);

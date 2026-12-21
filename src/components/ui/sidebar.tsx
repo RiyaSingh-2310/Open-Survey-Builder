@@ -1,13 +1,19 @@
 import * as React from 'react';
 import { PanelLeft } from 'lucide-react';
+import { useInRouterContext, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 type SidebarState = 'expanded' | 'collapsed';
 
 type SidebarContextValue = {
   open: boolean;
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  /** Below the md breakpoint the sidebar is an off-canvas drawer instead of a permanent column. */
+  isMobile: boolean;
+  mobileOpen: boolean;
+  setMobileOpen: React.Dispatch<React.SetStateAction<boolean>>;
   collapsed: boolean;
   collapsedWidth: number;
   state: SidebarState;
@@ -36,19 +42,31 @@ export function SidebarProvider({
   collapsedWidth?: number;
   defaultOpen?: boolean;
 }) {
+  const isMobile = useIsMobile();
+  const inRouter = useInRouterContext();
   const [open, setOpen] = React.useState(defaultOpen);
-  const collapsed = Boolean(collapsible) && !open;
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const collapsed = !isMobile && Boolean(collapsible) && !open;
+
+  // The drawer never stays open once the viewport grows past the mobile breakpoint.
+  React.useEffect(() => {
+    if (!isMobile) setMobileOpen(false);
+  }, [isMobile]);
 
   const value = React.useMemo<SidebarContextValue>(() => ({
     open,
     setOpen,
+    isMobile,
+    mobileOpen,
+    setMobileOpen,
     collapsed,
     collapsedWidth,
     state: collapsed ? 'collapsed' : 'expanded',
-  }), [collapsed, collapsedWidth, open]);
+  }), [collapsed, collapsedWidth, isMobile, mobileOpen, open]);
 
   return (
     <SidebarContext.Provider value={value}>
+      {inRouter && <CloseDrawerOnNavigation onNavigate={() => setMobileOpen(false)} />}
       <div
         data-sidebar-state={value.state}
         className="flex min-h-0 min-w-0 flex-1"
@@ -59,10 +77,69 @@ export function SidebarProvider({
   );
 }
 
+function CloseDrawerOnNavigation({ onNavigate }: { onNavigate: () => void }) {
+  const location = useLocation();
+  const first = React.useRef(true);
+  React.useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    onNavigate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search]);
+  return null;
+}
+
 export const Sidebar = React.forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement> & {
   collapsible?: boolean | 'icon';
 }>(({ className, children, ...props }, ref) => {
-  const { collapsed, collapsedWidth } = useSidebar();
+  const { collapsed, collapsedWidth, isMobile, mobileOpen, setMobileOpen } = useSidebar();
+
+  React.useEffect(() => {
+    if (!isMobile || !mobileOpen) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobile, mobileOpen, setMobileOpen]);
+
+  if (isMobile) {
+    // Off-canvas drawer below the fixed 3.5rem app header.
+    return (
+      <>
+        {mobileOpen && (
+          <div
+            aria-hidden="true"
+            data-testid="sidebar-backdrop"
+            className="fixed inset-x-0 bottom-0 top-14 z-30 bg-black/40"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
+        <aside
+          ref={ref}
+          id="app-sidebar"
+          data-mobile="true"
+          data-open={mobileOpen ? 'true' : 'false'}
+          aria-hidden={!mobileOpen}
+          // `inert` keeps the closed drawer out of the tab order.
+          {...(mobileOpen ? {} : { inert: '' as unknown as boolean })}
+          className={cn(
+            'fixed bottom-0 left-0 top-14 z-40 flex w-[min(18rem,85vw)] flex-col bg-background transition-transform duration-200 ease-out',
+            mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
+            className,
+            // The drawer overlays content, so it must be opaque.
+            'bg-background supports-[backdrop-filter]:bg-background',
+          )}
+          {...props}
+          style={{ ...props.style, width: undefined }}
+        >
+          {children}
+        </aside>
+      </>
+    );
+  }
 
   return (
     <aside
@@ -181,14 +258,17 @@ export function SidebarTrigger({
   className,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { setOpen } = useSidebar();
+  const { setOpen, isMobile, setMobileOpen, mobileOpen } = useSidebar();
 
   return (
     <Button
       variant="ghost"
       size="icon"
       className={cn('h-8 w-8', className)}
-      onClick={() => setOpen((current) => !current)}
+      aria-label={isMobile ? 'Toggle navigation' : 'Toggle sidebar'}
+      aria-expanded={isMobile ? mobileOpen : undefined}
+      aria-controls={isMobile ? 'app-sidebar' : undefined}
+      onClick={() => (isMobile ? setMobileOpen((current) => !current) : setOpen((current) => !current))}
       {...props}
     >
       <PanelLeft className="h-4 w-4" />

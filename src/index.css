@@ -31,8 +31,13 @@
     --radius: 0.5rem;
 
     --pebble: 0 0% 96%;
-    --abyss: 0 0% 11%;
+    --abyss: 0 0% 9%;
     --magma: 0 84% 60%;
+    --carbon: 0 0% 9%;
+    --flame: 0 0% 9%;
+    --spark: 43 74% 66%;
+    --ice: 0 0% 89.8%;
+    --snow: 0 0% 100%;
   }
 
   .dark {

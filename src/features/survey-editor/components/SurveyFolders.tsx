@@ -49,6 +49,7 @@ export function SurveyFolders({
             <TooltipTrigger asChild>
               <button
                 onClick={() => setIsCreateDialogOpen(true)}
+                aria-label="Create folder"
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/[0.18] hover:text-foreground"
               >
                 <Plus className="h-4 w-4" />
