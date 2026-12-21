@@ -1684,8 +1684,78 @@ The code is in the best verified state it has been in: all local gates are green
 
 - **Cause of the matrix bug:** the editor canvas drew matrix questions as a read-only preview, so rows and columns could not be changed there; bulk insert was not offered for matrix or ranking either. The "grip" on ranking items (editor and respondent) was decoration only.
 - **Fix:** every option list (single/multiple choice, dropdown, multi-select, ranking items, matrix rows, matrix columns) now has a six-dot drag handle per row (mouse, touch, keyboard), a **Randomize** button that permanently shuffles the whole list (always a different order), **Add** and **Bulk insert** (one per line). The matrix editor adds, renames, deletes, reorders, randomizes and bulk-inserts rows and columns, with a live grid preview. Bulk insert from the block menu / Ctrl+Shift+O now also works for ranking and matrix (Rows | Columns switch). Respondents can really drag ranking items (arrow buttons still work). Question-level drag handle got `touch-none` and a 4 px activation distance.
-- **Verification:** 13 new unit tests (`tests/option-order.test.ts`, shortcuts, card menu); real-browser run: mouse drag, keyboard reorder, randomize, bulk insert, matrix edit/add/delete/bulk/drag, Save, reload (order persisted in the database), the public survey and `?preview=true` show the saved order, a respondent can submit the edited matrix (server accepted), respondent ranking drag works. FE 363 tests, BE 205 tests, 0 tsc/ESLint errors, build passes. Not yet deployed (uncommitted).
+- **Verification:** 13 new unit tests (`tests/option-order.test.ts`, shortcuts, card menu); real-browser run: mouse drag, keyboard reorder, randomize, bulk insert, matrix edit/add/delete/bulk/drag, Save, reload (order persisted in the database), the public survey and `?preview=true` show the saved order, a respondent can submit the edited matrix (server accepted), respondent ranking drag works. FE 363 tests, BE 205 tests, 0 tsc/ESLint errors, build passes. Superseded by section 32 (committed, pushed and deployed).
 
+---
+
+## 32. FINAL MASTER EXECUTION — ordering, randomization, matrix/ranking bulk editing, deployment (2026-12-21)
+
+**Overall status: PARTIALLY COMPLETE.** Everything that is a code change is implemented, tested locally against the real API + MySQL, pushed and live on Vercel. Everything that needs a production login, the Railway dashboard/CLI or third-party provider credentials is **BLOCKED** (listed explicitly in 32.9). Nothing below is reported as PASS without an executed check.
+
+### 32.1 Reported issues, root causes, fixes
+
+| # | Issue | Root cause | Fix | Status |
+|---|---|---|---|---|
+| A | Question ordering | (1) No "move up/down" at all; (2) `closestCenter` collision compares the centre of the *dragged card* with other centres, so a tall card (matrix, long list) grabbed at its handle could not be dropped over its neighbours; (3) drag started on any 1 px movement and the handle was not touch-safe. Persistence itself was correct (explicit Save → `PUT /surveys/:id`). | `lib/dnd-collision.ts` (pointer position first, `closestCenter` fallback for keyboard); 4 px activation distance; `touch-none` handle; block menu **Move up / Move down** and **Alt+↑/↓**; six-dot handles for every option list. | PASS (32.4) |
+| B | Randomization | Respondent-time randomization was already correct (seeded per response, ids untouched, `fixed` honoured). Gaps: matrix rows could not be randomized; the editor had no way to reorder-and-save an option list by shuffling. | Matrix rows join the randomizable types ("Randomize rows" + per-row *Keep position*); editor **Randomize** button permanently reshuffles and saves (always a different order). | PASS (32.4) |
+| C | Matrix bulk/edit | Editor rendered a read-only preview; bulk insert only appended to `options`. | `MatrixEditor`: add / edit / delete / duplicate / drag / randomize rows and columns, bulk insert per list, **Paste table** (first line = column headings, first cell of each following line = row label), append or replace, duplicate/blank validation. | PASS (32.4) |
+| D | Ranking bulk | Menu and shortcut excluded ranking; the grip was decorative. | Same list editor: add / edit / delete / duplicate / drag / randomize, bulk insert (newline or tab separated), **Replace existing** keeps ids of unchanged labels (so stored answers and logic stay linked), duplicate/blank warning. Respondent ranking now drags with the real handle (arrow buttons kept). | PASS (32.4) |
+| E | Unknown public link slow | `useQuery` retried 4xx three times (~5 s of "Loading…") and logged view-tracking 404s. | No retry on 4xx; tracking only for surveys that exist. Verified on production: "Survey not available" within 800 ms. | PASS (32.7) |
+| F | Debug logging | `console.log` calls in `ResponsesProcessor`, hooks and `AnalysisPanel`. | Routed through `debugLog` (silent in production). | PASS |
+
+### 32.2 Bulk-edit behaviour (as implemented)
+Tabs / newlines both separate entries; blank entries are dropped; an entry is a duplicate when its label matches (case/space-insensitive) an existing one or an earlier pasted one, and is skipped with a count shown before applying. Unrelated settings (required, randomize, logic, media, keep-position) are never touched. Replace mode keeps ids/media/`fixed` for labels that stay.
+
+### 32.3 Automated checks (executed on HEAD `18c9450`)
+| Check | Result |
+|---|---|
+| Frontend unit tests (`vitest run`) | **PASS** 83 files / 375 tests |
+| Backend tests (`cd server && npm test`) | **PASS** 40 files / 205 tests (server code unchanged this round) |
+| `tsc --noEmit` frontend / `tsc --noEmit` backend | **PASS** / **PASS** (0 errors) |
+| ESLint | **PASS** 0 errors; **18 warnings** left (was 19). 11 are `react-refresh/only-export-components` in shadcn/ui primitives and context files that intentionally export hooks/variants beside components; 6 are `exhaustive-deps` in auth/profile/recording/save hooks where adding the dependency would re-run effects (login redirect, recording cleanup, draft loading) — left unchanged on purpose. |
+| `vite build` | **PASS** |
+| `prisma validate`, `migrate status`, `migrate diff` (local MySQL) | **PASS** (valid; "Database schema is up to date"; "No difference detected") |
+| `npm audit --omit=dev` (frontend, server) | **PASS** 0 vulnerabilities / 0 vulnerabilities |
+| Integration / E2E | Real browser (system Chrome via Playwright) against the real local API and MySQL, no mocks: see 32.4. No automated Docker-based suite exists in the repo; none was run. |
+
+### 32.4 Real-browser verification (local API + MySQL)
+- Ordering/option editing: `ord1` 14 PASS (mouse drag, keyboard reorder, Randomize, bulk insert, ranking edit/randomize, matrix edit/delete/bulk/drag/randomize, saved in DB, survives reload); `ord2` 7 PASS (public + `?preview=true` show the saved order); `ord3` 4 PASS (submission with edited matrix → 201).
+- New this round, `ord4` 14 PASS: tab+newline paste with duplicates/blanks skipped and summary; replace mode; duplicate ranking item / matrix row / matrix column; duplicate and blank warnings; matrix paste-table; block-menu Move up and Alt+↓; saved order, ranking items, matrix rows/columns and untouched settings (required, randomize) in the DB; reload restores.
+- Respondent side (`rand2`, 390 px wide): two respondents see different row orders, each stays stable on refresh, no horizontal overflow, required matrix + ranking submit (201) and are stored by id (3 submitted).
+- Question randomization (`rand3`): four respondents get different orders inside a randomization group, numbering stays 1..5, ungrouped question and heading keep their place, stable on refresh, editor order unchanged.
+- All block types (`audit1`): of 35 blocks in the catalogue, **33** can be created from the inserter; for all 33 duplicate (66 after), move down / up, delete, Save, reload all PASS and match the database. Respondent submission of the 47-block "Introduction" survey (all 33 types, logic, termination) stored 25 answers including ranking `orderedOptionIds`, matrix `selections`, NPS, file upload; the signature pad was verified earlier (N7: stored as image data). The Answers tab renders and result groups follow `survey.questions` order (unit-tested, `ordering-and-randomization-regressions.test.ts`).
+- Regression tests added: `option-order.test.ts` (19), `ordering-and-randomization-regressions.test.ts` (5), shortcut and card-menu tests.
+
+### 32.5 The 33 block types
+Creation / edit / duplicate / reorder / delete / save+reload: **PASS** for all 33 (shortText, longText, number, email, phoneNumber, link, multipleChoice, dropdown, checkboxes, multiSelect, date, time, rating, linearScale, nps, ranking, matrix, fileUpload, signature, hiddenField, calculatedField, title, heading1-3, textBlock, label, divider, pageBreak, image, video, audio, embed). Respondent submission and results: PASS for the question types in the Introduction survey run above; media blocks (image/video/audio/embed) are display-only (NOT APPLICABLE for answers).
+**Payment** and **reCAPTCHA** — **BLOCKED (external dependency), not exposed**: the inserter keeps them unavailable and `/api/system/capabilities` reports `payment.enabled=false` / `recaptcha.enabled=false` with a reason. Reassessment: the only existing implementation is a client-side checkbox / confirmation flag, which is not bot protection or a payment. A real implementation needs (reCAPTCHA) a Google site key + secret key and a server-side `siteverify` call at submission; (payment) a Stripe (or equivalent) account, price/product configuration, a webhook secret and a server-side payment-confirmation endpoint. Neither can be completed or truthfully verified without those credentials, so no control was enabled.
+
+### 32.6 Git and deployment
+- Commits pushed to `main`: `5bbe7a9` (ordering, randomize, matrix/ranking bulk editing) and `18c9450` (unknown-link fix); previous HEAD `bd92b0e`.
+- **Vercel**: deployment `dpl_CUXyRJb1Sufwxm84fS3za7AENYFk` (`open-survey-builder-112vxgh4u…vercel.app`) — status Ready, aliased to https://open-survey-builder.vercel.app. The previous push produced `dpl_GCvQ7pnm7gso3kUq8pSwH9FKbyxj` (Ready). The production `Editor-*.js` chunk contains "Move down", "Randomize rows" and "Replace existing" (checked by downloading the live asset).
+- **Railway**: no change to server code in this round, so no new API deployment was needed. **Deployment id/commit: BLOCKED** (no Railway CLI/dashboard access in this environment; the API exposes no version endpoint). Behavioural evidence that a recent build is running: JSON 404 / invalid-JSON handlers from commit `eae8520` are live; `GET /api/health` → `{"status":"ok"}`; `GET /api/health/ready` → `{"status":"ok","database":"ok"}`. The Docker `CMD` runs `prisma migrate deploy` before `npm start`, so a healthy start means the production schema is at the committed migration level.
+
+### 32.7 Production verification actually performed (unauthenticated, read-only)
+| Check | Result |
+|---|---|
+| Frontend `/`, `/login`, `/p/<unknown>` on desktop and 390 px | PASS: render, no horizontal overflow, no JS exceptions; the only console error is the expected 404 for an unknown survey code |
+| Unknown public link | PASS: "Survey not available" in < 1 s (was ~5 s) |
+| `GET /api/surveys`, `/api/surveys/:id/responses` without token / with garbage token | PASS: 401 |
+| Wrong login / malformed body / empty register body | PASS: 400 with generic message ("Invalid credentials") |
+| CORS | PASS: preflight from the Vercel origin → 204 + matching `access-control-allow-origin`; from `https://evil.example` → 403, no ACAO |
+| Security headers (API: HSTS, nosniff, no-referrer, CSP `default-src 'none'`; frontend: HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy) | PASS |
+| **Content-Security-Policy on the frontend** | **Report-only** (`content-security-policy-report-only`). It is monitoring, not enforcement; enforcing it was not done because it cannot be validated against every authenticated screen without a production login. |
+| Upload path traversal (`/uploads/../.env`, `%2e%2e`) | PASS: 404 |
+| New users register as `pending` (admin approval) | Noted; no account was created in production |
+
+### 32.8 Production authenticated workflows — BLOCKED
+The 23 end-to-end workflows on the deployed stack (login, create/edit/duplicate/reorder, randomization, matrix and ranking bulk editing, publish, public submission, database/Answers/CSV verification, draft restore, languages, IDOR tests with two accounts) were **not run against production**: there is no production credential in this environment, and self-registration only creates a pending account that cannot sign in until an admin approves it, so no test account was created. The identical flows were executed against the same code on the local stack (32.4). Production database backup / restore and schema-vs-production diff were **not performed** (no production database access; no schema change was made or needed this round, so no migration ran and no backup was required).
+
+### 32.9 Remaining external blockers / what the owner must do
+1. Supply a production login (or approve a test account) to run the authenticated production smoke test, then publish the "Introduction" survey with `API_BASE=https://api-production-ea2740da.up.railway.app/api SB_EMAIL=… SB_PASSWORD=… node scripts/demo/build-introduction-survey.mjs --publish`.
+2. Confirm in the Railway dashboard that the service tracks `RiyaSingh-2310/Open-Survey-Builder` `main` and note the current deployment id (not visible from here).
+3. Provide Google reCAPTCHA keys and/or Stripe credentials if those blocks should be enabled (32.5).
+4. Decide when to move the frontend CSP from report-only to enforced.
 ---
 
 
