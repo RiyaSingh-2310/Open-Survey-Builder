@@ -38,6 +38,12 @@ export function useQuerySurveyByPublicCode(publicCode: string, isPreviewMode = f
       return result;
     },
     enabled: Boolean(publicCode) && !isPreviewMode,
+    // A missing / unpublished / password-protected survey will not appear by asking again: show the answer at once
+    // instead of retrying 4xx responses for several seconds. Network and 5xx errors still retry.
+    retry: (failureCount, error) => {
+      const status = (error as { status?: number }).status;
+      return !(typeof status === 'number' && status >= 400 && status < 500) && failureCount < 2;
+    },
     // The survey definition must not change underneath someone who is answering it: no refetch on tab focus,
     // reconnect or remount, so the page never re-renders from fresh data (or resets) mid-survey.
     staleTime: Infinity,

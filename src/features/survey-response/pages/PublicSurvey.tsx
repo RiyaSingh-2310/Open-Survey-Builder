@@ -240,7 +240,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   };
 
   useEffect(() => {
-    if (!publicCode || isPreviewMode || passwordRequired || closedContent) {
+    // Only count a view of a survey that actually exists (an unknown link would just produce a 404 per page view).
+    if (!publicCode || isPreviewMode || passwordRequired || closedContent || !survey) {
       return;
     }
 
@@ -249,7 +250,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       sessionId,
       eventType: 'form_view',
     });
-  }, [closedContent, isPreviewMode, passwordRequired, publicCode]);
+  }, [closedContent, isPreviewMode, passwordRequired, publicCode, survey]);
 
   useEffect(() => {
     if (!publicCode || isPreviewMode || flowState !== 'questions' || formStartSentRef.current) {
