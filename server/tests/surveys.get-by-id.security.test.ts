@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely-typed Prisma/Express mocks in tests */
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { hashSync } from 'bcryptjs';

@@ -5,6 +5,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { SUPPORTED_RESULT_LOCALES, resolveResultLocale } from '@/features/survey-response/lib/result-copy';
 import { DateTimePicker } from '@/components/ui/datetime-picker';
 import { getSafeHttpUrl } from '@/lib/safe-url';
 import type { SurveySettings } from '@/types/survey';
@@ -316,6 +324,34 @@ export const FormSettingsCard: React.FC<FormSettingsCardProps> = ({
 
         {showAdvanced ? (
           <>
+            <div className="space-y-4 py-7">
+              <SectionLabel>Language</SectionLabel>
+              <div className="space-y-1.5">
+                <Label htmlFor="survey-locale" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                  Respondent language
+                </Label>
+                <Select
+                  value={resolveResultLocale(mergedSettings.locale)}
+                  onValueChange={(value) => updateSettings({ locale: value })}
+                >
+                  <SelectTrigger id="survey-locale" data-testid="survey-locale" className="rounded-xl border-border/70 bg-muted/[0.08]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_RESULT_LOCALES.map((entry) => (
+                      <SelectItem key={entry.code} value={entry.code}>
+                        {entry.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Language of the built-in completion, screen-out, quota, quality and closed pages, and the password screen.
+                  Text you write yourself is shown exactly as written.
+                </p>
+              </div>
+            </div>
+
             <div className="space-y-4 py-7">
               <SectionLabel>Completion Redirect</SectionLabel>
               <div className="space-y-1.5">

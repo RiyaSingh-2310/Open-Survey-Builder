@@ -329,10 +329,22 @@ export const checkFinalSubmission = (
   // 5. Required + format validation of the active questions.
   const keptMap = answersToMap(kept);
   const issues: SubmissionIssue[] = [];
+  // `require_answer` actions of matching rules make their target mandatory (mirror of the client).
+  const logicRequired = new Set<string>();
+  walk.questions.forEach((question) => {
+    if (!hasConditionRule(question.logic) || !ruleMatches(question.logic as Record<string, unknown>, keptMap)) return;
+    actionsOf(question.logic as Record<string, unknown>).forEach((action) => {
+      const targetId = asString(action.targetId);
+      if (action.type === 'require_answer' && targetId) logicRequired.add(targetId);
+    });
+  });
   walk.questions.forEach((question) => {
     const id = asString(question.id);
     if (!activeIds.has(id)) return;
-    const message = validateQuestion(question, keptMap);
+    const message = validateQuestion(
+      logicRequired.has(id) && question.isRequired !== true ? { ...question, isRequired: true } : question,
+      keptMap,
+    );
     if (message) issues.push({ questionId: id, message });
   });
   if (issues.length > 0) {

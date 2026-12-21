@@ -266,6 +266,7 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                   <p className="text-xs text-muted-foreground">Show respondents where they are in the form.</p>
                 </div>
                 <Switch
+                  aria-label="Progress bar"
                   checked={mergedAppearance.progressBar?.enabled}
                   onCheckedChange={(checked) => updateProgress({ enabled: checked })}
                 />
@@ -309,6 +310,7 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
                 <p className="text-xs text-muted-foreground">Show the platform attribution in the public footer.</p>
               </div>
               <Switch
+                aria-label="Product branding"
                 checked={mergedAppearance.layout?.showProductBranding}
                 onCheckedChange={(checked) => updateLayout({ showProductBranding: checked })}
               />

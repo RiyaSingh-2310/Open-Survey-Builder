@@ -20,9 +20,12 @@ export const MatrixQuestionRenderer: React.FC<MatrixQuestionRendererProps> = ({
   const columns = displayQuestion.matrixColumns || [];
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4">
       <div
-        className="grid gap-3 overflow-x-auto rounded-[24px] border border-border/70 bg-muted/10 p-4"
+        role="group"
+        aria-label={question.text || 'Matrix question'}
+        tabIndex={0}
+        className="relative grid max-w-full gap-3 overflow-x-auto rounded-[24px] border border-border/70 bg-muted/10 p-4"
         style={{ gridTemplateColumns: `minmax(220px,1.5fr) repeat(${Math.max(columns.length, 1)}, minmax(88px, 1fr))` }}
       >
         <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Statement</div>
@@ -57,6 +60,7 @@ export const MatrixQuestionRenderer: React.FC<MatrixQuestionRendererProps> = ({
                   <RadioGroupItem
                     id={`${question.id}-${row.id}-${column.id}`}
                     value={column.id}
+                    aria-label={`${row.text}: ${column.text}`}
                   />
                 </label>
               ))}

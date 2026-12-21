@@ -399,6 +399,7 @@ export const getSurveyByPublicCode = async (req: Request, res: Response) => {
         closed: Boolean(closedState || limitState),
         closedTitle: closedState?.title || limitState?.title,
         closedDescription: closedState?.description || limitState?.description,
+        closedReason: closedState ? 'closed' : (limitState ? 'quota' : undefined),
       },
     );
     // Owner-only configuration must never reach respondents (Phase 4 security audit).
@@ -838,6 +839,7 @@ export const submitResponse = async (req: Request, res: Response) => {
           pageIndex: matchedTermination.pageIndex,
           title: matchedTermination.title,
           message: matchedTermination.message,
+          outcome: matchedTermination.outcome,
           terminatedAt: new Date().toISOString(),
         },
       }
@@ -927,6 +929,7 @@ export const submitResponse = async (req: Request, res: Response) => {
         return res.status(403).json({
           message: 'This survey has ended for this response.',
           code: 'SURVEY_TERMINATED',
+          outcome: (existingResponse.metadata as { termination?: { outcome?: string } } | null)?.termination?.outcome,
         });
       }
 
@@ -954,6 +957,7 @@ export const submitResponse = async (req: Request, res: Response) => {
           message: matchedTermination.message,
           code: 'SURVEY_TERMINATED',
           title: matchedTermination.title,
+          outcome: matchedTermination.outcome,
         });
       }
 
@@ -1033,6 +1037,7 @@ export const submitResponse = async (req: Request, res: Response) => {
         message: matchedTermination.message,
         code: 'SURVEY_TERMINATED',
         title: matchedTermination.title,
+        outcome: matchedTermination.outcome,
       });
     }
 

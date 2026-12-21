@@ -278,7 +278,7 @@ export const buildInitialComputedFieldValues = (
   const key = field.name?.trim() || field.id?.trim();
 
   if (key) {
-    acc[key] = field.initialValue;
+    acc[key] = typeof field.initialValue === 'boolean' ? String(field.initialValue) : field.initialValue;
   }
 
   return acc;

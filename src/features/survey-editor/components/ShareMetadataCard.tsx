@@ -107,6 +107,7 @@ export const ShareMetadataCard: React.FC<ShareMetadataCardProps> = ({
                 <p className="text-xs text-muted-foreground">Allow search engines to index the public form route.</p>
               </div>
               <Switch
+                aria-label="Search indexing"
                 checked={Boolean(mergedSeo.allowIndexing)}
                 onCheckedChange={(checked) => onSeoChange({ allowIndexing: checked })}
               />

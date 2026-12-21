@@ -125,11 +125,15 @@ export interface LogicActionJumpToBlock {
 }
 
 /** Ends the survey: the respondent sees a termination screen and cannot continue or submit. */
+export type TerminationOutcome = 'terminated' | 'over_quota' | 'quality';
+
 export interface LogicActionTerminate {
   id: string;
   type: 'terminate_survey';
   title?: string;
   message?: string;
+  /** Which end screen the respondent sees. Defaults to a plain screen-out ('terminated'). */
+  outcome?: TerminationOutcome;
 }
 
 export interface LogicActionCalculate {
@@ -222,7 +226,7 @@ export interface Question {
   fieldKey?: string;
   fieldDefaultValue?: string;
   fieldName?: string;
-  fieldValueType?: 'number' | 'string' | 'boolean';
+  fieldValueType?: 'number' | 'string' | 'boolean' | 'text';
   fieldInitialValue?: string | number | boolean;
   logic?: QuestionLogic;
   /** Randomize the order of the options (choice / ranking blocks). Options with `fixed` keep their position. */
@@ -491,6 +495,8 @@ export interface PublicAccessState {
   isClosed?: boolean;
   closedTitle?: string;
   closedDescription?: string;
+  /** 'quota' when the response limit was reached, 'closed' for a manual/scheduled close. */
+  closedReason?: 'closed' | 'quota';
 }
 
 /**
@@ -555,7 +561,7 @@ export interface SurveyResponse {
   submittedAt: string;
   participantId?: string;
   participantEmail?: string | null;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   status?: 'draft' | 'submitted' | 'partial' | 'terminated';
 }
 
@@ -572,7 +578,7 @@ export interface QuestionRecording {
   durationSeconds?: number;
   fileSizeBytes?: number;
   createdAt: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export const LIKERT_5_LABELS = ['Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree'];

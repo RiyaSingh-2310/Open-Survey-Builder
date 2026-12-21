@@ -95,7 +95,7 @@ export function useTeamTabLogic() {
         teamId: memberToRemove.teamId, 
         userId: memberToRemove.userId 
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(`Failed to remove member:`, error);
     }
   };
@@ -121,7 +121,7 @@ export function useTeamTabLogic() {
       debugLog('Deleting team:', teamToDelete);
       deleteTeam(teamToDelete);
       setActiveTeamTab(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(`Failed to delete team:`, error);
     }
   };

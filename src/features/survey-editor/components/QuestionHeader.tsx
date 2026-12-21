@@ -12,7 +12,7 @@ interface QuestionHeaderProps {
   onTextChange: (text: string) => void;
   onDescriptionChange: (description: string) => void;
   onFigmaPrototypeUrlChange: (url: string) => void;
-  dragHandleProps?: any;
+  dragHandleProps?: React.HTMLAttributes<HTMLElement>;
 }
 
 const QuestionHeader: React.FC<QuestionHeaderProps> = ({

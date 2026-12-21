@@ -202,3 +202,47 @@ export const isCompletionDisabledForAnswers = (
     return evaluateConditionGroup(mapLogicConditions(question.logic), context);
   });
 };
+
+/**
+ * Ids of questions that an enabled, currently matching `require_answer` logic action makes mandatory
+ * (e.g. "Route is Normal → require answer on Middle question").
+ */
+export const getLogicRequiredQuestionIds = (
+  questions: Question[],
+  answers: Record<string, AnswerValue>,
+  extras?: Partial<ExpressionRuntimeContext>,
+): Set<string> => {
+  const required = new Set<string>();
+  const context = buildVisibilityContext(questions, answers, extras);
+  questions.forEach((question) => {
+    if (!isLogicEnabled(question.logic)) {
+      return;
+    }
+    const requireActions = question.logic.actions?.filter((action) => action.type === 'require_answer') ?? [];
+    if (requireActions.length === 0 || !evaluateConditionGroup(mapLogicConditions(question.logic), context)) {
+      return;
+    }
+    requireActions.forEach((action) => {
+      if ('targetId' in action && action.targetId) {
+        required.add(action.targetId);
+      }
+    });
+  });
+  return required;
+};
+
+/** Marks logic-required questions as required so the standard validators apply to them. */
+export const applyLogicRequirements = (
+  visibleQuestions: Question[],
+  allQuestions: Question[],
+  answers: Record<string, AnswerValue>,
+  extras?: Partial<ExpressionRuntimeContext>,
+): Question[] => {
+  const required = getLogicRequiredQuestionIds(allQuestions, answers, extras);
+  if (required.size === 0) {
+    return visibleQuestions;
+  }
+  return visibleQuestions.map((question) => (
+    required.has(question.id) && !question.isRequired ? { ...question, isRequired: true } : question
+  ));
+};

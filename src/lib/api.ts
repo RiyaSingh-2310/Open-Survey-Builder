@@ -41,7 +41,13 @@ async function apiRequest(endpoint: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `API error: ${response.statusText}`);
+    throw Object.assign(new Error(errorData.message || `API error: ${response.statusText}`), {
+      status: response.status,
+      ...(typeof errorData.code === 'string' ? { code: errorData.code } : {}),
+      ...(typeof errorData.title === 'string' ? { title: errorData.title } : {}),
+      ...(typeof errorData.description === 'string' ? { description: errorData.description } : {}),
+      ...(typeof errorData.outcome === 'string' ? { outcome: errorData.outcome } : {}),
+    });
   }
 
   return response;
@@ -85,7 +91,13 @@ export async function fetchBackendRaw(url: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `API error: ${response.statusText}`);
+    throw Object.assign(new Error(errorData.message || `API error: ${response.statusText}`), {
+      status: response.status,
+      ...(typeof errorData.code === 'string' ? { code: errorData.code } : {}),
+      ...(typeof errorData.title === 'string' ? { title: errorData.title } : {}),
+      ...(typeof errorData.description === 'string' ? { description: errorData.description } : {}),
+      ...(typeof errorData.outcome === 'string' ? { outcome: errorData.outcome } : {}),
+    });
   }
 
   return response;

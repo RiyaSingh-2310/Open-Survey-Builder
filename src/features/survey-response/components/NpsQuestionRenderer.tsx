@@ -67,7 +67,7 @@ export const NpsQuestionRenderer: React.FC<NpsQuestionRendererProps> = ({
         })}
       </RadioGroup>
 
-      <div className="mt-3 flex justify-between gap-4 text-xs text-muted-foreground/70">
+      <div className="mt-3 flex justify-between gap-4 text-xs text-muted-foreground">
         <span>{question.scaleLeftLabel?.trim() || DEFAULT_NPS_LEFT_LABEL}</span>
         <span className="text-right">{question.scaleRightLabel?.trim() || DEFAULT_NPS_RIGHT_LABEL}</span>
       </div>

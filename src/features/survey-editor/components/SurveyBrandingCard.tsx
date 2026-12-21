@@ -144,6 +144,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
                 />
                 <input
                   ref={logoInputRef}
+                  aria-label="Upload logo image"
                   type="file"
                   accept={ACCEPTED_TYPES}
                   className="sr-only"
@@ -218,6 +219,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
                 />
                 <input
                   ref={coverInputRef}
+                  aria-label="Upload cover image"
                   type="file"
                   accept={ACCEPTED_TYPES}
                   className="sr-only"

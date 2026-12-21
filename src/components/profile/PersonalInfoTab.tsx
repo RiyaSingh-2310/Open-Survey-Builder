@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/error-utils';
 import { debugLog, debugWarn } from '@/lib/logger';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -97,9 +98,9 @@ const PersonalInfoTab = ({ profile, updateProfile }: PersonalInfoTabProps) => {
       setAvatarUrl(url);
       
       toast("Avatar uploaded successfully!");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error uploading avatar:', error);
-      toast("Failed to upload avatar: " + (error.message || "Unknown error"));
+      toast("Failed to upload avatar: " + getErrorMessage(error));
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
@@ -154,6 +155,7 @@ const PersonalInfoTab = ({ profile, updateProfile }: PersonalInfoTabProps) => {
           </div>
           <input
             ref={fileInputRef}
+            aria-label="Upload profile photo"
             type="file"
             accept="image/*"
             className="hidden"

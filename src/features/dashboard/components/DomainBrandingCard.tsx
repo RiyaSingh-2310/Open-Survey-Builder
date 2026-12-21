@@ -86,6 +86,7 @@ export const DomainBrandingCard: React.FC<DomainBrandingCardProps> = ({
               <p className="text-xs text-muted-foreground">Hide the platform footer and shared brand references on public surfaces.</p>
             </div>
             <Switch
+              aria-label="Remove product branding"
               checked={Boolean(domain.removeBranding)}
               onCheckedChange={(checked) => onChange({ removeBranding: checked })}
             />
@@ -99,6 +100,7 @@ export const DomainBrandingCard: React.FC<DomainBrandingCardProps> = ({
               <p className="text-xs text-muted-foreground">Enable domain-level injection only for controlled deployments.</p>
             </div>
             <Switch
+              aria-label="Trusted environment"
               checked={Boolean(metadata.trusted)}
               onCheckedChange={(checked) => updateMetadata({ trusted: checked })}
             />
@@ -112,6 +114,7 @@ export const DomainBrandingCard: React.FC<DomainBrandingCardProps> = ({
               <p className="text-xs text-muted-foreground">Permit script tags inside injection slots only after explicit trust enablement.</p>
             </div>
             <Switch
+              aria-label="Allow scripts"
               checked={Boolean(metadata.allowScripts)}
               onCheckedChange={(checked) => updateMetadata({ allowScripts: checked })}
             />
@@ -125,6 +128,7 @@ export const DomainBrandingCard: React.FC<DomainBrandingCardProps> = ({
               <p className="text-xs text-muted-foreground">Apply domain-level discoverability defaults to branded routes.</p>
             </div>
             <Switch
+              aria-label="Allow indexing"
               checked={Boolean(metadata.allowIndexing)}
               onCheckedChange={(checked) => updateMetadata({ allowIndexing: checked })}
             />

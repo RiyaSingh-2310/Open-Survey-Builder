@@ -103,6 +103,7 @@ export const DomainRouteEditor: React.FC<DomainRouteEditorProps> = ({
               <div className="rounded-2xl border border-border/70 bg-background px-4 py-3">
                 <div className="flex items-center gap-3">
                   <Switch
+                    aria-label="Primary route"
                     checked={route.isPrimary}
                     onCheckedChange={(checked) => onUpdateRoute(route.id, { isPrimary: checked })}
                   />
@@ -163,6 +164,7 @@ export const DomainRouteEditor: React.FC<DomainRouteEditorProps> = ({
           <div className="flex flex-col items-start justify-end gap-3">
             <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/[0.08] px-4 py-3">
               <Switch
+                aria-label="Make new route primary"
                 checked={newPrimary}
                 onCheckedChange={setNewPrimary}
               />

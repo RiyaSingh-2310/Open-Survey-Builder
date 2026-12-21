@@ -28,19 +28,23 @@ export const useSurveyResponseLogic = (
   publicCode?: string,
   questions: Question[] = [],
 ) => {
-  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
-  const [responseId, setResponseId] = useState<string | null>(null);
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const effectiveDraftKey = useMemo(() => draftKey || surveyId, [draftKey, surveyId]);
+  // Read the saved draft synchronously so the very first render already knows the response id. That stops
+  // a refresh from opening a second (orphan) response session before the saved one is applied.
+  const initialDraft = useMemo(() => getStoredResponseDraft(effectiveDraftKey), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [answers, setAnswers] = useState<Record<string, AnswerValue>>(initialDraft?.answers || {});
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const [responseId, setResponseId] = useState<string | null>(initialDraft?.responseId ?? null);
+  const [sessionToken, setSessionToken] = useState<string | null>(initialDraft?.sessionToken ?? null);
   const [sessionError, setSessionError] = useState<Error | null>(null);
   const [isStartingSession, setIsStartingSession] = useState(false);
   const { submitResponse, isSubmitting } = useSubmitResponse();
 
-  const [restoredDraft, setRestoredDraft] = useState<StoredResponseDraft | null>(null);
+  const [restoredDraft, setRestoredDraft] = useState<StoredResponseDraft | null>(initialDraft);
   // Set once the response is submitted so late effects (page index sync, answer edits) cannot
   // re-create a draft that points at an already-submitted response.
   const submittedRef = useRef(false);
-
-  const effectiveDraftKey = useMemo(() => draftKey || surveyId, [draftKey, surveyId]);
 
   useEffect(() => {
     const existingDraft = getStoredResponseDraft(effectiveDraftKey);
@@ -104,6 +108,8 @@ export const useSurveyResponseLogic = (
           responseId: nextResponseId,
           sessionToken: nextSessionToken,
           status: session.status,
+          // Answers typed before the session was ready must survive a refresh too.
+          answers: answersRef.current,
         });
       } catch (error) {
         if (active) {

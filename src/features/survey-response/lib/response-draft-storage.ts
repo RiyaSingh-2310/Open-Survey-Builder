@@ -8,7 +8,7 @@ export interface StoredResponseDraft {
   /** Last page the respondent was on (structural page index), restored after a refresh. */
   pageIndex?: number;
   /** Set when a termination rule ended the survey; keeps the end screen after a refresh. */
-  termination?: { title: string; message: string; questionId?: string };
+  termination?: { title: string; message: string; questionId?: string; outcome?: 'terminated' | 'over_quota' | 'quality' };
   updatedAt?: string;
 }
 

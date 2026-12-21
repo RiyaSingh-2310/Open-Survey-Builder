@@ -93,6 +93,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                 <p className="text-xs text-muted-foreground">Launch the live form as an overlay on external pages.</p>
               </div>
               <Switch
+                aria-label="Popup form"
                 checked={Boolean(popup.enabled)}
                 onCheckedChange={(checked) => updatePopup({ enabled: checked })}
               />
@@ -188,6 +189,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                   <p className="text-xs text-muted-foreground">Remove the shell title when the form is embedded in a popup.</p>
                 </div>
                 <Switch
+                  aria-label="Hide title"
                   checked={Boolean(popup.hideTitle)}
                   onCheckedChange={(checked) => updatePopup({ hideTitle: checked })}
                 />
@@ -201,6 +203,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                   <p className="text-xs text-muted-foreground">Use a tighter content alignment for embedded flows.</p>
                 </div>
                 <Switch
+                  aria-label="Left align content"
                   checked={Boolean(popup.alignContentLeft)}
                   onCheckedChange={(checked) => updatePopup({ alignContentLeft: checked })}
                 />
@@ -214,6 +217,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                   <p className="text-xs text-muted-foreground">Dim the host page behind the modal popup.</p>
                 </div>
                 <Switch
+                  aria-label="Dark overlay"
                   checked={Boolean(popup.darkOverlay)}
                   onCheckedChange={(checked) => updatePopup({ darkOverlay: checked })}
                 />
@@ -227,6 +231,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                   <p className="text-xs text-muted-foreground">Remember the popup locally after the first launch.</p>
                 </div>
                 <Switch
+                  aria-label="Show once"
                   checked={Boolean(popup.showOnce)}
                   onCheckedChange={(checked) => updatePopup({ showOnce: checked })}
                 />
@@ -240,6 +245,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                   <p className="text-xs text-muted-foreground">Carry hidden field and attribution params from the host page into the popup iframe.</p>
                 </div>
                 <Switch
+                  aria-label="Preserve query parameters"
                   checked={Boolean(popup.preserveQueryParams)}
                   onCheckedChange={(checked) => updatePopup({ preserveQueryParams: checked })}
                 />

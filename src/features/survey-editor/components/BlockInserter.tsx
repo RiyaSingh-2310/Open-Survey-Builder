@@ -27,6 +27,7 @@ import {
   Video,
 } from 'lucide-react';
 
+import { searchEditorBlocks } from '@/features/survey-editor/lib/editor-blocks';
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -99,28 +100,13 @@ export function BlockInserter({ onSelect, onClose, anchorPosition }: BlockInsert
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filteredBlocks = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+  // Best match first, grouped for display; the flat list below follows exactly the on-screen order
+  // so arrow keys and Enter act on what the user sees.
+  const groupedBlocks = useMemo(() => searchEditorBlocks(query, groupOrder), [query]);
 
-    if (!normalizedQuery) {
-      return EDITOR_BLOCKS;
-    }
-
-    return EDITOR_BLOCKS.filter((block) => {
-      const haystack = [block.label, block.description, ...block.keywords].join(' ').toLowerCase();
-      return haystack.includes(normalizedQuery);
-    });
-  }, [query]);
-
-  const groupedBlocks = useMemo(
-    () =>
-      groupOrder
-        .map((group) => ({
-          group,
-          items: filteredBlocks.filter((block) => block.group === group),
-        }))
-        .filter((entry) => entry.items.length > 0),
-    [filteredBlocks],
+  const filteredBlocks = useMemo(
+    () => groupedBlocks.flatMap((entry) => entry.items),
+    [groupedBlocks],
   );
 
   useEffect(() => {
@@ -220,7 +206,7 @@ export function BlockInserter({ onSelect, onClose, anchorPosition }: BlockInsert
                         ? 'bg-[#111111] text-white shadow-[0_12px_30px_rgba(17,17,17,0.18)]'
                         : available
                           ? 'text-foreground hover:bg-muted/55'
-                          : 'cursor-not-allowed text-muted-foreground/45 opacity-70',
+                          : 'cursor-not-allowed text-muted-foreground/80 opacity-70',
                     )}
                   >
                     <div

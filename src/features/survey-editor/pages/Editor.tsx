@@ -388,7 +388,11 @@ const SurveyEditorPage = () => {
             openBulkInsert(activeQuestion.id);
             handleDeactivate();
           }}
-          onOpenLogic={() => setLogicQuestionId(activeQuestionId)}
+          onOpenLogic={() => {
+            // Close the settings popover so it does not cover the logic panel it just opened.
+            setLogicQuestionId(activeQuestionId);
+            handleDeactivate();
+          }}
           onClose={handleDeactivate}
         />
       )}
@@ -531,7 +535,7 @@ const SurveyEditorPage = () => {
                       survey={survey}
                       responses={responses}
                       submissionResponses={submissionResponses}
-                      insights={insights as any}
+                      insights={insights}
                       isLoading={responsesLoading}
                       error={responsesError instanceof Error ? responsesError : responsesError ? new Error(String(responsesError)) : null}
                       filteredResponses={filteredResponses}

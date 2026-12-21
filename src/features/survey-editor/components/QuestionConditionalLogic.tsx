@@ -31,6 +31,7 @@ import type {
   LogicActionJumpToBlock,
   LogicActionJumpToPage,
   LogicActionTerminate,
+  TerminationOutcome,
   LogicConditionGroup,
   LogicActionRequireAnswer,
   LogicActionShowBlock,
@@ -489,6 +490,28 @@ const ActionRow: React.FC<{
 
       {action.type === 'terminate_survey' && (
         <div className="space-y-2" data-testid="terminate-settings">
+          <Select
+            value={(action as LogicActionTerminate).outcome ?? 'terminated'}
+            onValueChange={(v) =>
+              onChange({ ...action, outcome: v as TerminationOutcome } as LogicActionTerminate)
+            }
+          >
+            <SelectTrigger
+              aria-label="Termination outcome"
+              data-testid="terminate-outcome"
+              className="h-9 rounded-xl border-border/70 bg-background text-xs shadow-none"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent
+              {...getQuestionSettingsPortalProps()}
+              className="rounded-2xl border-border/70 p-1.5"
+            >
+              <SelectItem value="terminated" className="rounded-xl text-xs">Screen-out (not eligible)</SelectItem>
+              <SelectItem value="over_quota" className="rounded-xl text-xs">Over quota</SelectItem>
+              <SelectItem value="quality" className="rounded-xl text-xs">Quality check failed</SelectItem>
+            </SelectContent>
+          </Select>
           <Input
             value={(action as LogicActionTerminate).title ?? ''}
             onChange={(e) => onChange({ ...action, title: e.target.value } as LogicActionTerminate)}

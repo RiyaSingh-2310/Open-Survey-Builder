@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import QuestionConditionalLogic from '../src/features/survey-editor/components/QuestionConditionalLogic';
 import { NpsQuestionRenderer } from '../src/features/survey-response/components/NpsQuestionRenderer';
 import { QuestionRenderer } from '../src/features/survey-response/components/QuestionRenderer';
-import { SurveyTerminatedPage } from '../src/features/survey-response/components/SurveyTerminatedPage';
+import { SurveyResultPage } from '../src/features/survey-response/components/SurveyResultPage';
 import { createQuestionFromBlock, getQuestionBlockLabel } from '../src/features/survey-editor/lib/editor-blocks';
 import type { Question } from '../src/types/survey';
 import { choice, cond, jumpPage, pageBreak, rule, terminate, text } from './phase2-helpers';
@@ -50,15 +50,19 @@ describe('Phase 2 – NPS block', () => {
 
 describe('Phase 2 – termination screen', () => {
   it('shows the configured title and message without any way to continue', () => {
-    const html = renderToStaticMarkup(<SurveyTerminatedPage title="Not eligible" message="You must be 18 or older." />);
+    const html = renderToStaticMarkup(
+      <SurveyResultPage outcome="terminated" locale="en" title="Not eligible" message="You must be 18 or older." />,
+    );
     expect(html).toContain('Not eligible');
     expect(html).toContain('You must be 18 or older.');
-    expect(html).toContain('survey-terminated');
+    expect(html).toContain('survey-result-terminated');
     expect(html).not.toContain('<button');
   });
 
   it('offers a restart only in preview mode', () => {
-    const html = renderToStaticMarkup(<SurveyTerminatedPage title="T" message="M" onRestartPreview={() => {}} />);
+    const html = renderToStaticMarkup(
+      <SurveyResultPage outcome="terminated" locale="en" title="T" message="M" onRestartPreview={() => {}} />,
+    );
     expect(html).toContain('restart-preview');
   });
 });

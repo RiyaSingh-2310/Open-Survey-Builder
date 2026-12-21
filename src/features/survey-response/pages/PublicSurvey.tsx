@@ -13,7 +13,6 @@ import { Answer } from '@/types/survey';
 import { getFirstValidationError } from '@/lib/answer-values';
 import { PublicSurveyLayout } from '@/features/survey-editor/components/PublicSurveyLayout';
 import { WelcomePage } from '../../survey-editor/components/WelcomePage';
-import { ThankYouPage } from '../../survey-editor/components/ThankYouPage';
 import { RecordingPermissionDialog } from '../../survey-editor/components/RecordingPermissionDialog';
 import { RecordingWidget } from '../../survey-editor/components/RecordingWidget';
 import { useRecordingPermissions } from '../../survey-editor/hooks/useRecordingPermissions';
@@ -39,7 +38,7 @@ import {
   resolveHiddenFieldBlockValues,
 } from '@/features/survey-response/lib/hidden-fields';
 import { getProgressState } from '@/features/survey-response/lib/public-survey-theme';
-import { isCompletionDisabledForAnswers } from '@/features/survey-response/lib/question-visibility';
+import { applyLogicRequirements, isCompletionDisabledForAnswers } from '@/features/survey-response/lib/question-visibility';
 import {
   buildSurveyPages,
   clampToPath,
@@ -50,10 +49,25 @@ import {
   getPreviousPage,
   getSubmittableAnswers,
   resolveNextPage,
+  DEFAULT_TERMINATION_MESSAGE,
+  DEFAULT_TERMINATION_TITLE,
   type TerminationInfo,
 } from '@/features/survey-response/lib/survey-flow';
 import { applyRandomization, usesRandomization } from '@/features/survey-response/lib/randomization';
-import { SurveyTerminatedPage } from '@/features/survey-response/components/SurveyTerminatedPage';
+import { SurveyResultPage } from '@/features/survey-response/components/SurveyResultPage';
+import {
+  getResultCopy,
+  pickOutcomeText,
+  resolveResultLocale,
+  type ResultOutcome,
+} from '@/features/survey-response/lib/result-copy';
+import {
+  clearStoredResult,
+  getStoredResult,
+  setStoredResult,
+  type StoredResult,
+} from '@/features/survey-response/lib/result-storage';
+import { clearStoredResponseDraft } from '@/features/survey-response/lib/response-draft-storage';
 import { getNpsCategory, parseNpsScore } from '@/lib/nps';
 import { PublicSurveyProgressBar } from '@/features/survey-response/components/PublicSurveyProgressBar';
 
@@ -100,8 +114,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const [passwordError, setPasswordError] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
-  const [termination, setTermination] = useState<Pick<TerminationInfo, 'title' | 'message'> | null>(null);
+  // The end screen the respondent reached (completed, screened out, over quota, quality, closed).
+  const [result, setResult] = useState<StoredResult | null>(() => (
+    isPreviewMode ? null : getStoredResult(publicCode)
+  ));
   const restoredRef = useRef(false);
+  const formStartSentRef = useRef(false);
   // Preview has no response session; use a per-load seed so randomization can still be previewed.
   const previewSeedRef = useRef(`preview-${Math.random().toString(36).slice(2)}`);
 
@@ -124,6 +142,53 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const passwordRequired = Boolean(survey?.publicAccessState?.passwordRequired);
   const closedContent = getPublicAccessClosedContent(survey);
 
+  // Locale of the built-in result texts: ?lang=xx (handy for reviewing a translation) > survey setting > English.
+  const resultLocale = resolveResultLocale(
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('lang') : null,
+    survey?.settings?.locale,
+  );
+
+  const showResult = (next: StoredResult) => {
+    const withReference: StoredResult = {
+      ...next,
+      referenceId: next.referenceId ?? (responseId ? responseId.slice(0, 8).toUpperCase() : undefined),
+    };
+    setResult(withReference);
+    setFlowState(next.outcome === 'completed' ? 'thankYou' : 'terminated');
+    if (!isPreviewMode) {
+      setStoredResult(publicCode, withReference);
+    }
+    window.scrollTo?.({ top: 0 });
+  };
+
+  /** Maps a rejected submit / session request to the matching result page. Returns true when handled. */
+  const showResultForError = (error: unknown): boolean => {
+    const details = error as {
+      code?: string;
+      title?: string;
+      description?: string;
+      message?: string;
+      outcome?: string;
+    } | null;
+    switch (details?.code) {
+      case 'RESPONSE_LIMIT_REACHED':
+        showResult({ outcome: 'over_quota' });
+        return true;
+      case 'FORM_CLOSED':
+        showResult({ outcome: 'closed', title: details.title, message: details.description });
+        return true;
+      case 'SURVEY_TERMINATED':
+        showResult({
+          outcome: details.outcome === 'over_quota' || details.outcome === 'quality' ? details.outcome : 'terminated',
+          title: details.title,
+          message: details.message,
+        });
+        return true;
+      default:
+        return false;
+    }
+  };
+
   const handleStartSurvey = () => {
     if (recordingEnabled && !permissions) {
       setFlowState('permissions');
@@ -142,8 +207,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     setRecordingDeclined(true);
     
     if (recordingRequired) {
-      // If recording is required and user declines, skip to thank you page
-      setFlowState('thankYou');
+      // If recording is required and user declines, end on a result page that explains why.
+      showResult({
+        outcome: 'terminated',
+        title: 'Recording required',
+        message: 'This survey requires recording permissions to participate. Thank you for your understanding.',
+      });
     } else {
       // If recording is optional, continue to survey
       setFlowState('questions');
@@ -177,10 +246,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   }, [closedContent, isPreviewMode, passwordRequired, publicCode]);
 
   useEffect(() => {
-    if (!publicCode || isPreviewMode || flowState !== 'questions') {
+    if (!publicCode || isPreviewMode || flowState !== 'questions' || formStartSentRef.current) {
       return;
     }
 
+    // One form_start per page view; moving between pages is tracked by question_reached.
+    formStartSentRef.current = true;
     const sessionId = getOrCreateInsightsSessionId(publicCode);
     void trackSurveyInsight(publicCode, {
       sessionId,
@@ -215,7 +286,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
       // Only questions the respondent actually went through (visible, on the path) can block submission.
       const visibleQuestions = getActiveQuestions(allQuestions, navigation);
-      const validationError = getFirstValidationError(visibleQuestions, answers);
+      const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, allQuestions, answers), answers);
       if (validationError) {
         const invalidQuestion = visibleQuestions.find((question) => question.id === validationError.questionId);
         const questionLabel = invalidQuestion?.text?.trim();
@@ -241,7 +312,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       
       // In preview mode, don't actually submit the response
       if (isPreviewMode) {
-        setFlowState('thankYou');
+        showResult({ outcome: 'completed' });
         toast("Preview Submission", {
           description: "This is a preview. Your response has not been recorded.",
         });
@@ -291,14 +362,17 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         });
       }
 
-      // Change flow state to thank you page
-      setFlowState('thankYou');
+      // Completed: show the result page (and remember it, so a refresh does not restart the survey).
+      showResult({ outcome: 'completed' });
 
       toast("Response submitted", {
         description: "Thank you for completing the survey",
       });
     } catch (error) {
       console.error("Error submitting response:", error);
+      if (showResultForError(error)) {
+        return;
+      }
       toast("Submission failed", {
         description: error instanceof Error ? error.message : "There was an error submitting your response",
       });
@@ -331,14 +405,6 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     survey.welcomeMessage?.trim() || 
     survey.welcomeInstructions?.trim() || 
     survey.welcomeButtonText?.trim()
-  );
-
-  // Check if thank you page should be shown - show if ANY thank you field has content
-  const hasThankYouContent = survey && (
-    survey.thankYouTitle?.trim() || 
-    survey.thankYouMessage?.trim() || 
-    survey.thankYouButtonText?.trim() || 
-    survey.redirectUrl?.trim()
   );
 
   // If there's no welcome content, skip directly to permissions or questions
@@ -420,6 +486,13 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   }, [displayPages, displayQuestions, path, visibility]);
 
   const pathProgress = getPathProgress(path, activePage);
+  // True when the page opens with a title / heading block, which then sits directly under the progress bar.
+  const startsWithSectionTitle = useMemo(() => {
+    const first = currentPageQuestions.find((question) => question.isVisible !== false);
+    return Boolean(first && first.type === 'content'
+      && ['title', 'heading', 'heading1', 'heading2', 'heading3'].includes(first.contentKind ?? ''));
+  }, [currentPageQuestions]);
+
   const progressState = useMemo(
     () => getProgressState(survey?.appearance, {
       currentPage: pathProgress.currentStep,
@@ -434,33 +507,65 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     [allQuestions, pathAnswers],
   );
 
-  // Restore position / termination from the stored draft once the survey has loaded.
+  // `?fresh=1` (review/testing aid) forgets this browser's saved progress and result, then starts over.
   useEffect(() => {
-    if (!survey || !restoredDraft || restoredRef.current || isPreviewMode) {
+    if (!publicCode || isPreviewMode || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('fresh') !== '1') return;
+    clearStoredResult(publicCode);
+    clearStoredResponseDraft(publicCode);
+    url.searchParams.delete('fresh');
+    window.location.replace(url.toString());
+  }, [isPreviewMode, publicCode]);
+
+  // Restore the respondent's place after a refresh: a reached result page, or the exact page + answers.
+  // The Welcome page is skipped for someone who is already part-way through.
+  useEffect(() => {
+    if (!survey || restoredRef.current || isPreviewMode) {
+      return;
+    }
+
+    const storedResult = getStoredResult(publicCode);
+    if (storedResult) {
+      restoredRef.current = true;
+      setResult(storedResult);
+      setFlowState(storedResult.outcome === 'completed' ? 'thankYou' : 'terminated');
+      return;
+    }
+
+    if (!restoredDraft) {
       return;
     }
     restoredRef.current = true;
     if (restoredDraft.status === 'terminated' && restoredDraft.termination) {
-      setTermination({
+      showResult({
+        outcome: restoredDraft.termination.outcome ?? 'terminated',
         title: restoredDraft.termination.title,
         message: restoredDraft.termination.message,
       });
-      setFlowState('terminated');
       return;
     }
+
+    const hasProgress = (typeof restoredDraft.pageIndex === 'number' && restoredDraft.pageIndex > 0)
+      || Object.keys(restoredDraft.answers || {}).length > 0;
     if (typeof restoredDraft.pageIndex === 'number') {
       setPageIndex(restoredDraft.pageIndex);
     }
+    if (hasProgress && !(recordingEnabled && !permissions)) {
+      setFlowState('questions');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPreviewMode, restoredDraft, survey]);
 
+  // Remember the current page. Skipped until the restore above has run so it cannot overwrite the saved page with 0.
   useEffect(() => {
-    if (flowState === 'questions' && !isPreviewMode && responseId) {
+    if (flowState === 'questions' && !isPreviewMode && responseId && (restoredRef.current || !restoredDraft)) {
       updateStoredDraft({ pageIndex: activePage });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePage, flowState]);
+  }, [activePage, flowState, responseId]);
 
-  const goToTermination = async (info: Pick<TerminationInfo, 'title' | 'message' | 'questionId' | 'actionId' | 'pageIndex'>) => {
+  const goToTermination = async (info: Pick<TerminationInfo, 'title' | 'message' | 'outcome' | 'questionId' | 'actionId' | 'pageIndex'>) => {
     if (!survey) return;
 
     if (!isPreviewMode) {
@@ -486,6 +591,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
             pageIndex: info.pageIndex,
             title: info.title,
             message: info.message,
+            outcome: info.outcome,
             terminatedAt: new Date().toISOString(),
           },
           ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
@@ -505,19 +611,17 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
       updateStoredDraft({
         status: 'terminated',
-        termination: { title: info.title, message: info.message, questionId: info.questionId },
+        termination: { title: info.title, message: info.message, questionId: info.questionId, outcome: info.outcome },
         answers: submittableAnswers,
       });
     }
 
-    setTermination({ title: info.title, message: info.message });
-    setFlowState('terminated');
-    window.scrollTo?.({ top: 0 });
+    showResult({ outcome: info.outcome, title: info.title, message: info.message });
   };
 
   const handleNext = async () => {
     // Validate only what the respondent can currently see before moving on.
-    const validationError = getFirstValidationError(currentPageQuestions, answers);
+    const validationError = getFirstValidationError(applyLogicRequirements(currentPageQuestions, allQuestions, answers), answers);
     if (validationError) {
       const invalidQuestion = currentPageQuestions.find((question) => question.id === validationError.questionId);
       const questionLabel = invalidQuestion?.text?.trim();
@@ -538,6 +642,9 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         await goToTermination(nextStep.termination);
       } catch (terminationError) {
         console.error('Error ending survey:', terminationError);
+        if (showResultForError(terminationError)) {
+          return;
+        }
         toast('Could not end the survey', {
           description: terminationError instanceof Error ? terminationError.message : 'Please try again.',
         });
@@ -614,7 +721,77 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     );
   }
 
-  if (closedContent && !isPreviewMode) {
+  // Which end screen applies: the one the respondent reached, else one forced by the form's access state.
+  const accessError = sessionError as (Error & { code?: string; title?: string; description?: string }) | null;
+  const accessResult: StoredResult | null = (() => {
+    if (closedContent && !isPreviewMode) {
+      return {
+        outcome: survey.publicAccessState?.closedReason === 'quota' ? 'over_quota' : 'closed',
+        title: closedContent.title,
+        message: closedContent.description,
+      };
+    }
+    if (accessError?.code === 'RESPONSE_LIMIT_REACHED') return { outcome: 'over_quota' };
+    if (accessError?.code === 'FORM_CLOSED') {
+      return { outcome: 'closed', title: accessError.title, message: accessError.description };
+    }
+    return null;
+  })();
+  const activeResult = result ?? accessResult;
+
+  const copy = getResultCopy(resultLocale);
+  const renderResultPage = (shown: StoredResult) => {
+    const outcomeCopy = copy.outcomes[shown.outcome];
+    let title: string;
+    let message: string;
+    let actionHref: string | undefined;
+    let actionLabel: string | undefined;
+
+    if (shown.outcome === 'completed') {
+      title = pickOutcomeText(shown.title ?? survey.thankYouTitle, outcomeCopy.title, [
+        'Thank you', 'Thank you!', 'Thank You',
+      ]);
+      message = pickOutcomeText(shown.message ?? survey.thankYouMessage, outcomeCopy.message, [
+        'We appreciate your feedback...',
+        'Thank you for your participation.',
+        'Thank you for completing the survey',
+      ]);
+      actionHref = getEffectiveCompletionRedirect(survey) || undefined;
+      actionLabel = survey.thankYouButtonText?.trim() || undefined;
+    } else if (shown.outcome === 'closed' || shown.outcome === 'over_quota') {
+      title = pickOutcomeText(shown.title, outcomeCopy.title, [
+        'This form is closed', 'Response limit reached', DEFAULT_TERMINATION_TITLE,
+      ]);
+      message = pickOutcomeText(shown.message, outcomeCopy.message, [
+        'This form is currently not accepting responses.',
+        'This form is no longer accepting responses.',
+        'This form is no longer accepting new responses.',
+        DEFAULT_TERMINATION_MESSAGE,
+      ]);
+    } else {
+      title = pickOutcomeText(shown.title, outcomeCopy.title, [DEFAULT_TERMINATION_TITLE]);
+      message = pickOutcomeText(shown.message, outcomeCopy.message, [DEFAULT_TERMINATION_MESSAGE]);
+    }
+
+    return (
+      <SurveyResultPage
+        outcome={shown.outcome}
+        title={title}
+        message={message}
+        locale={resultLocale}
+        referenceId={shown.outcome === 'closed' ? undefined : shown.referenceId}
+        actionHref={actionHref}
+        actionLabel={actionLabel}
+        onRestartPreview={isPreviewMode && shown.outcome !== 'closed' ? () => {
+          setResult(null);
+          setFlowState('questions');
+        } : undefined}
+      />
+    );
+  };
+
+  // A result already reached in this tab wins over everything else (refresh keeps it).
+  if (activeResult) {
     return (
       <PublicSurveyLayout
         surveyTitle={survey.title}
@@ -622,34 +799,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         appearance={survey.appearance}
         branding={survey.branding}
       >
-        <div className="container max-w-3xl px-4 py-10">
-          <div className="rounded-[28px] border border-border/70 bg-muted/10 px-6 py-8">
-            <h2 className="text-2xl font-semibold text-foreground">{closedContent.title}</h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">{closedContent.description}</p>
-          </div>
+        <div className="container max-w-3xl px-4 py-10" data-testid="survey-result-container">
+          {renderResultPage(activeResult)}
         </div>
       </PublicSurveyLayout>
     );
   }
-
-  // Thank you page logic with recording context
-  const getThankYouProps = () => {
-    if (recordingDeclined && recordingRequired) {
-      return {
-        thankYouTitle: "Recording Required",
-        thankYouMessage: "This survey requires recording permissions to participate. Thank you for your understanding.",
-        thankYouButtonText: survey.thankYouButtonText || "Continue",
-        redirectUrl: getEffectiveCompletionRedirect(survey),
-      };
-    }
-
-    return {
-      thankYouTitle: survey.thankYouTitle || "Thank You",
-      thankYouMessage: survey.thankYouMessage || "Thank you for your participation.",
-      thankYouButtonText: survey.thankYouButtonText || "Continue",
-      redirectUrl: getEffectiveCompletionRedirect(survey),
-    };
-  };
 
   return (
     <PublicSurveyLayout 
@@ -684,16 +839,21 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         {/* Questions */}
         {flowState === 'questions' && (
           <>
-            <div className="mb-8">
-              <h1 className="text-3xl font-bold mb-2">{survey.title}</h1>
-              {survey.description && (
-                <p className="text-muted-foreground">{survey.description}</p>
-              )}
-              {/* Progress sits directly under the title/subtitle, above the section title and questions. */}
-              {progressState && progressState.position !== 'bottom' ? (
-                <PublicSurveyProgressBar progressState={progressState} className="mt-6" />
-              ) : null}
-            </div>
+            {/* Progress is the very first thing on every page, directly above the section title and questions. */}
+            {progressState && progressState.position !== 'bottom' ? (
+              <PublicSurveyProgressBar progressState={progressState} className="mb-8" />
+            ) : null}
+
+            {/* The survey title and description introduce the survey on its first page only, and only when the page
+                does not already open with the author's own section title (e.g. "Section A"). */}
+            {pathProgress.currentStep <= 1 && !startsWithSectionTitle && (
+              <div className="mb-8">
+                <h2 className="mb-2 text-3xl font-bold">{survey.title}</h2>
+                {survey.description && (
+                  <p className="text-muted-foreground">{survey.description}</p>
+                )}
+              </div>
+            )}
 
             {/* Recording Status */}
             {recordingEnabled && permissions && responseId && (
@@ -771,11 +931,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                   )}
 
                   {!isLastPage ? (
-                    <Button type="button" onClick={handleNext}>
+                    <Button key="next-page" type="button" onClick={handleNext}>
                       Next
                     </Button>
                   ) : (
                     <Button
+                      key="submit-survey"
                       type="submit"
                       disabled={
                         isSubmitting
@@ -809,22 +970,6 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
               </div>
             </form>
           </>
-        )}
-
-        {flowState === 'terminated' && termination && (
-          <SurveyTerminatedPage
-            title={termination.title}
-            message={termination.message}
-            onRestartPreview={isPreviewMode ? () => {
-              setTermination(null);
-              setFlowState('questions');
-            } : undefined}
-          />
-        )}
-
-        {/* Thank You page - only show if there's thank you content or recording was declined */}
-        {flowState === 'thankYou' && (hasThankYouContent || (recordingDeclined && recordingRequired)) && (
-          <ThankYouPage {...getThankYouProps()} />
         )}
       </div>
     </PublicSurveyLayout>

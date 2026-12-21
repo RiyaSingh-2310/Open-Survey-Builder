@@ -27,15 +27,22 @@ export function useQuerySurveyByPublicCode(publicCode: string, isPreviewMode = f
         headers: buildPublicFormAccessHeaders(getStoredPublicFormAccessToken(publicCode)),
       }) as DbSurvey;
 
-      const convertedSurvey = dbSurveyToSurvey(data) as Survey & Record<string, unknown>;
-      return {
+      const convertedSurvey: Survey = dbSurveyToSurvey(data);
+      const result: Survey = {
         ...convertedSurvey,
-        ...(typeof data.settings === 'object' && data.settings !== null ? { settings: data.settings } : {}),
+        ...(typeof data.settings === 'object' && data.settings !== null ? { settings: data.settings as Survey['settings'] } : {}),
         ...(typeof data.publicAccessState === 'object' && data.publicAccessState !== null
-          ? { publicAccessState: data.publicAccessState }
+          ? { publicAccessState: data.publicAccessState as Survey['publicAccessState'] }
           : {}),
       };
+      return result;
     },
     enabled: Boolean(publicCode) && !isPreviewMode,
+    // The survey definition must not change underneath someone who is answering it: no refetch on tab focus,
+    // reconnect or remount, so the page never re-renders from fresh data (or resets) mid-survey.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
   });
 }

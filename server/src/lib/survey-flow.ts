@@ -26,6 +26,8 @@ export interface ServerTermination {
   actionId: string;
   title: string;
   message: string;
+  /** Which end screen applies: plain screen-out, over quota or quality termination. */
+  outcome: 'terminated' | 'over_quota' | 'quality';
   pageIndex: number;
 }
 
@@ -332,6 +334,7 @@ export const walkSurvey = (
           actionId: asString(action.id),
           title: asString(action.title).trim() || DEFAULT_TERMINATION_TITLE,
           message: asString(action.message).trim() || DEFAULT_TERMINATION_MESSAGE,
+          outcome: action.outcome === 'over_quota' || action.outcome === 'quality' ? action.outcome : 'terminated',
           pageIndex: here,
         };
         break;

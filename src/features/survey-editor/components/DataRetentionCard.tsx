@@ -60,6 +60,7 @@ export const DataRetentionCard: React.FC<DataRetentionCardProps> = ({
               <p className="text-xs text-muted-foreground">Automatically archive and purge old submissions for this form.</p>
             </div>
             <Switch
+              aria-label="Retention policy"
               checked={Boolean(mergedRetention.enabled)}
               onCheckedChange={(checked) => updateRetention({ enabled: checked })}
             />

@@ -27,6 +27,7 @@ export const PublicSurveyProgressBar: React.FC<PublicSurveyProgressBarProps> = (
     </div>
     <div
       role="progressbar"
+      aria-label="Survey progress"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={progressState.value}

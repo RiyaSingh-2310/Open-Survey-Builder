@@ -80,7 +80,7 @@ const Dashboard = () => {
         <SurveySidebar />
         <div className="flex-1 flex flex-col bg-background">
           <SurveyNavigationHeader activeUsers={activeUsers} />
-          <main className="flex-1 p-6 pt-20 overflow-y-auto">
+          <main className="flex-1 p-6 pt-20 overflow-y-auto" tabIndex={0} aria-label="Dashboard">
             <div className="max-w-7xl mx-auto">
               <h1 className="text-3xl font-bold mb-2">Dashboard</h1>
               <p className="text-muted-foreground mb-6">

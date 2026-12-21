@@ -615,7 +615,7 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
           <div className="flex items-start gap-3">
             {typeof serialNumber === 'number' && serialNumber > 0 && (
               <span
-                className="mt-1 min-w-[1.5rem] shrink-0 text-right text-2xl font-semibold tabular-nums tracking-tight text-muted-foreground/45"
+                className="mt-1 min-w-[1.5rem] shrink-0 text-right text-2xl font-semibold tabular-nums tracking-tight text-muted-foreground/80"
                 aria-hidden="true"
               >
                 {serialNumber}.

@@ -47,7 +47,7 @@ export const LikertScaleRenderer: React.FC<LikertScaleRendererProps> = ({
                   "pointer-events-none w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm mb-4 transition-colors",
                   isSelected 
                     ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
-                    : "bg-muted text-muted-foreground/40 group-hover:bg-muted/40 group-hover:text-muted-foreground/60"
+                    : "bg-muted text-foreground/75 group-hover:bg-muted/40 group-hover:text-foreground"
                 )}>
                   {/^\d+$/.test(option.text.trim()) ? option.text.trim() : index + 1}
                 </div>
@@ -71,7 +71,7 @@ export const LikertScaleRenderer: React.FC<LikertScaleRendererProps> = ({
         })}
       </RadioGroup>
       {(displayQuestion.scaleLeftLabel || displayQuestion.scaleCenterLabel || displayQuestion.scaleRightLabel) && (
-        <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-muted-foreground/70">
+        <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-muted-foreground">
           <div className="text-left">{displayQuestion.scaleLeftLabel || ''}</div>
           <div className="text-center">{displayQuestion.scaleCenterLabel || ''}</div>
           <div className="text-right">{displayQuestion.scaleRightLabel || ''}</div>

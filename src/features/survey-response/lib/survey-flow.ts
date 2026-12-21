@@ -5,6 +5,7 @@ import type {
   LogicCondition,
   Question,
   QuestionLogic,
+  TerminationOutcome,
 } from '@/types/survey';
 import { getNormalizedBlockType, isContentBlock } from '@/features/survey-editor/lib/editor-blocks';
 import { isNpsFollowUpKey } from '@/lib/nps';
@@ -33,6 +34,10 @@ export const DEFAULT_TERMINATION_TITLE = 'Thank you';
 export const DEFAULT_TERMINATION_MESSAGE =
   'Thank you for your time. Based on your answers you are not eligible to continue this survey.';
 
+export const normalizeTerminationOutcome = (value: unknown): TerminationOutcome => (
+  value === 'over_quota' || value === 'quality' ? value : 'terminated'
+);
+
 const MAX_PATH_STEPS = 500;
 
 export interface SurveyPage {
@@ -49,6 +54,8 @@ export interface TerminationInfo {
   actionId: string;
   title: string;
   message: string;
+  /** Which end screen to show (screen-out, over quota, quality). */
+  outcome: TerminationOutcome;
   /** 0-based page the respondent was leaving. */
   pageIndex: number;
 }
@@ -178,6 +185,7 @@ const toTermination = (rule: NavigationRule, action: LogicActionTerminate, pageI
   actionId: action.id,
   title: action.title?.trim() || DEFAULT_TERMINATION_TITLE,
   message: action.message?.trim() || DEFAULT_TERMINATION_MESSAGE,
+  outcome: normalizeTerminationOutcome(action.outcome),
   pageIndex,
 });
 

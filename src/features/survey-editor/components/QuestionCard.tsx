@@ -212,7 +212,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
       return (
         <Input
           disabled
-          type={question.inputType === 'textarea' ? 'text' : question.inputType}
+          type={question.inputType}
           placeholder={question.placeholder || 'Type your answer here...'}
           className="h-14 rounded-[24px] border-border/70 bg-muted/15 px-5 text-base shadow-none"
         />

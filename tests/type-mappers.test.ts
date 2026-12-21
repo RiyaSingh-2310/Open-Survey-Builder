@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dbSurveyToSurvey, surveyToDbSurvey } from '../src/utils/type-mappers';
-import type { DbSurvey } from '../src/types/database';
+import type { DbSurvey, Json } from '../src/types/database';
 import type { Survey, Question } from '../src/types/survey';
 
 const sampleQuestion: Question = {
@@ -15,7 +15,7 @@ const dbSurvey: DbSurvey = {
   id: '1',
   name: 'Survey',
   description: 'desc',
-  questions: [sampleQuestion] as any,
+  questions: [sampleQuestion] as unknown as Json,
   is_published: true,
   folder_id: 'f1',
   team_id: 't1',

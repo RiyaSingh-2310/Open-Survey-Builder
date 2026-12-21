@@ -155,7 +155,7 @@ const PreviewTab: React.FC<PreviewTabProps> = ({ survey }) => {
           </div>
         );
       
-      case 'checkboxes':
+      case 'checkboxes': {
         const currentSelections = (answers[question.id] as string[]) || [];
         return (
           <div className="space-y-2">
@@ -174,10 +174,11 @@ const PreviewTab: React.FC<PreviewTabProps> = ({ survey }) => {
             ))}
           </div>
         );
+      }
         
       case 'likert5':
       case 'likert7':
-      case 'likert10':
+      case 'likert10': {
         const labels = question.options.map(opt => opt.text);
         const count = labels.length;
         
@@ -240,6 +241,7 @@ const PreviewTab: React.FC<PreviewTabProps> = ({ survey }) => {
             </RadioGroup>
           </div>
         );
+      }
       
       default:
         return null;

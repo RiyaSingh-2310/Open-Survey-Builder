@@ -141,6 +141,7 @@ export const sanitizeSurveyForClient = <T extends Record<string, unknown>>(
     closed?: boolean;
     closedTitle?: string;
     closedDescription?: string;
+    closedReason?: 'closed' | 'quota';
   } = {},
 ) => {
   const nextSurvey = {
@@ -151,6 +152,7 @@ export const sanitizeSurveyForClient = <T extends Record<string, unknown>>(
       isClosed?: boolean;
       closedTitle?: string;
       closedDescription?: string;
+      closedReason?: 'closed' | 'quota';
     };
     questions?: unknown[];
     settings?: unknown;
@@ -176,6 +178,7 @@ export const sanitizeSurveyForClient = <T extends Record<string, unknown>>(
     isClosed?: boolean;
     closedTitle?: string;
     closedDescription?: string;
+    closedReason?: 'closed' | 'quota';
   } = {
     ...(nextSurvey.publicAccessState || {}),
   };
@@ -187,6 +190,9 @@ export const sanitizeSurveyForClient = <T extends Record<string, unknown>>(
 
   if (options.closed) {
     publicAccessState.isClosed = true;
+    if (options.closedReason) {
+      publicAccessState.closedReason = options.closedReason;
+    }
     if (options.closedTitle) {
       publicAccessState.closedTitle = options.closedTitle;
     }

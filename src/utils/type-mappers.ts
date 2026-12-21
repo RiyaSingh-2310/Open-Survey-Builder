@@ -106,13 +106,13 @@ export function dbSurveyResponseToSurveyResponse(dbResponse: DbSurveyResponse): 
   return {
     id: dbResponse.id,
     surveyId: getValue<string | null>(responseRecord, 'surveyId', 'survey_id') || "",
-    answers: Array.isArray(dbResponse.answers) ? dbResponse.answers.map((a: any) => ({
+    answers: Array.isArray(dbResponse.answers) ? (dbResponse.answers as unknown as Array<{ questionId: string; value: Answer['value'] }>).map((a) => ({
       questionId: a.questionId,
       value: a.value
     })) : [],
     submittedAt: getValue<string | null>(responseRecord, 'submittedAt', 'submitted_at') || "",
     participantId: getValue<string | null>(responseRecord, 'participantId', 'participant_id') || undefined,
-    metadata: (dbResponse.metadata as Record<string, any> | null) || undefined,
+    metadata: (dbResponse.metadata as Record<string, unknown> | null) || undefined,
     status: normalizeResponseStatus(dbResponse.status),
   };
 }

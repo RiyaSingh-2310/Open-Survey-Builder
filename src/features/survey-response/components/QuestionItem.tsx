@@ -31,13 +31,13 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   return (
     <div
       id={`question-${question.id}`}
-      className="py-12 animate-in fade-in slide-in-from-bottom-4 duration-700"
+      className={`${isContent ? 'py-3' : 'py-12'} animate-in fade-in slide-in-from-bottom-4 duration-700`}
     >
       {!isContent && (
         <div className="space-y-4 mb-8">
           <h3 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight leading-tight">
             {serialNumber !== null && (
-              <span className="mr-2 tabular-nums text-muted-foreground/70" aria-hidden="true">
+              <span className="mr-2 tabular-nums text-muted-foreground" aria-hidden="true">
                 {serialNumber}.{" "}
               </span>
             )}
@@ -48,7 +48,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
           </h3>
           
           {question.description && (
-            <p className="text-lg text-muted-foreground/60 font-medium leading-relaxed max-w-2xl">
+            <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-2xl">
               {question.description}
             </p>
           )}

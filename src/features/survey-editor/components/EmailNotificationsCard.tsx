@@ -53,6 +53,7 @@ const NotificationSection: React.FC<NotificationSectionProps> = ({
         <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <Switch
+        aria-label={title}
         checked={Boolean(config.enabled)}
         onCheckedChange={(checked) => onChange({ enabled: checked })}
       />

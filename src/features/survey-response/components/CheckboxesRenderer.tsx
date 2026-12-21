@@ -73,7 +73,7 @@ export const CheckboxesRenderer: React.FC<CheckboxesRendererProps> = ({
                     "w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors",
                     isSelected 
                       ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
-                      : "bg-muted text-muted-foreground/40 group-hover:bg-muted/40 group-hover:text-muted-foreground/60"
+                      : "bg-muted text-foreground/75 group-hover:bg-muted/40 group-hover:text-foreground"
                   )}>
                     {badge}
                   </div>

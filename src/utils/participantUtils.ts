@@ -17,8 +17,8 @@ export const getParticipantId = (): string => {
 };
 
 // Collect metadata about the participant's browser and device
-export const collectMetadata = async (): Promise<Record<string, any>> => {
-  const metadata: Record<string, any> = {
+export const collectMetadata = async (): Promise<Record<string, unknown>> => {
+  const metadata: Record<string, unknown> = {
     userAgent: navigator.userAgent,
     language: navigator.language,
     screenSize: {

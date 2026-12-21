@@ -34,7 +34,7 @@ export function useTeamQueries() {
     queryFn: async () => {
       if (!teams || teams.length === 0) return {};
       
-      const teamMembersMap: Record<string, any[]> = {};
+      const teamMembersMap: Record<string, Awaited<ReturnType<typeof fetchTeamMembers>>> = {};
       debugLog(`Fetching members for ${teams.length} teams`);
       
       try {
@@ -79,7 +79,7 @@ export function useTeamQueries() {
     queryFn: async () => {
       if (!teams || teams.length === 0) return {};
       
-      const invitationsMap: Record<string, any[]> = {};
+      const invitationsMap: Record<string, Awaited<ReturnType<typeof fetchTeamInvitations>>> = {};
       debugLog('Fetching invitations for teams:', teams);
       
       try {

@@ -76,7 +76,7 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
               <div className="min-w-0">
                 <h1
                   className="max-w-[240px] truncate text-[11px] font-bold uppercase tracking-[0.2em] md:max-w-md"
-                  style={{ color: 'var(--survey-text)', opacity: 0.56 }}
+                  style={{ color: 'var(--survey-text)', opacity: 0.72 }}
                 >
                   {surveyTitle}
                 </h1>
@@ -131,7 +131,7 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
 
       {showBranding ? (
         <footer className="py-12 text-center">
-          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--survey-text)', opacity: 0.42 }}>
+          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--survey-text)', opacity: 0.7 }}>
             Built with Survey-Builder
           </span>
         </footer>

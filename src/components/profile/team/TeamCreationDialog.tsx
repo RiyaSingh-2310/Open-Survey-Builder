@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/error-utils';
 
 import React from 'react';
 import { Button } from '@/components/ui/button';
@@ -72,19 +73,20 @@ export const TeamCreationDialog = ({ isOpen, onOpenChange }: TeamCreationDialogP
       
       toast('Team created successfully');
       onOpenChange(false);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Team creation error:', error);
       
       // Set special auth error if it's authentication related
-      if (error.message && (
-        error.message.includes('authentication') ||
-        error.message.includes('sign out') ||
-        error.message.includes('sign in') ||
-        error.message.includes('session')
+      const message = getErrorMessage(error, '');
+      if (message && (
+        message.includes('authentication') ||
+        message.includes('sign out') ||
+        message.includes('sign in') ||
+        message.includes('session')
       )) {
-        setAuthError(error.message);
+        setAuthError(message);
       } else {
-        toast(`Failed to create team: ${error.message}`);
+        toast(`Failed to create team: ${message || 'Unknown error'}`);
       }
     } finally {
       setIsSubmitting(false);

@@ -50,7 +50,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
         await signUpWithEmail(email, password, fullName);
       } else {
         const result = await signInWithEmail(email, password);
-        if (result?.requiresTwoFactor && result.challengeToken) {
+        if (result && result.requiresTwoFactor && result.challengeToken) {
           setTwoFactorChallenge(result.challengeToken);
           setTwoFactorCode('');
         }

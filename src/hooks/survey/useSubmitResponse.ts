@@ -11,7 +11,7 @@ import {
 type SubmitResponseInput = {
   surveyId: string;
   answers: Answer[];
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   participantEmail?: string;
   responseId?: string;
   sessionToken?: string;

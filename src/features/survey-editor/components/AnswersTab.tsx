@@ -267,7 +267,8 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
                   sortBy={sortBy}
                   chartTypes={chartType}
                   onChartTypeChange={handleChartTypeChange}
-                  onSelectGroup={setSelectedGroupId}
+                  selectedResponseGroup={selectedGroupId}
+                  onCardClick={setSelectedGroupId}
                 />
               </>
             )}

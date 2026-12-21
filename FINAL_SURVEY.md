@@ -1,21 +1,21 @@
 # FINAL_SURVEY.md — Open Survey Builder: final engineering report
 
-**Single consolidated project document.** This is the only project-owned Markdown file in the repository (the MIT `LICENSE` is a separate, non-Markdown file). It replaces the ~70 phase reports, plans, specifications and guides that existed before the final audit; the condensed result is below (sections 1–28 are the curated, authoritative text, plus the README, API reference, environment/local-setup/rollback guides and the phase summaries). The complete earlier version is in git history (see the last section). If a kept phase summary says "not committed", "not deployed" or quotes older test counts, **sections 8, 16, 26 and 28 are authoritative** — the latest results are in section 28 (2026-12-21).
+**Single consolidated project document.** This is the only project-owned Markdown file in the repository (the MIT `LICENSE` is a separate, non-Markdown file). It replaces the ~70 phase reports, plans, specifications and guides that existed before the final audit; the condensed result is below (sections 1–28 are the curated, authoritative text, plus the README, API reference, environment/local-setup/rollback guides and the phase summaries). The complete earlier version is in git history (see the last section). If a kept phase summary says "not committed", "not deployed" or quotes older test counts, **sections 8, 16, 26, 28 and 29 are authoritative** — the latest results are in section 29 (2026-12-21); where section 29 differs from sections 15–19 and 28 (test counts, `npm audit`, `tsc`, ESLint), section 29 wins.
 
 | | |
 |---|---|
 | Frontend | https://open-survey-builder.vercel.app/ (Vercel, Vite + React 18 + TypeScript) |
 | Backend | https://api-production-ea2740da.up.railway.app (Railway, Express 5 + Prisma 7 + MySQL) |
 | Repository | `RiyaSingh-2310/Open-Survey-Builder`, branch `main` |
-| Audited commit | `e18aa81` (pushed by the owner at 14:49 IST on 2026-12-21) + the uncommitted audit fixes listed in section 8.4 |
-| Overall status | **PARTIALLY COMPLETE** — see sections 26–28 (the Railway API now runs the new build — section 28.3; production data audit and 10 live production checks BLOCKED; Railway auto-deploy from `main` NOT EVIDENCED; staging not created; section 28 holds the latest test counts and the uncommitted fixes) |
+| Audited commit | `eae8520` (HEAD = `origin/main`, pushed 16:49:58 IST on 2026-12-21; Vercel deployment `dpl_GTy95MhCqxMoogVjtGKQ7yzyufyr`, created 10 s later) + the **uncommitted, undeployed** final-readiness changes listed in section 29 |
+| Overall status | **PARTIALLY COMPLETE** — local verification is complete (section 29: 336 + 202 unit/integration tests, 0 TypeScript errors, 0 ESLint errors, 0 `npm audit` vulnerabilities in both packages, 153 real-browser/API checks passed); the final fixes are **not committed, pushed or deployed** (needs your authorization) and production data/behaviour checks remain BLOCKED by missing access (section 29.9). **Section 29 is the latest and authoritative status.** |
 
 > Secrets policy: no credential, token, password or private e-mail appears in this file. Environment variables are listed by **name** only.
 
 
 ## Table of contents
 
-1. Project overview · 2. Final architecture · 3. Original Phase 0 findings · 4. Phase 1 implementation and test results · 5. Phase 2 logic and branching results · 6. Phase 3 integration and compatibility results · 7. Phase 4 security and validation results · 8. Phase 5 final audit and closure · 9. Complete feature inventory · 10. Frontend and backend architecture · 11. Database schema and compatibility · 12. API endpoint and integration overview · 13. Authentication and authorization · 14. Security audit and resolved findings · 15. Known limitations and unresolved blockers · 16. Automated test results · 17. Browser testing results · 18. Desktop and mobile QA · 19. Build, TypeScript and ESLint results · 20. Environment configuration requirements · 21. Local setup and execution instructions · 22. Production architecture · 23. Automatic deployment configuration · 24. Backup and rollback instructions · 25. Final release checklist · 26. Final project status · 27. Exact remaining user actions · 28. Master quality audit, second pass (latest counts) · Documentation history (where the removed historical reports live)
+1. Project overview · 2. Final architecture · 3. Original Phase 0 findings · 4. Phase 1 implementation and test results · 5. Phase 2 logic and branching results · 6. Phase 3 integration and compatibility results · 7. Phase 4 security and validation results · 8. Phase 5 final audit and closure · 9. Complete feature inventory · 10. Frontend and backend architecture · 11. Database schema and compatibility · 12. API endpoint and integration overview · 13. Authentication and authorization · 14. Security audit and resolved findings · 15. Known limitations and unresolved blockers · 16. Automated test results · 17. Browser testing results · 18. Desktop and mobile QA · 19. Build, TypeScript and ESLint results · 20. Environment configuration requirements · 21. Local setup and execution instructions · 22. Production architecture · 23. Automatic deployment configuration · 24. Backup and rollback instructions · 25. Final release checklist · 26. Final project status · 27. Exact remaining user actions · 28. Master quality audit, second pass · 29. Final production-readiness execution (latest) · Documentation history (where the removed historical reports live)
 
 
 ## 1. Project overview
@@ -1465,6 +1465,8 @@ Update PROJECT_PHASE_TRACKER (production status), keep the evidence, open a defe
 
 ## 28. Master quality audit — second pass (2026-12-21, after the Railway API deploy)
 
+> **Superseded in part by section 29**: the section 28.4 fixes were later committed as `eae8520` and deployed; the `npm audit`, `tsc` and ESLint figures below are historical, and the "not run" items were executed in section 29.
+
 Working tree at the time of writing: HEAD `92d632d` (docs-only commit on top of `4408efb`) **plus uncommitted changes listed in 28.4** (nothing in this section has been committed, pushed or deployed by the assistant). Local MySQL + local API (`:3011`) + Vite (`:8080`) were used for every functional test; production was only read (GET/HEAD/OPTIONS).
 
 ### 28.1 Overall status
@@ -1542,6 +1544,109 @@ Changed files: `tailwind.config.ts`, `src/index.css`, `src/components/ui/sidebar
 
 **Not yet "ready for production use" in the strict sense of this audit**: the application is functionally sound and verified locally, and the live API/frontend pair is healthy, but (a) the fixes above are not deployed, (b) production behaviour with real surveys is unverified, and (c) the remaining dependency vulnerabilities and the unenforced CSP are open. It is reasonable to continue using the current deployment for non-critical surveys, with `SERVER_ANSWER_VALIDATION=monitor` reviewed before switching to `enforce`.
 
+
+
+---
+
+## 29. Final production-readiness execution (2026-12-21, latest and authoritative)
+
+Scope of this section: everything executed after section 28. Nothing here was committed, pushed or deployed by the assistant; **no production data, configuration or service was modified** (production was only read with GET/HEAD/OPTIONS and the owner's authenticated read-only Vercel CLI). All functional tests ran against a local MySQL, local API (`:3011`, `tsx watch`) and the Vite dev/preview server, with throw-away local accounts and surveys.
+
+### 29.1 Overall status
+
+**PARTIALLY COMPLETE — NOT declared production-ready.** Every acceptance criterion that can be evidenced without production access is evidenced and green. Two things keep the status from being COMPLETE and are external to the code: (1) the fixes below are in the working tree only (no authorization to commit/push/deploy was given in this session), (2) production-only checks need credentials/approvals that do not exist here (section 29.9). Do not describe the project as production-ready until both are closed.
+
+### 29.2 Gate results (final run, this working tree)
+
+| Gate | Result |
+|---|---|
+| Frontend `tsc` (`tsconfig.app.json`, `tsconfig.node.json`) | **0 errors** (was 12) |
+| Backend `tsc` | **0 errors** |
+| ESLint (whole repo) | **0 errors**, 19 warnings (was 42 errors / 22 warnings). Remaining warnings: 7 `react-hooks/exhaustive-deps` (adding the dependencies would change effect timing in auth/recording/editor-state code; left alone deliberately) and 12 `react-refresh/only-export-components` (dev-only HMR hints on shadcn files) |
+| Frontend vitest | **336 / 336** passed (80 files; +7 vs section 28: block-search ×4, require-answer ×2, Next/Submit regression ×1) |
+| Backend vitest | **202 / 202** passed (39 files; +3 `require_answer` server tests). Also re-run on **Node 20.20.2** (the Railway image is `node:20-slim`) after a clean `npm ci` + `prisma generate` + `npm run build` in a temp copy: 202 / 202, build OK |
+| Builds | Frontend `vite build` OK (3.3 s, 28 asset files, 1.7 MB `dist`); backend `tsc` build OK |
+| `npm audit` | Frontend **0** vulnerabilities (was 1 critical / 6 high / 5 moderate); backend **0** (was 5 high). `npm ci` verified clean for both lockfiles |
+
+### 29.3 Dependency upgrades (all compatible, regression-tested)
+
+Frontend: `react-router-dom` 6 → 7.18.8, `zod` 3 → 4.6.7, `@hookform/resolvers` 3 → 7.0.24, `vite` → 6.4.6, `postcss` → 8.5.35, `typescript-eslint` → 8.76, `@tailwindcss/typography` → 0.5.20 (+ an `overrides` pin for `postcss-selector-parser`); unused `glob` removed. Backend: `nodemailer` 8 → 10.6.10, `zod` 3 → 4.6.7, `vitest` 3 → 4.1.12, `ts-node-dev` removed (unused; `tsx` is the dev runner), `overrides: { effect: 3.22.6 }`. Both lockfiles were regenerated. `bun.lockb` (a stale second lockfile) was removed from git tracking (`git rm --cached`; a copy is kept outside the repo) so that npm is the single source of truth.
+
+Tooling note (for whoever regenerates the lock): with vitest 4.1.12, `npm install`/`npm audit fix` crash inside arborist ("Cannot read properties of null (reading 'edgesOut')") on an existing tree. Workaround that was used and verified: install with `--legacy-peer-deps` on a clean tree, then re-sync the lock with a plain `npm install` and confirm with `npm ci`.
+
+### 29.4 Bugs found and fixed in this pass (all uncommitted)
+
+| # | Severity | Verified issue | Fix / evidence |
+|---|---|---|---|
+| 1 | **High** | **Multi-page surveys submitted themselves on arriving at the last page.** The "Next" (`type=button`) and "Submit" (`type=submit`) buttons occupied the same slot, so React reused one `<button>`, flipped it to `submit` while the click was still being dispatched, and the browser submitted the form. A respondent clicking Next from page N-1 was submitted without seeing (or answering) the last page. Found because the new skip-to-question test ended on "Response submitted" after a single click (network log: `question_reached` immediately followed by `POST /api/surveys/respond`). | Distinct React keys on both buttons (`PublicSurvey.tsx`). Real-browser proof after the fix: the Skip path shows "Page 2 of 2 … Previous / Submit" and stays there; the 33-block survey now needs Next → Submit and stores 16 answers. Regression test `tests/public-survey-next-submit.test.ts` (markup contract; the behaviour itself is proven in the browser). The currently deployed frontend (`eae8520`) has the same code as before the fix, so **production very likely has this bug** (not exercised in production, to avoid creating data). |
+| 2 | **High** | The logic action **"Require answer" could be authored but was never enforced** (client or server), so a rule "Route is Normal → require *Middle question*" let the respondent continue and submit with the question empty. | `getLogicRequiredQuestionIds` / `applyLogicRequirements` (client; used for page validation and final validation) and the same rule in the server answer validator (`checkFinalSubmission`, so API tampering is rejected with 422). Tests: `tests/require-answer-logic.test.ts` (2), `server/tests/require-answer.logic.test.ts` (3); browser proof L5 in 29.5. |
+| 3 | Medium | Block-inserter search ranked by array order: typing "Multiple choice" inserted "Single choice". | `searchEditorBlocks` (label exact > prefix > contains > keyword); arrow keys/Enter follow the on-screen order; `tests/block-inserter-search.test.ts` (4). |
+| 4 | Medium | Answers tab: clicking a response card did nothing (`selectedResponseGroup` / `onCardClick` not wired). | Wired in `AnswersTab.tsx`. |
+| 5 | Medium | "Open logic" from the block menu left the block active so the logic panel closed immediately. | `Editor.tsx`: set the logic id, then deactivate. |
+| 6 | Medium | Accessibility (axe-core, WCAG 2 A/AA + best-practice): unlabeled radio/checkbox/scale/matrix/ranking controls and progress bar on the public survey, serial-number contrast 1.81:1 in the editor, dashboard scroll region not focusable, drag handles unnamed, **13 unlabeled switches and 2 unlabeled file inputs on the profile/settings screen**, low-contrast section labels, low-contrast 404 link. | `aria-label`s on every unlabeled `Switch`/file input (branding, domain routes, delivery modes, notifications, retention, appearance, SEO, 2FA), contrast raised (`text-muted-foreground/45`→`/80`, `/70`→solid on the security card, 404 link `blue-500`→`blue-700`), `tabIndex`/`aria-label` on the dashboard region, handle `aria-label`/`aria-hidden`, radio bubble-input clipping fixed with `position: relative`. |
+| 7 | Low | Matrix question overflowed at 390 px; public survey and dashboard had horizontal overflow at 390/768. | Responsive fixes in `MatrixQuestionRenderer`, `PublicSurveyLayout`, `QuestionItem`, `RankingQuestionRenderer`, `PublicSurveyProgressBar`. |
+| 8 | Low | 12 frontend `tsc` errors (untyped public-code query result, `fieldValueType`, `metadata`, expression-runtime boolean, `type={question.inputType}`, auth result types) and 42 ESLint errors (`any`, case-block declarations, `ts-comment`, empty interfaces, `require`, unused vars). | All fixed without behaviour changes (typed `SignInResult`, `getErrorMessage`, braces around case blocks, etc.). |
+| 9 | Low | Dead code: 40+ unreferenced files (legacy `src/components/survey/**`, `src/components/QuestionCard.tsx`, `src/hooks/question/**`, `CustomDomainRoutePage.tsx`). | Deleted after confirming zero importers (`tsc`, tests and build green). |
+
+### 29.5 Real-browser and real-HTTP results (executed; Playwright 1.66 driving system Chrome, axe-core, local stack — no mocks)
+
+| Area | Result |
+|---|---|
+| Authentication (UI) | 6 / 6 — logged-out redirect, wrong password stays on login with no token, valid login, token stored, session survives reload, sign-out clears the session |
+| Every supported block type | 33 / 33 insertable block types insert through the real inserter, **persist after Save + reload** and are verified through the API (35 checks). **Payment and reCAPTCHA are NOT SUPPORTED by design in this build** (capability-gated, "not implemented in this build"; the inserter correctly refuses them) — reported as not applicable, **not** as passed |
+| Respondent submission | 33-block survey filled and submitted through the real public page (multi-page: Next → Submit) → status `submitted`, 16 answers stored; text/long text/e-mail/phone/URL/number/single/dropdown/checkbox/multi-select/date/time/rating/scale/ranking values verified in MySQL; file upload accepted |
+| Signature | respondent draws on the canvas → stored as `{kind:"signature", dataUrl:"data:image/png;base64,…"}` |
+| NPS | follow-up (enabled + required + detractor prompt) authored in the UI and stored; respondent score 3 sees the detractor prompt, **Submit is blocked until the follow-up is filled**, stored `3` + `…::followup` text |
+| Randomization | "Randomize options" authored in the UI (8 options); 4 respondents saw 4 distinct orders |
+| Builder interactions | edit + add option, delete option, **drag-and-drop reorder** (dnd-kit), reorder + edits persist after reload, option edits visible through the API (5 / 5) |
+| Conditional logic authored through the real logic UI, executed by real respondents | **Terminate** (answer "No" → "not eligible" page, stored as `terminated`), **Hide block**, **Show block** (hidden initially, revealed by "Yes", stays hidden for "No"), **Skip to question** (respondent jumps past the middle page), **Skip to page** (page 3 for "Go", page 2 for "Stay"), **Require answer** (Next blocked until answered). All pass |
+| Accessibility + responsive (axe-core critical/serious = 0, no horizontal overflow) | login, public survey, multi-page public survey, dashboard, editor, landing, reset-password, 404, profile at **390 / 768 / 1440 px**: 60 / 60 checks pass (27 + 33) after the fixes above. No JS page errors (the 404 page's intentional `console.error` is excluded). Remaining axe findings are moderate/minor only (heading order, landmark/region, `empty-heading`) and were not changed |
+| Performance (public survey, 390 px, 4× CPU throttle, ~1.6 Mbit / 150 ms latency, production build via `vite preview`) | content visible in 2.4 s, FCP 1.25 s, LCP 2.3 s, 969 KB over 23 requests (limits asserted: < 6 s, < 1.5 MB). Local API public-survey endpoint ≈ 3 ms. Largest chunk `Editor` 747 kB / 192 kB gzip (lazy; not loaded by respondents) |
+
+Totals of the harness runs of this pass: **153 checks passed** (auth 6, block types 35, builder 5, logic UI/runtime 13, NPS/randomization/signature 7, responsive/a11y 60, security 25, performance 2) plus the manual multi-page submit above. Three harness lines are reported honestly as **not passing and not claimed**: payment and reCAPTCHA insertion (not supported by design, above) and one harness assertion ("terminated row visible through the responses API") that is a test-side artefact — the responses API excludes terminated rows by design, and the termination itself is evidenced by the respondent page text and by 18 `terminated` rows in MySQL.
+
+### 29.6 Security results (25 / 25 live-HTTP probes against the local API; one second local account used for authorization checks)
+
+IDOR with a second approved user on someone else's survey: GET / PUT / DELETE survey, GET responses, GET insights, DELETE responses, GET revisions → **403 ×7**, and the owner's survey was verified intact. Forged and `alg:none` JWTs → 401. SQL-injection strings in login and public code → 400 / 404. Uploads: unauthenticated → 401; valid PNG → 200; HTML disguised as PNG, SVG with script, `.exe` and a 12 MB file → rejected; path-traversal file name → no 5xx. Public payload contains no `userId` / `teamId` / `notifications` / `retention` / `passwordHash`. Oversized public body → 4xx. CORS does not reflect a foreign origin. Malformed e-mail → 400. Login brute force → 429 (first at attempt 98 against the development limit of 100; the production limit is 10). A newly registered account is `pending` and cannot sign in (403) until approved — by design. No security control was weakened to make any test pass.
+
+`docs/FINAL_PROJECT_RELEASE/evidence/live_api_verify.sh` against **production (read-only): 13 PASS / 0 FAIL / 1 SKIP** (the SKIP is the public-payload check, which needs a test survey's public code). Against the local API: 15 PASS and 2 environment-specific differences (HSTS is only sent when `NODE_ENV=production`; the Vercel origin is not in the local CORS allow-list).
+
+### 29.7 Database and retention-cleanup review (no production service was restarted)
+
+Local DB integrity: 0 responses without a survey, 0 surveys without an owner, `prisma migrate status` → "Database schema is up to date" (2 migrations), `/health/ready` → `{"status":"ok","database":"ok"}`. Three `submitted` rows with zero answers belong to an older "Phase 3 – Randomization & Flow Test" survey with no required questions (legitimate).
+
+Retention-cleanup (`server/src/jobs/retention-cleanup.ts`, runs 15 s after boot and then hourly): it only touches surveys whose own `retention.enabled` is true; it **soft-deletes** responses older than the configured window (`deletedAt` + `purgeAfter` = now + `trashGracePeriodDays`, default 30), writes a `ResponseDeletion` backup row, and permanently deletes only rows whose grace period has expired. It is idempotent, so a Railway restart/redeploy simply re-runs it; this release does not modify the job, the schema or any migration. Consequence for production: a restart can start purging only for surveys whose owners enabled retention — check `retention` on production surveys (read-only) first if that matters.
+
+### 29.8 Deployment verification (read-only)
+
+| Part | Verified state |
+|---|---|
+| Vercel | Production alias `open-survey-builder.vercel.app` → deployment `dpl_GTy95MhCqxMoogVjtGKQ7yzyufyr` (Ready, target production, created 2026-12-21 16:50:08 IST, 10 s after commit `eae8520` at 16:49:58; `vercel inspect` exposes no commit field, so the commit id is inferred from timing). The served bundle (`assets/index-DBebQrKB.js`) differs from the local build because the working tree contains the changes of 29.3–29.4. |
+| Railway | `/health`, `/health/ready` (200, database ok), HSTS/CSP/CORP/Permissions-Policy present, JSON 404 for an unknown `/api/*` route (introduced by `eae8520`), CORS allow/deny correct → the live API runs a build that includes `eae8520`'s API changes. The exact Railway deployment/commit id is **not visible** (no Railway access, no version endpoint). It does **not** contain this section's `require_answer` server enforcement or the dependency upgrades. |
+| This section's changes | **Not deployed.** Nothing was committed, pushed or deployed (no authorization in this session). `git status`: `bun.lockb` staged deletion + about 105 modified/deleted files. |
+
+### 29.9 Remaining blockers and risks (exact, external)
+
+| # | Blocker / risk | What is needed |
+|---|---|---|
+| 1 | Authorization to commit, push (Vercel auto-deploys) and deploy the Railway API with the changes in 29.3–29.4. Recommended **before** other work because of bug 1 (multi-page surveys auto-submit on arriving at the last page). | Your explicit approval. Suggested order: push → confirm the Vercel deployment id (`vercel ls`) → deploy API → `live_api_verify.sh` → smoke-test a dedicated test survey. |
+| 2 | Production behaviour with real surveys (public payload sanitisation, rendering, logic/termination, submission persistence, upload, console/network errors) — **10 live checks BLOCKED**. No approved production test survey exists and no authenticated production session was provided; authentication is never bypassed. | A dedicated production test survey's public code (or approval to create one) and, for owner-side checks, a signed-in production browser session. |
+| 3 | Production DB state: `user_two_factor` migration status and the legacy-data compatibility audit (`server/scripts/legacy-compat-audit.ts`) are not inspectable. The `Dockerfile` runs `prisma migrate deploy` on boot (additive migrations only). | A read-only production DB user/snapshot, or the Railway deploy logs. |
+| 4 | Railway service settings (Root Directory `server`, builder, health check, auto-deploy from `main`) and the running commit are not inspectable. The upgraded backend was verified on Node 20.20.2 (same major as the image) with a clean `npm ci`, but a Docker build could not be run (no Docker in this environment). | Railway dashboard access/screenshots, or `docker build server/` on a machine with Docker. |
+| 5 | Frontend CSP is still `Report-Only`. | Decision after reviewing report traffic. |
+| 6 | Rate limits are per process; the Vercel→Railway client-IP chain is unverified. | A staging environment (not created). |
+| 7 | 19 ESLint warnings, moderate/minor axe items (heading order, landmarks) and a 747 kB editor chunk remain. | Optional polish; not release-blocking. |
+| 8 | Payment and reCAPTCHA blocks are intentionally disabled ("not implemented in this build"); they cannot be tested and are not claimed. | Product decision. |
+
+### 29.10 Manual actions for you
+
+1. Review the diff (`git diff --stat`; about 105 files, mostly dead-code deletions and lockfiles) and authorize commit + push; then authorize or perform the Railway API deploy.
+2. After deploying, run `bash docs/FINAL_PROJECT_RELEASE/evidence/live_api_verify.sh https://api-production-ea2740da.up.railway.app <PUBLIC_CODE_OF_A_TEST_SURVEY>` and `vercel ls` / `vercel inspect` to confirm the live commit.
+3. Provide a dedicated production test survey (public code) so the BLOCKED live checks can be executed and, if wanted, a read-only database credential.
+
+### 29.11 Final recommendation
+
+The code is in the best verified state it has been in: all local gates are green, the dependency tree is clean, every supported block type, the conditional-logic / termination / skip / require / randomization / NPS workflows and the responsive and accessibility checks were exercised in a real browser, and two high-severity functional bugs (auto-submit on arriving at the last page of multi-page surveys; unenforced "Require answer") were found and fixed. **It is not yet production-ready in the sense of this audit**, because those fixes are undeployed and production could not be exercised with real survey data. Keep `SERVER_ANSWER_VALIDATION=monitor` reviewed before switching to `enforce`.
 
 ---
 

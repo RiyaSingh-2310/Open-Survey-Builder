@@ -1,5 +1,12 @@
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'checking' | 'unknown';
 
+/** Result of a password sign-in: either a completed session or a pending two-factor challenge. */
+export interface SignInResult {
+  requiresTwoFactor?: boolean;
+  challengeToken?: string;
+  email?: string;
+}
+
 export interface UserMetadata {
   full_name?: string | null;
   name?: string | null;
@@ -38,9 +45,9 @@ export interface AuthContextType {
   isLoading: boolean;
   approvalStatus: ApprovalStatus;
   signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, password: string) => Promise<any>;
-  verifyTwoFactorLogin: (challengeToken: string, code: string) => Promise<any>;
-  signUpWithEmail: (email: string, password: string, fullName?: string) => Promise<any>;
+  signInWithEmail: (email: string, password: string) => Promise<SignInResult | void>;
+  verifyTwoFactorLogin: (challengeToken: string, code: string) => Promise<unknown>;
+  signUpWithEmail: (email: string, password: string, fullName?: string) => Promise<unknown>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<boolean>;

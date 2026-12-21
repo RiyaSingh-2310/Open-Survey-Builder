@@ -93,7 +93,7 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
         <div className="border-b border-border/60 px-4 py-4 sm:px-5">
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_220px_260px]">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/45" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/80" />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}

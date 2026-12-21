@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely-typed Prisma/Express mocks in tests */
 import { describe, expect, it } from 'vitest';
 import {
   isSurveyPasswordProtected,

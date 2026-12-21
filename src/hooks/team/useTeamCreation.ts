@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/error-utils';
 import { debugLog, debugWarn } from '@/lib/logger';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -44,13 +45,14 @@ export function useTeamCreation() {
         queryClient.invalidateQueries({ queryKey: ['teams'] });
         
         return team;
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Team creation error:', error);
         
-        if (error.message?.includes('row-level security policy') || 
-            error.message?.includes('Authorization error') ||
-            error.message?.includes('Authentication error') ||
-            error.message?.includes('JWT')) {
+        const message = getErrorMessage(error, '');
+        if (message.includes('row-level security policy') ||
+            message.includes('Authorization error') ||
+            message.includes('Authentication error') ||
+            message.includes('JWT')) {
           // User-friendly error for auth issues
           throw new Error('Authentication error: Please sign out and sign in again to refresh your session.');
         }

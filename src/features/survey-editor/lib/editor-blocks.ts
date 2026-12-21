@@ -820,3 +820,41 @@ export const getTurnIntoCategories = (group: TurnIntoGroup) => {
   }
   return [];
 };
+
+/**
+ * Block-picker search. Label matches outrank keyword/description matches, so typing a block's own
+ * name ("Multiple choice") picks that block rather than another block that merely mentions it.
+ * Results are grouped; with a query the best-matching group comes first, otherwise `groupOrder` is used.
+ */
+export const searchEditorBlocks = (
+  query: string,
+  groupOrder: EditorBlockDefinition['group'][],
+): Array<{ group: EditorBlockDefinition['group']; items: EditorBlockDefinition[] }> => {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const scoreBlock = (block: EditorBlockDefinition): number => {
+    if (!normalizedQuery) return 1;
+    const label = block.label.toLowerCase();
+    if (label === normalizedQuery) return 100;
+    if (label.startsWith(normalizedQuery)) return 80;
+    if (label.includes(normalizedQuery)) return 60;
+    if (block.keywords.some((keyword) => keyword.toLowerCase().startsWith(normalizedQuery))) return 40;
+    const haystack = [block.description, ...block.keywords].join(' ').toLowerCase();
+    return haystack.includes(normalizedQuery) ? 20 : 0;
+  };
+
+  const scored = EDITOR_BLOCKS
+    .map((block, order) => ({ block, order, score: scoreBlock(block) }))
+    .filter((entry) => entry.score > 0);
+
+  return groupOrder
+    .map((group, groupIndex) => {
+      const items = scored
+        .filter((entry) => entry.block.group === group)
+        .sort((left, right) => right.score - left.score || left.order - right.order);
+      return { group, groupIndex, items, best: items[0]?.score ?? 0 };
+    })
+    .filter((entry) => entry.items.length > 0)
+    .sort((left, right) => (normalizedQuery ? right.best - left.best : 0) || left.groupIndex - right.groupIndex)
+    .map((entry) => ({ group: entry.group, items: entry.items.map((item) => item.block) }));
+};

@@ -217,7 +217,7 @@ export const AccountSecurityCard: React.FC = () => {
         <div id="account-profile" className="scroll-mt-6 space-y-4 py-7">
           <div className="flex items-center gap-2">
             <UserRound className="h-4 w-4 text-muted-foreground" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/70">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Profile
             </p>
           </div>
@@ -227,7 +227,7 @@ export const AccountSecurityCard: React.FC = () => {
         <div className="space-y-4 py-7">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-muted-foreground" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/70">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Change Password
             </p>
           </div>
@@ -274,7 +274,7 @@ export const AccountSecurityCard: React.FC = () => {
         <div className="space-y-4 py-7">
           <div className="flex items-center gap-2">
             <Smartphone className="h-4 w-4 text-muted-foreground" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/70">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Two-Factor Authentication
             </p>
           </div>
@@ -298,6 +298,7 @@ export const AccountSecurityCard: React.FC = () => {
                     </p>
                   </div>
                   <Switch
+                    aria-label="Two-factor authentication"
                     checked={Boolean(twoFactorStatus?.enabled || setup)}
                     disabled={twoFactorBusy || twoFactorStatus?.enabled}
                     onCheckedChange={(checked) => {
@@ -405,7 +406,7 @@ export const AccountSecurityCard: React.FC = () => {
         <div className="space-y-4 py-7">
           <div className="flex items-center gap-2">
             <LogOut className="h-4 w-4 text-muted-foreground" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/70">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Session
             </p>
           </div>

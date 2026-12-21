@@ -162,6 +162,7 @@ export function DraggableSurveyItem({
             <div
               {...attributes}
               {...listeners}
+              aria-label={`Reorder ${survey.name || 'survey'}`}
               className={cn(
                 "absolute left-0 top-0 bottom-0 w-4 flex items-center justify-center cursor-grab active:cursor-grabbing z-10 transition-opacity",
                 isHovered ? "opacity-50 hover:opacity-100" : "opacity-0"

@@ -10,7 +10,7 @@ import { debugLog } from '@/lib/logger';
 
 interface SurveyRecordingSettingsProps {
   survey: Survey;
-  onSurveyChange: (field: keyof Survey, value: any) => void;
+  onSurveyChange: (field: keyof Survey, value: unknown) => void;
 }
 
 export const SurveyRecordingSettings: React.FC<SurveyRecordingSettingsProps> = ({
