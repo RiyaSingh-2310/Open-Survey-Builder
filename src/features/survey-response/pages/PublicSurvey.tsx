@@ -799,7 +799,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         appearance={survey.appearance}
         branding={survey.branding}
       >
-        <div className="container max-w-3xl px-4 py-10" data-testid="survey-result-container">
+        <div className="container max-w-3xl px-4 py-10" data-testid="result-container">
           {renderResultPage(activeResult)}
         </div>
       </PublicSurveyLayout>
