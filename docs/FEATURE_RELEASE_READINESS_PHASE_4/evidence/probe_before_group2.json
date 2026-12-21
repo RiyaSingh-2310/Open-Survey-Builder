@@ -1,0 +1,74 @@
+[
+ {
+  "case": "H01 hidden question answered (HIDDEN-REQUIRED with bus)",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "e1e49896",
+  "issues": []
+ },
+ {
+  "case": "S01 skipped-page answers injected (skip path + NUM)",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "2d303af9",
+  "issues": []
+ },
+ {
+  "case": "S02 skip path but target missing (required)",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "251902de",
+  "issues": []
+ },
+ {
+  "case": "F01 number format invalid",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "28fe434f",
+  "issues": []
+ },
+ {
+  "case": "F02 unknown question id",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "a53bdbe5",
+  "issues": []
+ },
+ {
+  "case": "F03 answers is a string",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "8bb660f2",
+  "issues": []
+ },
+ {
+  "case": "F04 entry without questionId",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "2be6f1e8",
+  "issues": []
+ },
+ {
+  "case": "F05 object value of unknown shape",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "c057fa75",
+  "issues": []
+ },
+ {
+  "case": "F06 duplicate answers for one question (last wins)",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "3c6c30a3",
+  "issues": []
+ }
+]

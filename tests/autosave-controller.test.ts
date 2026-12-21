@@ -11,7 +11,7 @@ describe('createAutosaveController', () => {
     const save = vi.fn(async () => undefined);
     const timeouts: Array<{ id: number; fn: () => void; delay: number }> = [];
     let nextId = 1;
-    let now = 0;
+    const now = 0;
 
     const controller = createAutosaveController({
       save,

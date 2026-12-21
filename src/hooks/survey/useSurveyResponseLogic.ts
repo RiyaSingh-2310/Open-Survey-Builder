@@ -11,6 +11,7 @@ import {
   clearStoredResponseDraft,
   getStoredResponseDraft,
   setStoredResponseDraft,
+  type StoredResponseDraft,
 } from '@/features/survey-response/lib/response-draft-storage';
 import { isQuestionVisibleForAnswers } from '@/features/survey-response/lib/question-visibility';
 
@@ -18,7 +19,7 @@ type ResponseSessionPayload = {
   responseId: string;
   responseToken?: string;
   sessionToken?: string;
-  status?: 'draft' | 'partial' | 'submitted';
+  status?: 'draft' | 'partial' | 'submitted' | 'terminated';
 };
 
 export const useSurveyResponseLogic = (
@@ -34,6 +35,8 @@ export const useSurveyResponseLogic = (
   const [isStartingSession, setIsStartingSession] = useState(false);
   const { submitResponse, isSubmitting } = useSubmitResponse();
 
+  const [restoredDraft, setRestoredDraft] = useState<StoredResponseDraft | null>(null);
+
   const effectiveDraftKey = useMemo(() => draftKey || surveyId, [draftKey, surveyId]);
 
   useEffect(() => {
@@ -42,8 +45,25 @@ export const useSurveyResponseLogic = (
       setResponseId(existingDraft.responseId);
       setSessionToken(existingDraft.sessionToken);
       setAnswers(existingDraft.answers || {});
+      setRestoredDraft(existingDraft);
     }
   }, [effectiveDraftKey]);
+
+  /** Merges extra state (current page, termination status) into the stored draft. */
+  const updateStoredDraft = useCallback((patch: Partial<StoredResponseDraft>) => {
+    if (!responseId || !sessionToken) {
+      return;
+    }
+    const current = getStoredResponseDraft(effectiveDraftKey);
+    setStoredResponseDraft(effectiveDraftKey, {
+      responseId,
+      sessionToken,
+      answers: current?.answers,
+      ...current,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [effectiveDraftKey, responseId, sessionToken]);
 
   // Do not put isStartingSession in the dependency array: setIsStartingSession(true)
   // would re-run this effect, cancel the in-flight request via cleanup (active=false),
@@ -108,11 +128,13 @@ export const useSurveyResponseLogic = (
       };
 
       if (responseId && sessionToken) {
+        const current = getStoredResponseDraft(effectiveDraftKey);
         setStoredResponseDraft(effectiveDraftKey, {
+          ...current,
           responseId,
           sessionToken,
           answers: nextAnswers,
-          status: 'draft',
+          status: current?.status === 'terminated' ? 'terminated' : 'draft',
           updatedAt: new Date().toISOString(),
         });
       }
@@ -153,6 +175,8 @@ export const useSurveyResponseLogic = (
     isQuestionVisible,
     handleAnswerChange,
     handleSubmit,
+    restoredDraft,
+    updateStoredDraft,
     responseId,
     sessionToken,
     isStartingSession,

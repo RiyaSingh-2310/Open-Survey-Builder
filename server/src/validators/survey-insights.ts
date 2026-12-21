@@ -5,6 +5,8 @@ const surveyInsightEventTypeSchema = z.enum([
   'form_start',
   'question_reached',
   'form_submit',
+  // A respondent was screened out by a termination rule (not a submission, not a drop-off).
+  'form_terminate',
 ]);
 
 export const surveyInsightEventSchema = z.object({

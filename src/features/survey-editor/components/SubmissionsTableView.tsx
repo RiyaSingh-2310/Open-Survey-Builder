@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatDateValue, isDateWithinRange, type DateRangeValue } from '@/lib/date-time';
 import { buildSubmissionRows } from '@/features/survey-editor/lib/submission-rows';
 import type { Survey, SurveyResponse } from '@/types/survey';
 
@@ -20,14 +22,19 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'submitted' | 'partial'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'submitted' | 'partial' | 'terminated'>('all');
+  const [dateRange, setDateRange] = useState<DateRangeValue>({});
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
 
   const submissionRows = useMemo(() => buildSubmissionRows(survey, responses), [survey, responses]);
 
-  const getStatusLabel = (status: 'draft' | 'partial' | 'submitted') => {
+  const getStatusLabel = (status: 'draft' | 'partial' | 'submitted' | 'terminated') => {
     if (status === 'partial') {
       return 'Partial';
+    }
+
+    if (status === 'terminated') {
+      return 'Terminated';
     }
 
     if (status === 'draft') {
@@ -37,9 +44,13 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
     return 'Submitted';
   };
 
-  const getStatusClasses = (status: 'draft' | 'partial' | 'submitted') => {
+  const getStatusClasses = (status: 'draft' | 'partial' | 'submitted' | 'terminated') => {
     if (status === 'partial') {
       return 'border-amber-200 bg-amber-50 text-amber-700';
+    }
+
+    if (status === 'terminated') {
+      return 'border-rose-200 bg-rose-50 text-rose-700';
     }
 
     if (status === 'draft') {
@@ -56,16 +67,20 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
       ? submissionRows.filter((row) => row.searchText.includes(normalizedSearch))
       : submissionRows;
 
-    const rows = statusFilter === 'all'
+    const statusRows = statusFilter === 'all'
       ? searchedRows
       : searchedRows.filter((row) => row.status === statusFilter);
+
+    const rows = dateRange.from || dateRange.to
+      ? statusRows.filter((row) => isDateWithinRange(row.submittedAt, dateRange))
+      : statusRows;
 
     if (sortOrder === 'oldest') {
       return [...rows].reverse();
     }
 
     return rows;
-  }, [search, sortOrder, statusFilter, submissionRows]);
+  }, [search, sortOrder, statusFilter, dateRange, submissionRows]);
 
   const selectedSubmission =
     filteredRows.find((row) => row.id === selectedSubmissionId) ||
@@ -76,7 +91,7 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
     <>
       <section className="overflow-hidden rounded-[32px] border border-border/70 bg-background shadow-[0_14px_36px_rgba(15,15,15,0.04)]">
         <div className="border-b border-border/60 px-4 py-4 sm:px-5">
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_220px]">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_220px_260px]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/45" />
               <Input
@@ -97,7 +112,7 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
               </SelectContent>
             </Select>
 
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as 'all' | 'submitted' | 'partial')}>
+            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as 'all' | 'submitted' | 'partial' | 'terminated')}>
               <SelectTrigger className="h-12 rounded-full border-border/70 bg-muted/[0.14] px-4 text-sm shadow-none focus:ring-1">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
@@ -105,8 +120,18 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
                 <SelectItem value="all" className="rounded-2xl">All responses</SelectItem>
                 <SelectItem value="submitted" className="rounded-2xl">Submitted</SelectItem>
                 <SelectItem value="partial" className="rounded-2xl">Partial</SelectItem>
+                <SelectItem value="terminated" className="rounded-2xl">Terminated</SelectItem>
               </SelectContent>
             </Select>
+
+            <DateRangePicker
+              value={dateRange}
+              onChange={setDateRange}
+              variant="pill"
+              placeholder="Submitted between"
+              aria-label="Filter by submission date range"
+              max={formatDateValue(new Date())}
+            />
           </div>
 
           <p className="mt-3 text-sm text-muted-foreground">
@@ -120,7 +145,7 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
               No matching submissions
             </p>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Adjust the search query to bring rows back into view.
+              Adjust the search query, status or date range to bring rows back into view.
             </p>
           </div>
         ) : (

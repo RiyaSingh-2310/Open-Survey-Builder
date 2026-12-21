@@ -124,6 +124,8 @@ export const getSurveyInsights = async (req: Request, res: Response) => {
     const viewSessions = new Set<string>();
     const startSessions = new Set<string>();
     const explicitSubmitSessions = new Set<string>();
+    // Screened-out respondents: neither a submission nor a drop-off.
+    const terminatedSessions = new Set<string>();
     const questionReach = new Map<string, Set<string>>();
     const sessionProgress = new Map<string, { questionId: string; questionOrder: number; createdAt: Date }>();
 
@@ -138,6 +140,10 @@ export const getSurveyInsights = async (req: Request, res: Response) => {
 
       if (event.eventType === 'form_submit') {
         explicitSubmitSessions.add(event.sessionId);
+      }
+
+      if (event.eventType === 'form_terminate') {
+        terminatedSessions.add(event.sessionId);
       }
 
       if (event.eventType === 'question_reached' && event.questionId) {
@@ -165,7 +171,11 @@ export const getSurveyInsights = async (req: Request, res: Response) => {
     }
 
     const inferredCompletedSessions = [...sessionProgress.entries()]
-      .filter(([sessionId]) => startSessions.has(sessionId) && !explicitSubmitSessions.has(sessionId))
+      .filter(([sessionId]) => (
+        startSessions.has(sessionId)
+        && !explicitSubmitSessions.has(sessionId)
+        && !terminatedSessions.has(sessionId)
+      ))
       .sort((left, right) => {
         if (right[1].questionOrder !== left[1].questionOrder) {
           return right[1].questionOrder - left[1].questionOrder;
@@ -186,7 +196,7 @@ export const getSurveyInsights = async (req: Request, res: Response) => {
       let dropOffCount = 0;
 
       for (const [sessionId, progress] of sessionProgress.entries()) {
-        if (!startSessions.has(sessionId) || completedSessions.has(sessionId)) {
+        if (!startSessions.has(sessionId) || completedSessions.has(sessionId) || terminatedSessions.has(sessionId)) {
           continue;
         }
 
@@ -211,6 +221,8 @@ export const getSurveyInsights = async (req: Request, res: Response) => {
         views,
         starts,
         submissions,
+        // Additive field: screened-out sessions (never counted as submissions or drop-offs).
+        terminated: terminatedSessions.size,
         conversionRate: views > 0 ? Math.round((submissions / views) * 1000) / 10 : 0,
       },
       questionDropOff,

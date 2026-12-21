@@ -1,4 +1,5 @@
 import { inferBlockTypeFromQuestion } from '@/features/survey-editor/lib/editor-blocks';
+import { buildNpsOptions } from '@/lib/nps';
 import {
   LIKERT_10_LABELS,
   LIKERT_5_LABELS,
@@ -65,8 +66,9 @@ export const normalizeQuestionOption = (
     return {
       id,
       text,
-      ...(isRecord(option.media) ? { media: option.media as QuestionOption['media'] } : {}),
+      ...(isRecord(option.media) ? { media: option.media as unknown as QuestionOption['media'] } : {}),
       ...(typeof option.value === 'string' ? { value: option.value } : {}),
+      ...(option.fixed === true ? { fixed: true } : {}),
     };
   }
 
@@ -117,6 +119,10 @@ export const normalizeQuestion = (rawQuestion: unknown): Question => {
     options = buildLikertOptions(type, id);
   }
 
+  if (type === 'nps' && options.length === 0) {
+    options = buildNpsOptions();
+  }
+
   if (type === 'matrix') {
     options = normalizeMatrixRows(raw, options);
   }
@@ -138,10 +144,14 @@ export const normalizeQuestion = (rawQuestion: unknown): Question => {
     blockType,
     ...(matrixColumns && matrixColumns.length > 0 ? { matrixColumns } : {}),
     ...(typeof raw.maxSelections === 'number' ? { maxSelections: raw.maxSelections } : {}),
-    ...(isRecord(raw.media) ? { media: raw.media as Question['media'] } : {}),
+    ...(typeof raw.minLength === 'number' ? { minLength: raw.minLength } : {}),
+    ...(typeof raw.maxLength === 'number' ? { maxLength: raw.maxLength } : {}),
+    ...(typeof raw.minValue === 'number' ? { minValue: raw.minValue } : {}),
+    ...(typeof raw.maxValue === 'number' ? { maxValue: raw.maxValue } : {}),
+    ...(isRecord(raw.media) ? { media: raw.media as unknown as Question['media'] } : {}),
     ...(typeof raw.figmaPrototypeUrl === 'string' ? { figmaPrototypeUrl: raw.figmaPrototypeUrl } : {}),
     ...(typeof raw.figmaScreenshot === 'string' ? { figmaScreenshot: raw.figmaScreenshot } : {}),
-    ...(isRecord(raw.conditionalLogic) ? { conditionalLogic: raw.conditionalLogic as Question['conditionalLogic'] } : {}),
+    ...(isRecord(raw.conditionalLogic) ? { conditionalLogic: raw.conditionalLogic as unknown as Question['conditionalLogic'] } : {}),
     ...(typeof raw.customLikertLabels === 'boolean' ? { customLikertLabels: raw.customLikertLabels } : {}),
     ...(raw.isVisible !== undefined ? { isVisible: Boolean(raw.isVisible) } : { isVisible: true }),
     ...(inputType ? { inputType } : {}),
@@ -162,7 +172,12 @@ export const normalizeQuestion = (rawQuestion: unknown): Question => {
     ...(typeof raw.fieldName === 'string' ? { fieldName: raw.fieldName } : {}),
     ...(typeof raw.fieldValueType === 'string' ? { fieldValueType: raw.fieldValueType as Question['fieldValueType'] } : {}),
     ...(raw.fieldInitialValue !== undefined ? { fieldInitialValue: raw.fieldInitialValue as Question['fieldInitialValue'] } : {}),
-    ...(isRecord(raw.logic) ? { logic: raw.logic as Question['logic'] } : {}),
+    ...(isRecord(raw.logic) ? { logic: raw.logic as unknown as Question['logic'] } : {}),
+    ...(typeof raw.randomizeOptions === 'boolean' ? { randomizeOptions: raw.randomizeOptions } : {}),
+    ...(typeof raw.randomizationGroup === 'string' && raw.randomizationGroup.trim()
+      ? { randomizationGroup: raw.randomizationGroup.trim() }
+      : {}),
+    ...(isRecord(raw.npsFollowUp) ? { npsFollowUp: raw.npsFollowUp as Question['npsFollowUp'] } : {}),
     ...(typeof raw.recordingEnabled === 'boolean' ? { recordingEnabled: raw.recordingEnabled } : {}),
     ...(typeof raw.recordingRequired === 'boolean' ? { recordingRequired: raw.recordingRequired } : {}),
   };

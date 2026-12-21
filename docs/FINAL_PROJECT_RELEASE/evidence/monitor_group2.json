@@ -1,0 +1,114 @@
+[
+ {
+  "case": "H01 hidden question answered (HIDDEN-REQUIRED with bus)",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307",
+   "5a050fd0"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "a1366827",
+  "issues": []
+ },
+ {
+  "case": "S01 skipped-page answers injected (skip path + NUM)",
+  "stored": [
+   "e4571663",
+   "3e3c981b",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "c973ad8d",
+  "issues": []
+ },
+ {
+  "case": "S02 skip path but target missing (required)",
+  "stored": [
+   "e4571663"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "75373d5a",
+  "issues": []
+ },
+ {
+  "case": "F01 number format invalid",
+  "stored": [
+   "e4571663",
+   "2ec37a33"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "d18e5aba",
+  "issues": []
+ },
+ {
+  "case": "F02 unknown question id",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307",
+   "does-not"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "7980534b",
+  "issues": []
+ },
+ {
+  "case": "F03 answers is a string",
+  "stored": [],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "4bef13bf",
+  "issues": []
+ },
+ {
+  "case": "F04 entry without questionId",
+  "stored": [
+   ""
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "bedba44a",
+  "issues": []
+ },
+ {
+  "case": "F05 object value of unknown shape",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "fea47cb8"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "4246f13a",
+  "issues": []
+ },
+ {
+  "case": "F06 duplicate answers for one question (last wins)",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "302f6bcc",
+  "issues": []
+ }
+]

@@ -108,7 +108,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                 id="popup-open-mode"
                 value={popup.openMode}
                 onChange={(e) => updatePopup({ openMode: e.target.value as typeof popup.openMode })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
               >
                 {popupOpenModes.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -126,7 +126,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
                 id="popup-position"
                 value={popup.position}
                 onChange={(e) => updatePopup({ position: e.target.value as typeof popup.position })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none focus:border-foreground/25"
               >
                 {popupPositions.map((option) => (
                   <option key={option.value} value={option.value}>

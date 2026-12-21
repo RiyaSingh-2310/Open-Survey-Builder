@@ -1,6 +1,10 @@
 import React from 'react';
 
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { TimePicker } from '@/components/ui/time-picker';
+import { validateDateValue, validateTimeValue } from '@/lib/date-time';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -31,6 +35,8 @@ import {
 import { MultipleChoiceRenderer } from './MultipleChoiceRenderer';
 import { CheckboxesRenderer } from './CheckboxesRenderer';
 import { LikertScaleRenderer } from './LikertScaleRenderer';
+import { NpsQuestionRenderer } from './NpsQuestionRenderer';
+import { npsFollowUpKey } from '@/lib/nps';
 import { RankingQuestionRenderer } from './RankingQuestionRenderer';
 import { MatrixQuestionRenderer } from './MatrixQuestionRenderer';
 import { FileUploadQuestionRenderer } from './FileUploadQuestionRenderer';
@@ -146,6 +152,7 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
           value={value}
           onChange={(event) => onAnswerChange(question.id, event.target.value)}
           rows={4}
+          maxLength={question.maxLength && question.maxLength > 0 ? question.maxLength : undefined}
           placeholder={question.placeholder || 'Type your answer here...'}
           className="min-h-[120px] rounded-[24px] border-border/70 bg-muted/10 px-5 py-4 text-base shadow-none"
         />
@@ -153,6 +160,34 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
     }
 
     const inputType = question.inputType || 'text';
+
+    if (inputType === 'date') {
+      return (
+        <DatePicker
+          id={`date-${question.id}`}
+          value={value}
+          onChange={(next) => onAnswerChange(question.id, next)}
+          placeholder={question.placeholder || 'Select a date'}
+          aria-label={question.text || 'Select a date'}
+          error={value ? validateDateValue(value) : null}
+          variant="field"
+        />
+      );
+    }
+
+    if (inputType === 'time') {
+      return (
+        <TimePicker
+          id={`time-${question.id}`}
+          value={value}
+          onChange={(next) => onAnswerChange(question.id, next)}
+          placeholder={question.placeholder || 'Select a time'}
+          aria-label={question.text || 'Select a time'}
+          error={value ? validateTimeValue(value) : null}
+          variant="field"
+        />
+      );
+    }
 
     return (
       <Input
@@ -166,6 +201,7 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
         }}
         type={inputType === 'number' ? 'text' : inputType}
         inputMode={inputType === 'number' ? 'decimal' : undefined}
+        maxLength={question.maxLength && question.maxLength > 0 ? question.maxLength : undefined}
         placeholder={question.placeholder || 'Type your answer here...'}
         className="h-14 rounded-[24px] border-border/70 bg-muted/10 px-5 text-base shadow-none"
         aria-label={question.text || 'Answer'}
@@ -184,19 +220,24 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
 
     if (normalizedBlockType === 'dropdown') {
       return (
-        <select
-          value={(answers[question.id] as string) || ''}
-          onChange={(event) => onAnswerChange(question.id, event.target.value)}
-          className="h-14 w-full rounded-[24px] border border-border/70 bg-muted/10 px-5 text-base text-foreground outline-none"
-          aria-label={question.text || 'Select an option'}
+        <Select
+          value={(answers[question.id] as string) || undefined}
+          onValueChange={(next) => onAnswerChange(question.id, next)}
         >
-          <option value="">Select an option</option>
-          {question.options.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.text}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            aria-label={question.text || 'Select an option'}
+            className="h-14 rounded-[24px] border-border/70 bg-muted/10 px-5 text-base shadow-none focus:ring-1 focus:ring-offset-0"
+          >
+            <SelectValue placeholder="Select an option" />
+          </SelectTrigger>
+          <SelectContent className="max-h-72 rounded-[24px] border-border/70 p-2">
+            {question.options.map((option) => (
+              <SelectItem key={option.id} value={option.id} className="rounded-2xl py-2.5 text-base">
+                {option.text}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       );
     }
 
@@ -229,6 +270,20 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
     );
   }
 
+  if (question.type === 'nps') {
+    return (
+      <NpsQuestionRenderer
+        question={question}
+        value={typeof answers[question.id] === 'string' ? (answers[question.id] as string) : ''}
+        followUpValue={typeof answers[npsFollowUpKey(question.id)] === 'string'
+          ? (answers[npsFollowUpKey(question.id)] as string)
+          : ''}
+        onChange={(value) => onAnswerChange(question.id, value)}
+        onFollowUpChange={(value) => onAnswerChange(npsFollowUpKey(question.id), value)}
+      />
+    );
+  }
+
   if (isScaleBlock(question)) {
     if (normalizedBlockType === 'rating') {
       return (
@@ -243,7 +298,7 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
             return (
               <label
                 key={option.id}
-                htmlFor={`rating-${option.id}`}
+                htmlFor={`rating-${question.id}-${option.id}`}
                 className={cn(
                   'flex cursor-pointer flex-col items-center justify-center rounded-[24px] border px-3 py-4 transition-all',
                   isSelected ? 'border-primary/30 bg-primary/5' : 'border-border/70 bg-muted/10',
@@ -251,7 +306,7 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
               >
                 <div className="text-xl">{'★'.repeat(index + 1)}</div>
                 <span className="mt-2 text-xs text-muted-foreground">{option.text}</span>
-                <RadioGroupItem id={`rating-${option.id}`} value={option.id} className="sr-only" />
+                <RadioGroupItem id={`rating-${question.id}-${option.id}`} value={option.id} className="sr-only" />
               </label>
             );
           })}

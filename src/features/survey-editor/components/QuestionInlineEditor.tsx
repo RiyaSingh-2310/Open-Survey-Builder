@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { Switch } from '@/components/ui/switch';
 import { Calculator, EyeOff, GripVertical, Link2, Plus, Trash2, Volume2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -93,6 +94,25 @@ const ChoiceOptionsEditor: React.FC<{
             className="h-9 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
             aria-label={`Option ${index + 1} label`}
           />
+          {question.randomizeOptions === true && (
+            <label
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Switch
+                checked={option.fixed === true}
+                onCheckedChange={(checked) => onQuestionChange({
+                  ...question,
+                  options: question.options.map((candidate) => (
+                    candidate.id === option.id ? { ...candidate, fixed: checked || undefined } : candidate
+                  )),
+                })}
+                aria-label={`Keep option ${index + 1} in position`}
+                className="scale-75"
+              />
+              Keep position
+            </label>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -128,6 +148,30 @@ const ChoiceOptionsEditor: React.FC<{
     </div>
   );
 };
+
+/** Read-only sketch of the 0–10 NPS scale with promoter / passive / detractor ranges. */
+const NpsPreview: React.FC<{ question: Question }> = ({ question }) => (
+  <div className="mt-4 space-y-3" data-testid="nps-preview">
+    <div className="flex flex-wrap gap-2">
+      {Array.from({ length: 11 }, (_, score) => (
+        <div
+          key={score}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-muted/15 text-sm font-medium text-foreground/70"
+        >
+          {score}
+        </div>
+      ))}
+    </div>
+    <div className="flex justify-between gap-4 text-xs text-muted-foreground/70">
+      <span>{question.scaleLeftLabel || 'Not at all likely'}</span>
+      <span>{question.scaleRightLabel || 'Extremely likely'}</span>
+    </div>
+    <p className="text-[11px] text-muted-foreground/60">
+      Detractors 0–6 · Passives 7–8 · Promoters 9–10
+      {question.npsFollowUp?.enabled ? ' · Follow-up question enabled' : ''}
+    </p>
+  </div>
+);
 
 const ScalePreview: React.FC<{ question: Question }> = ({ question }) => {
   const start = question.scaleStart ?? 0;
@@ -600,6 +644,7 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
             <ChoiceOptionsEditor question={question} onQuestionChange={onQuestionChange} />
           )}
           {showScale && <ScalePreview question={question} />}
+          {question.type === 'nps' && <NpsPreview question={question} />}
           {showTextInput && <TextInputPreview question={question} />}
           {showMatrix && <MatrixPreview question={question} />}
           {showRanking && <RankingPreview question={question} />}

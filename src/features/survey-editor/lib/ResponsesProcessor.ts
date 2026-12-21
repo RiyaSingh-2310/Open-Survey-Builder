@@ -1,5 +1,14 @@
 import { Survey, Question, SurveyResponse, AnswerValue } from '@/types/survey';
 import { getAnswerAnalyticsValues } from '@/lib/answer-values';
+import {
+  getNpsCategory,
+  isNpsFollowUpKey,
+  npsFollowUpKey,
+  parseNpsScore,
+  summarizeNps,
+  type NpsCategory,
+  type NpsSummary,
+} from '@/lib/nps';
 
 export interface ResponseData {
   answer: string;
@@ -14,6 +23,10 @@ export interface ProcessedResponseGroup {
   likert: boolean;
   questionType: string;
   isOrphaned?: boolean; // Flag for responses to deleted/modified questions
+  /** Net Promoter Score breakdown (NPS questions only). */
+  nps?: NpsSummary;
+  /** Free-text follow-up answers with the respondent's NPS category (NPS questions only). */
+  npsFollowUps?: Array<{ category: NpsCategory; text: string }>;
 }
 
 export interface ResponseProcessingStats {
@@ -87,7 +100,7 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
   const responseQuestionIds = new Set<string>();
   responses.forEach(response => {
     (response.answers || []).forEach(answer => {
-      if (answer?.questionId) {
+      if (answer?.questionId && !isNpsFollowUpKey(answer.questionId)) {
         responseQuestionIds.add(answer.questionId);
       }
     });
@@ -103,7 +116,7 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
     console.log(`Processing current question ${question.id} of type ${question.type}`);
     
     // Collect all answers for this question
-    let answerCounts: Record<string, number> = {};
+    const answerCounts: Record<string, number> = {};
     
     // Count occurrences of each answer
     responses.forEach(response => {
@@ -120,13 +133,16 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
     if (Object.keys(answerCounts).length > 0) {
       const processedAnswers = processAnswersForQuestion(question, answerCounts);
       
+      const npsFields = question.type === 'nps' ? buildNpsFields(question, responses) : {};
+
       result.push({
         questionId: question.id,
         question: question.text || `Question ${question.id}`,
         responses: processedAnswers,
         likert: question.type.startsWith('likert'),
         questionType: question.type,
-        isOrphaned: false
+        isOrphaned: false,
+        ...npsFields,
       });
     }
   });
@@ -141,7 +157,7 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
   orphanedQuestionIds.forEach(questionId => {
     console.log(`Processing orphaned question ${questionId}`);
     
-    let answerCounts: Record<string, number> = {};
+    const answerCounts: Record<string, number> = {};
     
     responses.forEach(response => {
       const answer = (response.answers || []).find((a) => a.questionId === questionId);
@@ -188,7 +204,36 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
   return result;
 }
 
+function buildNpsFields(
+  question: Question,
+  responses: SurveyResponse[],
+): Pick<ProcessedResponseGroup, 'nps' | 'npsFollowUps'> {
+  const scores: number[] = [];
+  const npsFollowUps: Array<{ category: NpsCategory; text: string }> = [];
+
+  responses.forEach((response) => {
+    const answers = response.answers || [];
+    const score = parseNpsScore(answers.find((a) => a.questionId === question.id)?.value);
+    if (score === null) return;
+    scores.push(score);
+
+    const followUp = answers.find((a) => a.questionId === npsFollowUpKey(question.id))?.value;
+    if (typeof followUp === 'string' && followUp.trim()) {
+      npsFollowUps.push({ category: getNpsCategory(score), text: followUp.trim() });
+    }
+  });
+
+  return { nps: summarizeNps(scores), npsFollowUps };
+}
+
 function processAnswersForQuestion(question: Question, answerCounts: Record<string, number>): ResponseData[] {
+  if (question.type === 'nps') {
+    return Object.entries(answerCounts)
+      .filter(([score]) => parseNpsScore(score) !== null)
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([score, count]) => ({ answer: score, count }));
+  }
+
   if (question.type === 'text') {
     // For text questions, show individual responses or aggregate if too many
     const textResponses = Object.entries(answerCounts);
@@ -253,7 +298,9 @@ export function getResponseProcessingStats(survey: Survey, responses: SurveyResp
   
   responses.forEach(response => {
     response.answers.forEach(answer => {
-      responseQuestionIds.add(answer.questionId);
+      if (!isNpsFollowUpKey(answer.questionId)) {
+        responseQuestionIds.add(answer.questionId);
+      }
     });
   });
 

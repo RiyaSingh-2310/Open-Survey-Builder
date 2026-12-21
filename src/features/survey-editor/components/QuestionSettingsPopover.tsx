@@ -91,6 +91,37 @@ const NumberRow: React.FC<{
   </div>
 );
 
+/** Number input where an empty box means "no limit" (so 0 stays a valid limit). */
+const OptionalNumberRow: React.FC<{
+  label: string;
+  value: number | undefined;
+  onChange: (v: number | undefined) => void;
+  min?: number;
+  testId?: string;
+}> = ({ label, value, onChange, min, testId }) => (
+  <div className="flex items-center justify-between px-4 py-2">
+    <span className="text-sm text-foreground/80">{label}</span>
+    <Input
+      type="number"
+      value={value ?? ''}
+      min={min}
+      placeholder="None"
+      data-testid={testId}
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (raw === '') {
+          onChange(undefined);
+          return;
+        }
+        const parsed = Number(raw);
+        onChange(Number.isFinite(parsed) ? parsed : undefined);
+      }}
+      onClick={(e) => e.stopPropagation()}
+      className="h-8 w-20 rounded-xl border-border/70 bg-muted/15 text-center text-xs shadow-none focus-visible:ring-1"
+    />
+  </div>
+);
+
 const TextRow: React.FC<{
   label: string;
   value: string;
@@ -144,6 +175,12 @@ const SettingsSection: React.FC<{
 }> = ({ question, blockType, onChange }) => {
   const supportsBadge = blockType === 'multipleChoice';
   const isLinearScale = blockType === 'linearScale';
+  const isNps = blockType === 'nps';
+  const supportsOptionRandomization = ['multipleChoice', 'dropdown', 'checkboxes', 'multiSelect', 'ranking'].includes(blockType);
+  const supportsOrderRandomization = true;
+  const npsFollowUp = question.npsFollowUp ?? {};
+  const supportsTextLimits = ['shortText', 'longText', 'email', 'phoneNumber', 'link'].includes(blockType);
+  const supportsNumberLimits = blockType === 'number';
 
   return (
     <div className="py-1">
@@ -152,6 +189,42 @@ const SettingsSection: React.FC<{
         checked={question.isRequired}
         onCheckedChange={(v) => onChange({ isRequired: v })}
       />
+
+      {supportsTextLimits && (
+        <>
+          <OptionalNumberRow
+            label="Min characters"
+            value={question.minLength}
+            min={0}
+            testId="validation-min-length"
+            onChange={(v) => onChange({ minLength: v })}
+          />
+          <OptionalNumberRow
+            label="Max characters"
+            value={question.maxLength}
+            min={1}
+            testId="validation-max-length"
+            onChange={(v) => onChange({ maxLength: v })}
+          />
+        </>
+      )}
+
+      {supportsNumberLimits && (
+        <>
+          <OptionalNumberRow
+            label="Min value"
+            value={question.minValue}
+            testId="validation-min-value"
+            onChange={(v) => onChange({ minValue: v })}
+          />
+          <OptionalNumberRow
+            label="Max value"
+            value={question.maxValue}
+            testId="validation-max-value"
+            onChange={(v) => onChange({ maxValue: v })}
+          />
+        </>
+      )}
 
       {supportsBadge && (
         <SelectRow
@@ -164,6 +237,94 @@ const SettingsSection: React.FC<{
           ]}
           onValueChange={(v) => onChange({ badgeType: v as Question['badgeType'] })}
         />
+      )}
+
+      {isNps && (
+        <>
+          <TextRow
+            label="Left label"
+            value={question.scaleLeftLabel || ''}
+            placeholder="Not at all likely"
+            onChange={(value) => onChange({ scaleLeftLabel: value })}
+          />
+          <TextRow
+            label="Right label"
+            value={question.scaleRightLabel || ''}
+            placeholder="Extremely likely"
+            onChange={(value) => onChange({ scaleRightLabel: value })}
+          />
+          <ToggleRow
+            label="Ask why (follow-up)"
+            checked={npsFollowUp.enabled === true}
+            onCheckedChange={(v) => onChange({ npsFollowUp: { ...npsFollowUp, enabled: v } })}
+          />
+          {npsFollowUp.enabled === true && (
+            <>
+              <ToggleRow
+                label="Follow-up required"
+                checked={npsFollowUp.required === true}
+                onCheckedChange={(v) => onChange({ npsFollowUp: { ...npsFollowUp, required: v } })}
+              />
+              <TextRow
+                label="Promoters (9–10)"
+                value={npsFollowUp.promoterPrompt || ''}
+                placeholder="What did we do well?"
+                onChange={(value) => onChange({ npsFollowUp: { ...npsFollowUp, promoterPrompt: value } })}
+              />
+              <TextRow
+                label="Passives (7–8)"
+                value={npsFollowUp.passivePrompt || ''}
+                placeholder="What could we do better?"
+                onChange={(value) => onChange({ npsFollowUp: { ...npsFollowUp, passivePrompt: value } })}
+              />
+              <TextRow
+                label="Detractors (0–6)"
+                value={npsFollowUp.detractorPrompt || ''}
+                placeholder="What went wrong?"
+                onChange={(value) => onChange({ npsFollowUp: { ...npsFollowUp, detractorPrompt: value } })}
+              />
+            </>
+          )}
+        </>
+      )}
+
+      {supportsOptionRandomization && (
+        <div data-testid="randomize-options-setting">
+          <ToggleRow
+            label="Randomize options"
+            checked={question.randomizeOptions === true}
+            onCheckedChange={(v) => onChange({ randomizeOptions: v })}
+          />
+          {question.randomizeOptions === true && (
+            <p className="px-4 pb-2 text-[11px] text-muted-foreground/70">
+              Each respondent sees a different order. Use “Keep position” on an option (for example
+              “Other”) to pin it.
+            </p>
+          )}
+        </div>
+      )}
+
+      {supportsOrderRandomization && (
+        <div data-testid="randomize-order-setting">
+          <SelectRow
+            label="Shuffle order"
+            value={question.randomizationGroup || 'off'}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'page', label: 'On this page' },
+              { value: 'A', label: 'Group A' },
+              { value: 'B', label: 'Group B' },
+              { value: 'C', label: 'Group C' },
+            ]}
+            onValueChange={(v) => onChange({ randomizationGroup: v === 'off' ? undefined : v })}
+          />
+          {question.randomizationGroup && (
+            <p className="px-4 pb-2 text-[11px] text-muted-foreground/70">
+              Questions on the same page with the same setting swap places. Headings and other
+              questions stay where they are.
+            </p>
+          )}
+        </div>
       )}
 
       {isLinearScale && (

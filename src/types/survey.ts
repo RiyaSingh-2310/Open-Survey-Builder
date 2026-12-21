@@ -13,7 +13,8 @@ export type QuestionType =
   | 'recaptcha'
   | 'content'
   | 'hiddenField'
-  | 'calculatedField';
+  | 'calculatedField'
+  | 'nps';
 
 export type QuestionBlockType =
   | 'shortText'
@@ -30,6 +31,7 @@ export type QuestionBlockType =
   | 'multiSelect'
   | 'rating'
   | 'linearScale'
+  | 'nps'
   | 'ranking'
   | 'matrix'
   | 'fileUpload'
@@ -74,6 +76,8 @@ export interface QuestionOption {
   text: string;
   media?: Media;
   value?: string;
+  /** When the question randomizes its options this option keeps its position (e.g. "None of the above"). */
+  fixed?: boolean;
 }
 
 export interface ConditionalLogic {
@@ -88,7 +92,11 @@ export type LogicConditionOperator =
   | 'isEmpty'
   | 'isNotEmpty'
   | 'isAnyOf'
-  | 'isNotAnyOf';
+  | 'isNotAnyOf'
+  | 'greaterThan'
+  | 'greaterThanOrEqual'
+  | 'lessThan'
+  | 'lessThanOrEqual';
 
 export interface LogicCondition {
   id: string;
@@ -107,6 +115,21 @@ export interface LogicActionJumpToPage {
   id: string;
   type: 'jump_to_page';
   page: number;
+}
+
+/** Skip to the page that contains the target question (forward only). */
+export interface LogicActionJumpToBlock {
+  id: string;
+  type: 'jump_to_block';
+  targetId: string;
+}
+
+/** Ends the survey: the respondent sees a termination screen and cannot continue or submit. */
+export interface LogicActionTerminate {
+  id: string;
+  type: 'terminate_survey';
+  title?: string;
+  message?: string;
 }
 
 export interface LogicActionCalculate {
@@ -131,15 +154,33 @@ export interface LogicActionDisableCompletion {
 export type LogicAction =
   | LogicActionShowBlock
   | LogicActionJumpToPage
+  | LogicActionJumpToBlock
+  | LogicActionTerminate
   | LogicActionCalculate
   | LogicActionRequireAnswer
   | LogicActionDisableCompletion;
+
+/** A nested condition group with its own AND / OR, combined with the rule's other conditions by `match`. */
+export interface LogicConditionGroup {
+  id: string;
+  match: 'all' | 'any';
+  conditions: LogicCondition[];
+}
 
 export interface QuestionLogic {
   enabled?: boolean;
   match?: 'all' | 'any';
   conditions: LogicCondition[];
+  groups?: LogicConditionGroup[];
   actions: LogicAction[];
+}
+
+export interface NpsFollowUpConfig {
+  enabled?: boolean;
+  required?: boolean;
+  promoterPrompt?: string;
+  passivePrompt?: string;
+  detractorPrompt?: string;
 }
 
 export interface Question {
@@ -150,6 +191,12 @@ export interface Question {
   isRequired: boolean;
   options: QuestionOption[];
   maxSelections?: number;
+  /** Text validation: minimum / maximum number of characters. */
+  minLength?: number;
+  maxLength?: number;
+  /** Number validation: minimum / maximum numeric value. */
+  minValue?: number;
+  maxValue?: number;
   media?: Media;
   figmaPrototypeUrl?: string;
   figmaScreenshot?: string;
@@ -164,19 +211,26 @@ export interface Question {
   scale?: number;
   scaleStart?: number;
   scaleEnd?: number;
+  scaleStep?: number;
   scaleLeftLabel?: string;
   scaleCenterLabel?: string;
   scaleRightLabel?: string;
   matrixColumns?: QuestionOption[];
   mediaUrl?: string;
   embedUrl?: string;
-  contentKind?: 'text' | 'image' | 'video' | 'audio' | 'embed' | 'divider' | 'pageBreak';
+  contentKind?: 'text' | 'title' | 'heading' | 'heading1' | 'heading2' | 'heading3' | 'label' | 'image' | 'video' | 'audio' | 'embed' | 'divider' | 'pageBreak';
   fieldKey?: string;
   fieldDefaultValue?: string;
   fieldName?: string;
   fieldValueType?: 'number' | 'string' | 'boolean';
   fieldInitialValue?: string | number | boolean;
   logic?: QuestionLogic;
+  /** Randomize the order of the options (choice / ranking blocks). Options with `fixed` keep their position. */
+  randomizeOptions?: boolean;
+  /** Questions with the same key on the same page are shuffled among themselves. Empty = fixed position. */
+  randomizationGroup?: string;
+  /** NPS blocks: optional follow-up question shown after a score is selected. */
+  npsFollowUp?: NpsFollowUpConfig;
   recordingEnabled?: boolean;
   recordingRequired?: boolean;
 }
@@ -207,16 +261,20 @@ export interface FileUploadAnswerValue {
 export interface SignatureAnswerValue {
   kind: 'signature';
   dataUrl: string;
+  signedAt?: string;
 }
 
 export interface VerificationAnswerValue {
   kind: 'verification';
   verified: boolean;
+  provider?: string;
 }
 
 export interface PaymentAnswerValue {
   kind: 'payment';
   confirmed: boolean;
+  confirmedAt?: string;
+  checkoutUrl?: string;
 }
 
 export type AnswerValue =
@@ -284,12 +342,18 @@ export interface SurveyShareMeta {
   title?: string;
   description?: string;
   image?: string;
+  /** Open Graph fields written by the share-metadata editor card. */
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImageUrl?: string;
 }
 
 export interface SurveySeo {
   title?: string;
   description?: string;
   indexable?: boolean;
+  /** Written by the share-metadata editor card. */
+  allowIndexing?: boolean;
 }
 
 export interface SurveySettings {
@@ -381,11 +445,33 @@ export interface AutomationCondition {
 }
 
 export interface AutomationAction {
-  type: 'calculate' | 'notify' | 'webhook';
+  type:
+    | 'calculate'
+    | 'notify'
+    | 'webhook'
+    | 'show_question'
+    | 'hide_question'
+    | 'set_required'
+    | 'jump_to_page'
+    | 'set_completion_redirect'
+    | 'disable_completion';
+  /** Question targeted by show_question / hide_question / set_required. */
+  targetQuestionId?: string;
+  required?: boolean;
+  /** 1-based page for jump_to_page (legacy automation rule action). */
+  page?: number;
+  /** Redirect URL for set_completion_redirect. */
+  url?: string;
+  /** disable_completion flag. */
+  disabled?: boolean;
   targetField?: string;
-  operator?: 'assign' | 'add' | 'subtract' | 'multiply' | 'divide';
+  operator?: 'assign' | 'add' | 'subtract' | 'multiply' | 'divide' | 'concatenate';
   operands?: Array<{ kind: 'field' | 'literal'; value: string | number }>;
 }
+
+export type AutomationOperand = { kind: 'field' | 'literal'; value: string | number };
+/** The calculate action shares AutomationAction's shape (not a discriminated union). */
+export type AutomationCalculateAction = AutomationAction;
 
 export interface AutomationRule {
   id: string;
@@ -468,8 +554,9 @@ export interface SurveyResponse {
   answers: Answer[];
   submittedAt: string;
   participantId?: string;
+  participantEmail?: string | null;
   metadata?: Record<string, any>;
-  status?: 'draft' | 'submitted' | 'partial';
+  status?: 'draft' | 'submitted' | 'partial' | 'terminated';
 }
 
 /**

@@ -12,6 +12,12 @@ import {
   isCapabilityEnabled,
 } from '@/hooks/useCapabilities';
 import type { CapabilityKey } from '@/types/capabilities';
+import {
+  buildNpsOptions,
+  DEFAULT_NPS_LEFT_LABEL,
+  DEFAULT_NPS_RIGHT_LABEL,
+  DEFAULT_NPS_TITLE,
+} from '@/lib/nps';
 
 export type EditorInsertType = QuestionBlockType | 'welcome' | 'thanks';
 
@@ -145,7 +151,14 @@ export const EDITOR_BLOCKS: EditorBlockDefinition[] = [
     label: 'Linear scale',
     description: 'Ten-point scale',
     group: 'Rating & Ranking',
-    keywords: ['scale', 'likert', 'nps'],
+    keywords: ['scale', 'likert'],
+  },
+  {
+    id: 'nps',
+    label: 'Net Promoter Score (NPS)',
+    description: '0–10 recommendation score with promoter / passive / detractor scoring',
+    group: 'Rating & Ranking',
+    keywords: ['nps', 'net promoter', 'recommend', 'promoter', 'detractor', 'loyalty'],
   },
   {
     id: 'ranking',
@@ -400,6 +413,18 @@ export const createQuestionFromBlock = (blockType: QuestionBlockType): Question 
         scale: 10,
         options: buildOptions(LIKERT_10_LABELS),
       });
+    case 'nps':
+      return buildQuestion('nps', {
+        blockType,
+        text: DEFAULT_NPS_TITLE,
+        scale: 11,
+        scaleStart: 0,
+        scaleEnd: 10,
+        scaleLeftLabel: DEFAULT_NPS_LEFT_LABEL,
+        scaleRightLabel: DEFAULT_NPS_RIGHT_LABEL,
+        options: buildNpsOptions(),
+        npsFollowUp: { enabled: false, required: false },
+      });
     case 'ranking':
       return buildQuestion('ranking', {
         blockType,
@@ -584,6 +609,8 @@ export const getQuestionBlockLabel = (question: Question): string => {
     case 'likert7':
     case 'likert10':
       return 'Linear scale';
+    case 'nps':
+      return 'NPS';
     case 'content':
       return 'Content';
     case 'matrix':
@@ -626,6 +653,8 @@ export const inferBlockTypeFromQuestion = (question: Pick<Question, 'type' | 'in
     case 'likert7':
     case 'likert10':
       return 'linearScale';
+    case 'nps':
+      return 'nps';
     case 'matrix':
       return 'matrix';
     case 'ranking':

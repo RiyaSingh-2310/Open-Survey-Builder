@@ -15,10 +15,14 @@ const defaultLocalDevOrigins = [
 ];
 
 /**
- * Known production frontends always merged (explicit allow-list, not a wildcard).
- * Prevents "Origin not allowed" when Railway ALLOWED_ORIGINS is incomplete.
+ * LEGACY FALLBACK ONLY (F-12). Used in production solely when NO origin is configured
+ * (no FRONTEND_URL / ALLOWED_ORIGINS / CORS_ORIGINS), so a pre-existing deployment whose
+ * Railway env is incomplete keeps working. As soon as any explicit origin is configured
+ * the list is exactly what the operator configured — a staging API therefore never
+ * accepts the production frontend origin. Set ALLOWED_ORIGINS explicitly in production
+ * and this fallback becomes dead code.
  */
-const defaultProductionOrigins = [
+const legacyProductionFallbackOrigins = [
   'https://open-survey-builder.vercel.app',
 ];
 const knownWeakJwtSecrets = new Set([
@@ -127,13 +131,24 @@ const parseAllowedOrigins = (env: NodeJS.ProcessEnv) => {
     defaultLocalDevOrigins.forEach((origin) => {
       addOriginWithLocalhostVariants(origins, origin);
     });
-  } else {
-    defaultProductionOrigins.forEach((origin) => {
+  } else if (origins.size === 0) {
+    console.warn(
+      '[config] No FRONTEND_URL / ALLOWED_ORIGINS / CORS_ORIGINS configured in production; '
+      + 'falling back to the legacy built-in frontend origin. Set ALLOWED_ORIGINS explicitly.',
+    );
+    legacyProductionFallbackOrigins.forEach((origin) => {
       addOriginWithLocalhostVariants(origins, origin);
     });
   }
 
   return Array.from(origins);
+};
+
+/** Trusted reverse-proxy hops for `req.ip` (0-5, default 1). */
+export const parseTrustProxyHops = (raw: string | undefined): number => {
+  if (!raw?.trim()) return 1;
+  const parsed = Number(raw.trim());
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 5 ? parsed : 1;
 };
 
 export const createConfig = (env: NodeJS.ProcessEnv = process.env) => ({
@@ -142,6 +157,7 @@ export const createConfig = (env: NodeJS.ProcessEnv = process.env) => ({
   jwtSecret: validateJwtSecret(env),
   frontendUrl: env.FRONTEND_URL?.trim(),
   allowedOrigins: parseAllowedOrigins(env),
+  trustProxyHops: parseTrustProxyHops(env.TRUST_PROXY_HOPS),
   // Prefer UPLOADS_DIR; accept UPLOAD_DIR as an alias for hosting/env compatibility.
   uploadsDir:
     env.UPLOADS_DIR?.trim()

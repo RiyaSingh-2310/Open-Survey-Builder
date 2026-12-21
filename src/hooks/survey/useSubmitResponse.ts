@@ -16,7 +16,7 @@ type SubmitResponseInput = {
   responseId?: string;
   sessionToken?: string;
   publicCode?: string;
-  submissionMode?: 'partial' | 'final';
+  submissionMode?: 'partial' | 'final' | 'terminated';
 };
 
 export function useSubmitResponse() {

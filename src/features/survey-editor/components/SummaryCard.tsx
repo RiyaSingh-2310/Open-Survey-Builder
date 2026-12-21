@@ -3,17 +3,19 @@ import React from 'react';
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { SurveyResponse } from '@/types/survey';
+import { getLastReceivedDate } from '@/features/survey-editor/lib/response-populations';
 
 interface SummaryCardProps {
+  /** Completed responses only (the population used by the summary, NPS and CSV). */
   responses: SurveyResponse[] | undefined;
+  /** Screened-out (terminated) respondents. They are never part of `responses`. */
+  terminatedCount?: number;
   onExportCSV: () => void;
 }
 
-export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, onExportCSV }) => {
+export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedCount = 0, onExportCSV }) => {
   const totalResponses = responses?.length || 0;
-  const lastResponseDate = responses && responses.length > 0 
-    ? new Date(responses[responses.length - 1].submittedAt).toLocaleString() 
-    : 'No responses yet';
+  const lastResponseDate = getLastReceivedDate(responses) ?? 'No responses yet';
 
   return (
     <div className="rounded-[28px] border border-border/70 bg-background px-6 py-5 shadow-[0_8px_30px_rgba(15,15,15,0.05)]">
@@ -23,6 +25,11 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, onExportCSV
           <p className="text-sm text-muted-foreground">
             <span className="font-semibold text-foreground">{totalResponses}</span> total &mdash; last received {lastResponseDate}
           </p>
+          {terminatedCount > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="summary-terminated-count">
+              <span className="font-semibold text-foreground">{terminatedCount}</span> screened out (terminated) &mdash; not included in the summary, NPS or CSV
+            </p>
+          )}
         </div>
         <Button
           onClick={onExportCSV}

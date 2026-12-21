@@ -1,6 +1,6 @@
 import { debugLog } from '@/lib/logger';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuerySurveyByPublicCode } from '@/hooks/survey/useQuerySurveyByPublicCode';
 import { QuestionItem } from '@/features/survey-response/components/QuestionItem';
@@ -33,7 +33,28 @@ import {
 } from '@/features/survey-response/lib/insights-client';
 import { isContentBlock, getNormalizedBlockType } from '@/features/survey-editor/lib/editor-blocks';
 import { buildQuestionSerialMap } from '@/lib/question-serial';
+import {
+  buildHiddenFieldMetadata,
+  isSystemFieldBlock,
+  resolveHiddenFieldBlockValues,
+} from '@/features/survey-response/lib/hidden-fields';
 import { getProgressState } from '@/features/survey-response/lib/public-survey-theme';
+import { isCompletionDisabledForAnswers } from '@/features/survey-response/lib/question-visibility';
+import {
+  buildSurveyPages,
+  clampToPath,
+  computeNavigationPath,
+  getActiveQuestions,
+  getPathAnswers,
+  getPathProgress,
+  getPreviousPage,
+  getSubmittableAnswers,
+  resolveNextPage,
+  type TerminationInfo,
+} from '@/features/survey-response/lib/survey-flow';
+import { applyRandomization, usesRandomization } from '@/features/survey-response/lib/randomization';
+import { SurveyTerminatedPage } from '@/features/survey-response/components/SurveyTerminatedPage';
+import { getNpsCategory, parseNpsScore } from '@/lib/nps';
 import { PublicSurveyProgressBar } from '@/features/survey-response/components/PublicSurveyProgressBar';
 
 interface PublicSurveyProps {
@@ -41,7 +62,7 @@ interface PublicSurveyProps {
 }
 
 // Define enum for survey flow states
-type SurveyFlowState = 'welcome' | 'permissions' | 'questions' | 'thankYou';
+type SurveyFlowState = 'welcome' | 'permissions' | 'questions' | 'thankYou' | 'terminated';
 
 const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const { code: publicCode } = useParams<{ code: string }>();
@@ -55,11 +76,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     answers, 
     handleAnswerChange, 
     isSubmitting,
-    isQuestionVisible,
     responseId,
     sessionToken,
     isStartingSession,
     sessionError,
+    restoredDraft,
+    updateStoredDraft,
   } = useSurveyResponseLogic(
     survey?.id,
     publicCode || survey?.id,
@@ -77,6 +99,10 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const [passwordError, setPasswordError] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
+  const [termination, setTermination] = useState<Pick<TerminationInfo, 'title' | 'message'> | null>(null);
+  const restoredRef = useRef(false);
+  // Preview has no response session; use a per-load seed so randomization can still be previewed.
+  const previewSeedRef = useRef(`preview-${Math.random().toString(36).slice(2)}`);
 
   debugLog('PublicSurvey survey data:', survey);
 
@@ -157,14 +183,47 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     try {
       if (!survey) return;
 
-      const visibleQuestions = (survey.questions || []).filter((question) => isQuestionVisible(question));
+      if (completionDisabled) {
+        toast.error('This survey cannot be submitted', {
+          description: 'Based on your answers, you are not able to complete this survey.',
+        });
+        return;
+      }
+
+      // Enter-key submits on a page that is not the last one behave like "Next".
+      if (!isLastPage) {
+        await handleNext();
+        return;
+      }
+
+      if (nextStep.type === 'terminate') {
+        await handleNext();
+        return;
+      }
+
+      // Only questions the respondent actually went through (visible, on the path) can block submission.
+      const visibleQuestions = getActiveQuestions(allQuestions, navigation);
       const validationError = getFirstValidationError(visibleQuestions, answers);
       if (validationError) {
+        const invalidQuestion = visibleQuestions.find((question) => question.id === validationError.questionId);
+        const questionLabel = invalidQuestion?.text?.trim();
         toast.error('Please complete required questions', {
-          description: validationError.message,
+          description: questionLabel
+            ? `${questionLabel} — ${validationError.message}`
+            : validationError.message,
         });
-        const target = document.getElementById(`question-${validationError.questionId}`);
-        target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        // The invalid question may sit on an earlier page; jump there so the respondent can fix it.
+        const invalidPageIndex = pages.findIndex((page) => (
+          page.questionIds.includes(validationError.questionId)
+        ));
+        if (invalidPageIndex >= 0 && invalidPageIndex !== activePage) {
+          setPageIndex(invalidPageIndex);
+        }
+        window.setTimeout(() => {
+          const target = document.getElementById(`question-${validationError.questionId}`);
+          target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
         return;
       }
       
@@ -178,10 +237,20 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       }
 
       // Transform answers from Record to Answer[] format
-      const formattedAnswers: Answer[] = Object.entries(answers).map(([questionId, value]) => ({
+      const submittableAnswers = getSubmittableAnswers(allQuestions, answers, navigation);
+      const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
         questionId,
         value
       }));
+
+      const npsMetadata = allQuestions.reduce<Record<string, { score: number; category: string }>>((acc, question) => {
+        if (question.type !== 'nps') return acc;
+        const score = parseNpsScore(submittableAnswers[question.id]);
+        if (score !== null) {
+          acc[question.id] = { score, category: getNpsCategory(score) };
+        }
+        return acc;
+      }, {});
 
       await submitResponse({
         surveyId: survey.id,
@@ -192,6 +261,11 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         metadata: {
           submitTime: new Date().toISOString(),
           userAgent: navigator.userAgent,
+          ...(Object.keys(npsMetadata).length > 0 ? { nps: npsMetadata } : {}),
+          ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+          ...buildHiddenFieldMetadata(
+            resolveHiddenFieldBlockValues(survey.questions || [], new URLSearchParams(window.location.search)),
+          ),
         },
       });
 
@@ -263,39 +337,219 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     }
   }, [survey, hasWelcomeContent, flowState, recordingEnabled, permissions]);
 
-  const visibleQuestions = useMemo(
-    () => (survey?.questions || []).filter((question) => isQuestionVisible(question)),
-    [isQuestionVisible, survey?.questions],
+  const allQuestions = useMemo(() => survey?.questions || [], [survey?.questions]);
+
+  // Structural pages, per-answer navigation path, termination and visibility (shared engine).
+  const navigation = useMemo(
+    () => computeNavigationPath(allQuestions, answers),
+    [allQuestions, answers],
+  );
+  const { path, pages, visibility } = navigation;
+  const activePage = clampToPath(path, pageIndex);
+
+  // Seeded, per-respondent randomization of option / question order.
+  const randomizationSeed = responseId || (isPreviewMode || sessionError ? previewSeedRef.current : null);
+  const randomizationPending = usesRandomization(allQuestions) && !randomizationSeed;
+  const displayQuestions = useMemo(
+    () => applyRandomization(allQuestions, randomizationSeed),
+    [allQuestions, randomizationSeed],
+  );
+  const displayPages = useMemo(() => buildSurveyPages(displayQuestions), [displayQuestions]);
+
+  const isRenderableQuestion = (question: (typeof allQuestions)[number]) => (
+    !isSystemFieldBlock(question)
+    && !(isContentBlock(question) && getNormalizedBlockType(question) === 'pageBreak')
+    && visibility.get(question.id) !== false
   );
 
-  const questionPages = useMemo(() => {
-    const pages: typeof visibleQuestions[] = [[]];
-    visibleQuestions.forEach((question) => {
-      if (isContentBlock(question) && getNormalizedBlockType(question) === 'pageBreak') {
-        pages.push([]);
-        return;
-      }
-      pages[pages.length - 1].push(question);
-    });
-    return pages.filter((page) => page.length > 0);
-  }, [visibleQuestions]);
+  const currentPageQuestions = useMemo(() => {
+    const byId = new Map(displayQuestions.map((question) => [question.id, question]));
+    return (displayPages[activePage]?.questionIds || [])
+      .map((id) => byId.get(id))
+      .filter((question): question is (typeof allQuestions)[number] => Boolean(question))
+      .filter((question) => (
+        !isSystemFieldBlock(question)
+        && visibility.get(question.id) !== false
+      ));
+  }, [activePage, displayPages, displayQuestions, visibility]);
 
-  const currentPageQuestions = questionPages[Math.min(pageIndex, Math.max(questionPages.length - 1, 0))] || [];
-  const isLastPage = pageIndex >= Math.max(questionPages.length - 1, 0);
-
-  // Global serials across the whole survey (not page-local), among visible answerable questions.
-  const questionSerialMap = useMemo(
-    () => buildQuestionSerialMap(visibleQuestions),
-    [visibleQuestions],
+  // Answers that count for rules: visible questions on pages the respondent has been through.
+  const pathAnswers = useMemo(
+    () => getPathAnswers(allQuestions, answers, navigation),
+    [allQuestions, answers, navigation],
   );
 
+  const nextStep = useMemo(
+    () => resolveNextPage(allQuestions, answers, activePage),
+    [activePage, allQuestions, answers],
+  );
+  const hasLaterRenderablePage = useMemo(
+    () => pages.some((page) => page.index > activePage && page.questionIds.some((id) => {
+      const question = allQuestions.find((candidate) => candidate.id === id);
+      return Boolean(question) && !isSystemFieldBlock(question!) && visibility.get(id) !== false;
+    })),
+    [activePage, allQuestions, pages, visibility],
+  );
+  // Final page of the path: Submit. A termination rule on the last page also reads "Submit".
+  const isLastPage = nextStep.type === 'end' || (nextStep.type === 'terminate' && !hasLaterRenderablePage);
+
+  // Global serials across the pages the respondent goes through, in display order.
+  const questionSerialMap = useMemo(() => {
+    const byId = new Map(displayQuestions.map((question) => [question.id, question]));
+    const ordered = path.flatMap((index) => (displayPages[index]?.questionIds || [])
+      .map((id) => byId.get(id))
+      .filter((question): question is (typeof allQuestions)[number] => Boolean(question))
+      .filter(isRenderableQuestion));
+    return buildQuestionSerialMap(ordered);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayPages, displayQuestions, path, visibility]);
+
+  const pathProgress = getPathProgress(path, activePage);
   const progressState = useMemo(
     () => getProgressState(survey?.appearance, {
-      currentPage: pageIndex + 1,
-      totalPages: Math.max(questionPages.length, 1),
+      currentPage: pathProgress.currentStep,
+      totalPages: pathProgress.totalSteps,
     }),
-    [pageIndex, questionPages.length, survey?.appearance],
+    [pathProgress.currentStep, pathProgress.totalSteps, survey?.appearance],
   );
+
+  // `disable_completion` logic actions (e.g. consent = No) block final submission.
+  const completionDisabled = useMemo(
+    () => isCompletionDisabledForAnswers(allQuestions, pathAnswers),
+    [allQuestions, pathAnswers],
+  );
+
+  // Restore position / termination from the stored draft once the survey has loaded.
+  useEffect(() => {
+    if (!survey || !restoredDraft || restoredRef.current || isPreviewMode) {
+      return;
+    }
+    restoredRef.current = true;
+    if (restoredDraft.status === 'terminated' && restoredDraft.termination) {
+      setTermination({
+        title: restoredDraft.termination.title,
+        message: restoredDraft.termination.message,
+      });
+      setFlowState('terminated');
+      return;
+    }
+    if (typeof restoredDraft.pageIndex === 'number') {
+      setPageIndex(restoredDraft.pageIndex);
+    }
+  }, [isPreviewMode, restoredDraft, survey]);
+
+  useEffect(() => {
+    if (flowState === 'questions' && !isPreviewMode && responseId) {
+      updateStoredDraft({ pageIndex: activePage });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePage, flowState]);
+
+  const goToTermination = async (info: Pick<TerminationInfo, 'title' | 'message' | 'questionId' | 'actionId' | 'pageIndex'>) => {
+    if (!survey) return;
+
+    if (!isPreviewMode) {
+      const submittableAnswers = getSubmittableAnswers(allQuestions, answers, navigation);
+      const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
+        questionId,
+        value,
+      }));
+
+      await submitResponse({
+        surveyId: survey.id,
+        answers: formattedAnswers,
+        responseId: responseId || undefined,
+        sessionToken: sessionToken || undefined,
+        publicCode,
+        submissionMode: 'terminated',
+        metadata: {
+          submitTime: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          termination: {
+            questionId: info.questionId,
+            actionId: info.actionId,
+            pageIndex: info.pageIndex,
+            title: info.title,
+            message: info.message,
+            terminatedAt: new Date().toISOString(),
+          },
+          ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+          ...buildHiddenFieldMetadata(
+            resolveHiddenFieldBlockValues(allQuestions, new URLSearchParams(window.location.search)),
+          ),
+        },
+      });
+
+      if (publicCode) {
+        void trackSurveyInsight(publicCode, {
+          sessionId: getOrCreateInsightsSessionId(publicCode),
+          eventType: 'form_terminate',
+          pageIndex: info.pageIndex,
+        });
+      }
+
+      updateStoredDraft({
+        status: 'terminated',
+        termination: { title: info.title, message: info.message, questionId: info.questionId },
+        answers: submittableAnswers,
+      });
+    }
+
+    setTermination({ title: info.title, message: info.message });
+    setFlowState('terminated');
+    window.scrollTo?.({ top: 0 });
+  };
+
+  const handleNext = async () => {
+    // Validate only what the respondent can currently see before moving on.
+    const validationError = getFirstValidationError(currentPageQuestions, answers);
+    if (validationError) {
+      const invalidQuestion = currentPageQuestions.find((question) => question.id === validationError.questionId);
+      const questionLabel = invalidQuestion?.text?.trim();
+      toast.error('Please fix this page before continuing', {
+        description: questionLabel
+          ? `${questionLabel} — ${validationError.message}`
+          : validationError.message,
+      });
+      window.setTimeout(() => {
+        document.getElementById(`question-${validationError.questionId}`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+      return;
+    }
+
+    if (nextStep.type === 'terminate') {
+      try {
+        await goToTermination(nextStep.termination);
+      } catch (terminationError) {
+        console.error('Error ending survey:', terminationError);
+        toast('Could not end the survey', {
+          description: terminationError instanceof Error ? terminationError.message : 'Please try again.',
+        });
+      }
+      return;
+    }
+
+    if (nextStep.type === 'page') {
+      if (publicCode) {
+        void trackSurveyInsight(publicCode, {
+          sessionId: getOrCreateInsightsSessionId(publicCode),
+          eventType: 'question_reached',
+          pageIndex: nextStep.pageIndex,
+        });
+      }
+      setPageIndex(nextStep.pageIndex);
+      window.scrollTo?.({ top: 0 });
+    }
+  };
+
+  const handlePrevious = () => {
+    const previous = getPreviousPage(path, activePage);
+    if (previous !== null) {
+      setPageIndex(previous);
+      window.scrollTo?.({ top: 0 });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -420,6 +674,10 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
               {survey.description && (
                 <p className="text-muted-foreground">{survey.description}</p>
               )}
+              {/* Progress sits directly under the title/subtitle, above the section title and questions. */}
+              {progressState && progressState.position !== 'bottom' ? (
+                <PublicSurveyProgressBar progressState={progressState} className="mt-6" />
+              ) : null}
             </div>
 
             {/* Recording Status */}
@@ -465,7 +723,13 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                 </div>
               )}
 
-              {currentPageQuestions.map((question) => (
+              {randomizationPending && (
+                <div className="flex justify-center py-10" data-testid="randomization-pending">
+                  <Loader className="h-6 w-6 animate-spin text-primary" />
+                </div>
+              )}
+
+              {!randomizationPending && currentPageQuestions.map((question) => (
                 <QuestionItem
                   key={question.id}
                   question={question}
@@ -477,42 +741,33 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
               ))}
 
               <div className="space-y-4 pt-4">
-                {progressState?.position === 'top' ? (
-                  <PublicSurveyProgressBar progressState={progressState} />
-                ) : null}
-
-                <div className="flex flex-wrap gap-3">
-                  {pageIndex > 0 && (
+                {/* Navigation: Previous on the left, Next / Submit on the right. */}
+                <div className="flex items-center justify-between gap-3" data-testid="survey-navigation">
+                  {getPreviousPage(path, activePage) !== null ? (
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setPageIndex((current) => Math.max(0, current - 1))}
+                      onClick={handlePrevious}
                     >
                       Previous
                     </Button>
+                  ) : (
+                    <span aria-hidden="true" />
                   )}
 
                   {!isLastPage ? (
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        if (publicCode) {
-                          void trackSurveyInsight(publicCode, {
-                            sessionId: getOrCreateInsightsSessionId(publicCode),
-                            eventType: 'question_reached',
-                            pageIndex: pageIndex + 1,
-                          });
-                        }
-                        setPageIndex((current) => Math.min(questionPages.length - 1, current + 1));
-                      }}
-                    >
+                    <Button type="button" onClick={handleNext}>
                       Next
                     </Button>
                   ) : (
-                    <Button 
-                      type="submit" 
-                      className="w-full md:w-auto" 
-                      disabled={isSubmitting || isStartingSession || (!isPreviewMode && (!responseId || !sessionToken))}
+                    <Button
+                      type="submit"
+                      disabled={
+                        isSubmitting
+                        || isStartingSession
+                        || completionDisabled
+                        || (!isPreviewMode && (!responseId || !sessionToken))
+                      }
                     >
                       {isSubmitting ? (
                         <>
@@ -527,7 +782,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                       ) : isPreviewMode ? (
                         "Preview Submit"
                       ) : (
-                        "Submit Response"
+                        "Submit"
                       )}
                     </Button>
                   )}
@@ -539,6 +794,17 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
               </div>
             </form>
           </>
+        )}
+
+        {flowState === 'terminated' && termination && (
+          <SurveyTerminatedPage
+            title={termination.title}
+            message={termination.message}
+            onRestartPreview={isPreviewMode ? () => {
+              setTermination(null);
+              setFlowState('questions');
+            } : undefined}
+          />
         )}
 
         {/* Thank You page - only show if there's thank you content or recording was declined */}

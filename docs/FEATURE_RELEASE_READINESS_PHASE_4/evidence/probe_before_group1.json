@@ -1,0 +1,66 @@
+[
+ {
+  "case": "V01 valid normal path",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "dae1c682",
+  "issues": []
+ },
+ {
+  "case": "V02 valid skip path (NUM/MULTI/HIDDEN skipped)",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "a3a5306c",
+  "issues": []
+ },
+ {
+  "case": "V03 valid walk path with hidden-required shown",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "3acefce5",
+  "issues": []
+ },
+ {
+  "case": "R01 required NUM missing",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "4c9b1b82",
+  "issues": []
+ },
+ {
+  "case": "R02 required ROUTE missing",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "f51a10ef",
+  "issues": []
+ },
+ {
+  "case": "R03 empty answers []",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "ec0c8968",
+  "issues": []
+ },
+ {
+  "case": "R04 required NUM blank string",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "3fb9ce34",
+  "issues": []
+ },
+ {
+  "case": "R05 hidden-required shown (walk) but missing",
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "f5d96ca6",
+  "issues": []
+ }
+]

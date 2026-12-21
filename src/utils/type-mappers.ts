@@ -113,8 +113,15 @@ export function dbSurveyResponseToSurveyResponse(dbResponse: DbSurveyResponse): 
     submittedAt: getValue<string | null>(responseRecord, 'submittedAt', 'submitted_at') || "",
     participantId: getValue<string | null>(responseRecord, 'participantId', 'participant_id') || undefined,
     metadata: (dbResponse.metadata as Record<string, any> | null) || undefined,
+    status: normalizeResponseStatus(dbResponse.status),
   };
 }
+
+const normalizeResponseStatus = (status: unknown): SurveyResponse['status'] => {
+  return status === 'draft' || status === 'partial' || status === 'submitted' || status === 'terminated'
+    ? status
+    : undefined;
+};
 
 /**
  * Convert a frontend survey response to a database survey response

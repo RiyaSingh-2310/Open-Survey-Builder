@@ -85,12 +85,16 @@ import {
 } from './controllers/custom-domains.js';
 import { auth, optionalAuth } from './middleware/auth.js';
 import { createRateLimitMiddleware } from './middleware/rate-limit.js';
+import { createPublicRateLimits } from './middleware/public-rate-limits.js';
 import { config } from './config.js';
+import { prisma } from './prisma.js';
 
 export const app = express();
 app.disable('x-powered-by');
-// Railway (and most reverse proxies) set X-Forwarded-For; required for accurate rate-limit keys.
-app.set('trust proxy', 1);
+// Number of trusted reverse-proxy hops in front of the app (default 1 = Railway edge only).
+// Behind Vercel -> Railway the real client may be one hop further out; see
+// docs/FINAL_PROJECT_RELEASE/RATE_LIMIT_DECISION (TRUST_PROXY_HOPS) before changing it.
+app.set('trust proxy', config.trustProxyHops);
 
 // Production (and automated tests) keep a tight brute-force window.
 // Local development allows more retries so register→login and pending-approval
@@ -120,11 +124,8 @@ const passwordResetRateLimit = createRateLimitMiddleware({
   message: 'Too many password reset attempts. Please try again later.',
 });
 
-const publicWriteRateLimit = createRateLimitMiddleware({
-  keyPrefix: 'public-write',
-  maxRequests: 30,
-  windowMs: 5 * 60 * 1000,
-});
+// F-08: separate, endpoint-specific public limits (see middleware/public-rate-limits.ts).
+const publicLimits = createPublicRateLimits();
 
 const avatarUploadRateLimit = createRateLimitMiddleware({
   keyPrefix: 'avatar-upload',
@@ -173,13 +174,27 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-response-session-token'],
+  // Lets the browser read the throttling hints on 429 responses.
+  exposedHeaders: ['Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
   optionsSuccessStatus: 204,
 }));
 app.use((_, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
+  // F-06: this origin only serves JSON and uploaded images, never HTML. A locked-down CSP
+  // keeps an uploaded/reflected document inert (no script, no framing, no sub-resources).
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  );
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  // F-06: HSTS only where TLS is terminated for us (production); never on local http.
+  if (isProductionRuntime) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 app.use(express.json({ limit: '10mb' }));
@@ -200,9 +215,25 @@ app.use('/uploads/branding', express.static(brandingUploadsDir, {
   },
 }));
 
+// Liveness: the process is up. Deliberately does not touch the database so a DB blip
+// cannot make the platform restart a healthy process.
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
+
+// F-17 readiness: also verifies database connectivity. Returns a generic body only —
+// no connection string, host or driver error text is ever exposed.
+const readinessHandler: express.RequestHandler = async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok', database: 'ok' });
+  } catch {
+    console.error('[health] database readiness check failed');
+    res.status(503).json({ status: 'degraded', database: 'unavailable' });
+  }
+};
+app.get('/health/ready', readinessHandler);
+app.get('/api/health/ready', readinessHandler);
 
 // Same-origin proxy path used by Vercel (`/api/*` → Railway `/api/*`).
 app.get('/api/health', (_req, res) => {
@@ -231,13 +262,13 @@ app.post('/api/surveys/folders', auth, createFolder);
 app.put('/api/surveys/folders/:id', auth, updateFolder);
 app.delete('/api/surveys/folders/:id', auth, deleteFolder);
 
-app.post('/api/surveys/respond', publicWriteRateLimit, optionalAuth, submitResponse);
-app.get('/api/surveys/respond/session/:responseId', optionalAuth, getResponseSession);
-app.post('/api/surveys/:surveyId/response-session', publicWriteRateLimit, optionalAuth, startResponseSession);
+app.post('/api/surveys/respond', publicLimits.submit, publicLimits.submitPerResponse, optionalAuth, submitResponse);
+app.get('/api/surveys/respond/session/:responseId', publicLimits.read, optionalAuth, getResponseSession);
+app.post('/api/surveys/:surveyId/response-session', publicLimits.responseSession, optionalAuth, startResponseSession);
 
 app.post(
   '/api/surveys/recordings/upload',
-  publicWriteRateLimit,
+  publicLimits.recordingUpload,
   optionalAuth,
   (req, res, next) => {
     recordingUpload.single('recording')(req, res, (error) => {
@@ -271,9 +302,9 @@ app.delete('/api/surveys/recordings/:id', auth, deleteRecording);
 app.get('/api/surveys/recordings/:id/file', auth, getRecordingFile);
 
 app.get('/api/surveys', auth, getSurveys);
-app.post('/api/surveys/public/:publicCode/access', publicWriteRateLimit, unlockPublicForm);
-app.post('/api/surveys/public/:publicCode/insights', publicWriteRateLimit, trackSurveyInsightEvent);
-app.get('/api/surveys/public/:publicCode', getSurveyByPublicCode);
+app.post('/api/surveys/public/:publicCode/access', publicLimits.access, unlockPublicForm);
+app.post('/api/surveys/public/:publicCode/insights', publicLimits.insights, publicLimits.insightsPerSession, trackSurveyInsightEvent);
+app.get('/api/surveys/public/:publicCode', publicLimits.read, getSurveyByPublicCode);
 app.post('/api/surveys', auth, createSurvey);
 
 app.get('/api/surveys/:id', auth, getSurveyById);

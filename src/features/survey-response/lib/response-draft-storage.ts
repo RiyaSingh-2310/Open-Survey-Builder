@@ -3,8 +3,12 @@ import type { AnswerValue } from '@/types/survey';
 export interface StoredResponseDraft {
   responseId: string;
   sessionToken: string;
-  status?: 'draft' | 'partial' | 'submitted';
+  status?: 'draft' | 'partial' | 'submitted' | 'terminated';
   answers?: Record<string, AnswerValue>;
+  /** Last page the respondent was on (structural page index), restored after a refresh. */
+  pageIndex?: number;
+  /** Set when a termination rule ended the survey; keeps the end screen after a refresh. */
+  termination?: { title: string; message: string; questionId?: string };
   updatedAt?: string;
 }
 

@@ -4,15 +4,19 @@ import { apiFetch } from '@/lib/api';
 import { dbSurveyResponseToSurveyResponse } from '@/utils/type-mappers';
 import { DbSurveyResponse } from '@/types/database';
 
-export function useQuerySurveyResponses(surveyId: string | undefined) {
+export function useQuerySurveyResponses(
+  surveyId: string | undefined,
+  options: { includeTerminated?: boolean } = {},
+) {
+  const includeTerminated = options.includeTerminated === true;
   return useQuery({
-    queryKey: ['surveyResponses', surveyId],
+    queryKey: includeTerminated ? ['surveyResponses', surveyId, 'withTerminated'] : ['surveyResponses', surveyId],
     queryFn: async () => {
       if (!surveyId) {
         return [];
       }
 
-      const data = await apiFetch(`/surveys/${surveyId}/responses`) as DbSurveyResponse[];
+      const data = await apiFetch(`/surveys/${surveyId}/responses${includeTerminated ? '?includeTerminated=true' : ''}`) as DbSurveyResponse[];
       return (data || []).map((item) => dbSurveyResponseToSurveyResponse(item));
     },
     enabled: Boolean(surveyId),

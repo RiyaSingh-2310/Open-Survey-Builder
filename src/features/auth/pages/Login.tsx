@@ -85,7 +85,7 @@ const Login = () => {
         const loginStatus = user.status;
         debugLog('Login page stored user status is', loginStatus);
 
-        let status = loginStatus === 'approved' || loginStatus === 'pending' || loginStatus === 'rejected'
+        const status = loginStatus === 'approved' || loginStatus === 'pending' || loginStatus === 'rejected'
           ? loginStatus
           : await checkApprovalStatus();
 

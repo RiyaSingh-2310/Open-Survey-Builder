@@ -9,6 +9,8 @@ import type {
   UploadedFileValue,
   VerificationAnswerValue,
 } from '@/types/survey';
+import { validateDateValue, validateTimeValue } from '@/lib/date-time';
+import { npsFollowUpKey, parseNpsScore } from '@/lib/nps';
 
 const encodeArrayBufferToBase64 = (buffer: ArrayBuffer): string => {
   const bytes = new Uint8Array(buffer);
@@ -107,17 +109,94 @@ export const validateNumericAnswer = (
     return 'Enter a valid number.';
   }
 
-  if (!Number.isFinite(Number(raw))) {
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric)) {
     return 'Enter a valid number.';
   }
 
+  const { minValue, maxValue } = question;
+  if (typeof minValue === 'number' && typeof maxValue === 'number' && (numeric < minValue || numeric > maxValue)) {
+    return `Enter a number between ${minValue} and ${maxValue}.`;
+  }
+  if (typeof minValue === 'number' && numeric < minValue) {
+    return `Enter a number of at least ${minValue}.`;
+  }
+  if (typeof maxValue === 'number' && numeric > maxValue) {
+    return `Enter a number no greater than ${maxValue}.`;
+  }
+
   return null;
+};
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_ALLOWED_PATTERN = /^\+?[0-9\s().-]+$/;
+
+/**
+ * Validates length limits and the format of email / phone / URL / text answers.
+ * Empty answers are not checked here (required-ness is handled separately).
+ */
+export const validateTextAnswer = (
+  question: Question,
+  value: AnswerValue | undefined,
+): string | null => {
+  if (question.type !== 'text' || question.inputType === 'number') {
+    return null;
+  }
+
+  if (typeof value !== 'string' || value.trim() === '') {
+    return null;
+  }
+
+  const text = value.trim();
+  const { minLength, maxLength } = question;
+
+  if (typeof minLength === 'number' && minLength > 0 && text.length < minLength) {
+    return `Enter at least ${minLength} characters.`;
+  }
+
+  if (typeof maxLength === 'number' && maxLength > 0 && text.length > maxLength) {
+    return `Enter no more than ${maxLength} characters.`;
+  }
+
+  switch (question.inputType) {
+    case 'email':
+      return EMAIL_PATTERN.test(text) ? null : 'Enter a valid email address.';
+    case 'tel': {
+      const digits = text.replace(/\D/g, '');
+      return PHONE_ALLOWED_PATTERN.test(text) && digits.length >= 7 && digits.length <= 15
+        ? null
+        : 'Enter a valid phone number (7–15 digits, optional +).';
+    }
+    case 'url':
+      try {
+        const parsed = new URL(text);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+          ? null
+          : 'Enter a valid URL starting with http:// or https://.';
+      } catch {
+        return 'Enter a valid URL starting with http:// or https://.';
+      }
+    case 'date':
+      return validateDateValue(text);
+    case 'time':
+      return validateTimeValue(text);
+    default:
+      return null;
+  }
 };
 
 export const validateRequiredAnswer = (
   question: Question,
   value: AnswerValue | undefined,
 ): string | null => {
+  if (question.type === 'nps') {
+    const isEmpty = value === undefined || isAnswerValueEmpty(value);
+    if (isEmpty) {
+      return question.isRequired ? 'Please choose a score from 0 to 10.' : null;
+    }
+    return parseNpsScore(value) === null ? 'Please choose a score from 0 to 10.' : null;
+  }
+
   if (question.isRequired) {
     if (value === undefined || isAnswerValueEmpty(value)) {
       if (question.type === 'recaptcha') {
@@ -147,7 +226,7 @@ export const validateRequiredAnswer = (
     }
   }
 
-  return validateNumericAnswer(question, value);
+  return validateNumericAnswer(question, value) ?? validateTextAnswer(question, value);
 };
 
 export const getAnswerAnalyticsValues = (
@@ -243,6 +322,21 @@ export const getFirstValidationError = (
         questionId: question.id,
         message: error,
       };
+    }
+
+    if (
+      question.type === 'nps'
+      && question.npsFollowUp?.enabled
+      && question.npsFollowUp.required
+      && parseNpsScore(answers[question.id]) !== null
+    ) {
+      const followUp = answers[npsFollowUpKey(question.id)];
+      if (followUp === undefined || isAnswerValueEmpty(followUp)) {
+        return {
+          questionId: question.id,
+          message: 'Please tell us why you chose this score.',
+        };
+      }
     }
   }
 

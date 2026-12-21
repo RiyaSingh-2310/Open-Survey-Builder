@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/api';
 import { useQuerySurveyResponses } from '@/hooks/survey/useQuerySurveyResponses';
 import { processResponses, filterResponseGroups, getResponseProcessingStats } from '../lib/ResponsesProcessor';
 import { useCSVExporter } from '../lib/CSVExporter';
+import { getCompletedResponses, getSubmissionRows } from '../lib/response-populations';
 
 export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   const [chartType, setChartType] = useState<Record<string, "bar" | "pie">>({});
@@ -13,7 +14,7 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   const [selectedResponseGroup, setSelectedResponseGroup] = useState<string | null>(null);
   
   // Fetch responses data
-  const { data: responses, isLoading, error } = useQuerySurveyResponses(surveyId);
+  const { data: responses, isLoading, error } = useQuerySurveyResponses(surveyId, { includeTerminated: true });
   const {
     data: insights,
     isLoading: insightsLoading,
@@ -24,17 +25,17 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
     enabled: Boolean(surveyId),
   });
 
-  const submissionResponses = useMemo(
-    () => (responses || []).filter((response) => response.status !== 'draft'),
-    [responses],
-  );
+  // Summary / analytics only consider completed submissions.
+  const completedResponses = useMemo(() => getCompletedResponses(responses), [responses]);
+  // The Submissions table also lists terminated attempts (with a badge), never drafts.
+  const submissionResponses = useMemo(() => getSubmissionRows(responses), [responses]);
   
   // Process the responses with enhanced logic
   const processedResponses = useMemo(() => {
-    const processed = processResponses(survey, submissionResponses);
+    const processed = processResponses(survey, completedResponses);
     console.log('Enhanced processed responses:', processed);
     return processed;
-  }, [submissionResponses, survey]);
+  }, [completedResponses, survey]);
   
   // Filter responses by question text
   const filteredResponses = useMemo(() => 
@@ -43,10 +44,10 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   );
 
   // Calculate total responses and processing stats
-  const totalResponses = submissionResponses.length;
+  const totalResponses = completedResponses.length;
   const processingStats = useMemo(() => 
-    getResponseProcessingStats(survey, submissionResponses),
-    [survey, submissionResponses]
+    getResponseProcessingStats(survey, completedResponses),
+    [survey, completedResponses]
   );
   
   // CSV export functionality
@@ -78,7 +79,7 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
     sortBy,
     setSortBy,
     selectedResponseGroup,
-    responses: submissionResponses,
+    responses: completedResponses,
     submissionResponses,
     insights,
     insightsLoading,

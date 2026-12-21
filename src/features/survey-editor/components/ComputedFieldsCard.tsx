@@ -115,7 +115,7 @@ export const ComputedFieldsCard: React.FC<ComputedFieldsCardProps> = ({
                       ? Number(field.initialValue || 0)
                       : String(field.initialValue || ''),
                   })}
-                  className="h-10 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm text-foreground outline-none"
+                  className="osb-select h-10 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm text-foreground outline-none"
                 >
                   <option value="number">Number</option>
                   <option value="text">Text</option>

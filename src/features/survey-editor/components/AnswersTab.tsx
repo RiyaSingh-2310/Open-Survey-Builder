@@ -30,6 +30,7 @@ interface AnswersTabProps {
       views: number;
       starts: number;
       submissions: number;
+      terminated?: number;
       conversionRate: number;
     };
     questionDropOff: Array<{
@@ -70,6 +71,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
   exportToCSV,
 }) => {
   const tableResponses = submissionResponses || responses;
+  const terminatedCount = tableResponses.filter((response) => response.status === 'terminated').length;
   const [filteredParticipant, setFilteredParticipant] = useState<{ id: string; email: string } | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingDeletion, setPendingDeletion] = useState<{ id: string; email: string } | null>(null);
@@ -207,6 +209,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
 
             <SummaryCard
               responses={responses}
+              terminatedCount={terminatedCount}
               onExportCSV={exportToCSV}
             />
 
@@ -234,7 +237,11 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
             )}
 
             {totalResponses === 0 ? (
-              <NoResponsesView totalResponses={totalResponses} hasFilteredResponses={false} />
+              <NoResponsesView
+                totalResponses={totalResponses}
+                hasFilteredResponses={false}
+                terminatedCount={terminatedCount}
+              />
             ) : showNoMatches ? (
               <NoResponsesView totalResponses={totalResponses} hasFilteredResponses={false} />
             ) : (
@@ -266,8 +273,10 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
             )}
           </div>
         ) : (
-          totalResponses === 0 ? (
-            <NoResponsesView totalResponses={totalResponses} hasFilteredResponses={false} />
+          // The table also lists screened-out (terminated) attempts, so it must not hide behind
+          // the completed-only counter.
+          tableResponses.length === 0 ? (
+            <NoResponsesView totalResponses={0} hasFilteredResponses={false} />
           ) : (
             <SubmissionsTableView
               survey={survey}

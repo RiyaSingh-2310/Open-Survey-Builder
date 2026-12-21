@@ -1,6 +1,11 @@
 import { apiFetch } from '@/lib/api';
 
-export type SurveyInsightEventType = 'form_view' | 'form_start' | 'question_reached' | 'form_submit';
+export type SurveyInsightEventType =
+  | 'form_view'
+  | 'form_start'
+  | 'question_reached'
+  | 'form_submit'
+  | 'form_terminate';
 
 const getStorageKey = (publicCode: string) => `survey-insights-session:${publicCode}`;
 

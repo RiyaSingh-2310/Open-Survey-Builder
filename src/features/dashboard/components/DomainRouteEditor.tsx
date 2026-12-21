@@ -73,7 +73,7 @@ export const DomainRouteEditor: React.FC<DomainRouteEditorProps> = ({
                 id={`domain-route-survey-${route.id}`}
                 value={route.surveyId}
                 onChange={(e) => onUpdateRoute(route.id, { surveyId: e.target.value })}
-                className="flex h-11 w-full rounded-xl border border-border/70 bg-background px-3 text-sm outline-none"
+                className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-background px-3 text-sm outline-none"
               >
                 {surveyOptions.map((survey) => (
                   <option key={survey.id} value={survey.id}>
@@ -136,7 +136,7 @@ export const DomainRouteEditor: React.FC<DomainRouteEditorProps> = ({
               id="new-domain-route-survey"
               value={newSurveyId}
               onChange={(e) => setNewSurveyId(e.target.value)}
-              className="flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none"
+              className="osb-select flex h-11 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm outline-none"
             >
               {surveyOptions.map((survey) => (
                 <option key={survey.id} value={survey.id}>

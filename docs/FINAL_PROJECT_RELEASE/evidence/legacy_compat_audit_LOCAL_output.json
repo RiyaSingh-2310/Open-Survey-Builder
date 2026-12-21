@@ -1,0 +1,63 @@
+{
+  "surveys": {
+    "total": 15,
+    "questionsNotArray": [],
+    "byQuestionType": {
+      "text": 66,
+      "checkboxes": 13,
+      "multipleChoice": 37,
+      "content": 83,
+      "multiple_choice": 1,
+      "likert5": 5,
+      "nps": 5,
+      "likert10": 4,
+      "matrix": 2,
+      "ranking": 2,
+      "fileUpload": 2,
+      "hiddenField": 1,
+      "calculatedField": 1
+    }
+  },
+  "rules": {
+    "withTerminateAction": [
+      "57963cb8-7711-4d96-bd17-b9ac69c19c2f",
+      "69861ced-e2b1-4caa-85ad-dfbb63933438",
+      "935a560b-baed-45fe-8d85-db8357d29e95"
+    ],
+    "terminateWithoutConditions": [],
+    "jumpWithoutConditions": [
+      "57963cb8-7711-4d96-bd17-b9ac69c19c2f"
+    ],
+    "legacyJumpToPage": [
+      "57963cb8-7711-4d96-bd17-b9ac69c19c2f",
+      "69861ced-e2b1-4caa-85ad-dfbb63933438",
+      "935a560b-baed-45fe-8d85-db8357d29e95"
+    ],
+    "legacyConditionalLogic": [],
+    "surveysThatTerminateWithNoAnswers": []
+  },
+  "responses": {
+    "total": 114,
+    "byStatus": {
+      "submitted": 51,
+      "draft": 52,
+      "terminated": 11
+    },
+    "answersNotArray": 4,
+    "metadataNotObject": 0,
+    "submittedWouldTerminateNow": {},
+    "submittedWouldBeRejectedInEnforce": {
+      "fb7d299e-d4bd-4dbb-ae9d-b9b78f989d54": 1,
+      "69861ced-e2b1-4caa-85ad-dfbb63933438": 16,
+      "325d332e-30c7-4651-8335-cee3f26ba75d": 1,
+      "37920f5c-25c0-461d-8dc7-85517b5f1cde": 1
+    },
+    "rejectionCodes": {
+      "INVALID_ANSWERS": 6,
+      "VALIDATION_FAILED": 13
+    }
+  },
+  "blockers": [
+    "response.answers is not a JSON array"
+  ]
+}

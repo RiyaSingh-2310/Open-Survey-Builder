@@ -4,7 +4,23 @@ import { config } from '../config.js';
 
 interface JwtPayload {
     userId: string;
+    purpose?: string;
+    scope?: string;
 }
+
+/**
+ * A session token carries a userId and NO `purpose` / `scope` claim.
+ * - `purpose` marks the short-lived 2FA login challenge (issued after the password step only).
+ *   Accepting it would let a password-only login skip the second factor.
+ * - `scope` marks response-session / public-form access tokens.
+ */
+const getSessionUserId = (decoded: Partial<JwtPayload>): string | null => {
+    if (typeof decoded.userId !== 'string' || decoded.userId.length === 0) return null;
+    if (decoded.purpose !== undefined || decoded.scope !== undefined) return null;
+    return decoded.userId;
+};
+
+const verifyOptions = { algorithms: ['HS256' as const] };
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -26,8 +42,13 @@ export const auth = (req: Request, res: Response, next: NextFunction) => {
             return res.status(500).json({ message: 'Internal server configuration error' });
         }
 
-        const decoded = jwt.verify(token, config.jwtSecret) as unknown as { userId: string };
-        req.user = { id: decoded.userId };
+        const decoded = jwt.verify(token, config.jwtSecret, verifyOptions) as unknown as Partial<JwtPayload>;
+        // Only full user session tokens are accepted (see getSessionUserId).
+        const userId = getSessionUserId(decoded);
+        if (!userId) {
+            return res.status(401).json({ message: 'Invalid token' });
+        }
+        req.user = { id: userId };
         next();
     } catch {
         return res.status(401).json({ message: 'Invalid token' });
@@ -44,8 +65,11 @@ export const optionalAuth = (req: Request, res: Response, next: NextFunction) =>
     const token = authHeader.split(' ')[1];
     try {
         if (config.jwtSecret) {
-            const decoded = jwt.verify(token, config.jwtSecret) as unknown as { userId: string };
-            req.user = { id: decoded.userId };
+            const decoded = jwt.verify(token, config.jwtSecret, verifyOptions) as unknown as Partial<JwtPayload>;
+            const userId = getSessionUserId(decoded);
+            if (userId) {
+                req.user = { id: userId };
+            }
         }
     } catch {
         // Token invalid, proceed without user context

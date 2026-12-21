@@ -99,7 +99,9 @@ describe('question settings popover', () => {
     expect(html).toContain('Badge');
     expect(html).not.toContain('Default answer');
     expect(html).not.toContain('"Other" option');
-    expect(html).not.toContain('Randomize options');
+    // Phase 2 implements randomization, so these settings are now genuinely supported.
+    expect(html).toContain('Randomize options');
+    expect(html).toContain('Shuffle order');
     expect(html).not.toContain('Multiple selection');
     expect(html).not.toContain('Color-code options');
   });

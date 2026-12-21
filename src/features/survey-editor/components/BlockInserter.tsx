@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Gauge,
   BetweenHorizontalStart,
   Calculator,
   Calendar,
@@ -66,6 +67,7 @@ const blockIcons: Record<EditorInsertType, React.ComponentType<{ className?: str
   time: Calendar,
   rating: Star,
   linearScale: BetweenHorizontalStart,
+  nps: Gauge,
   ranking: ListChecks,
   matrix: MousePointerSquareDashed,
   fileUpload: ImageIcon,

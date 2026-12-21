@@ -11,6 +11,8 @@ export type Survey = {
   isPublished?: boolean;
   teamId?: string | null;
   teamName?: string | null;
+  /** Manual sort position inside a folder / the unorganized list. */
+  order?: number | null;
 }
 
 export type SurveyFolder = {

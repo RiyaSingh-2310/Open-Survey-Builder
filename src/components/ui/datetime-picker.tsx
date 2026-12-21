@@ -4,7 +4,7 @@ import { Calendar as CalendarIcon, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
-import { Input } from '@/components/ui/input';
+import { TimePicker } from '@/components/ui/time-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
@@ -83,18 +83,18 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             initialFocus
           />
           <div className="border-t border-border/60 px-3 py-3">
-            <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <p className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
               Time
-            </label>
-            <Input
-              type="time"
+            </p>
+            <TimePicker
               value={timeValue}
-              onChange={(event) => {
-                const next = event.target.value || '00:00';
+              clearable={false}
+              variant="compact"
+              aria-label="Time"
+              onChange={(next) => {
                 setTimeValue(next);
                 if (selected) commit(selected, next);
               }}
-              className="h-10 rounded-xl"
             />
           </div>
         </PopoverContent>

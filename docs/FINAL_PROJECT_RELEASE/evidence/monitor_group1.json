@@ -1,0 +1,98 @@
+[
+ {
+  "case": "V01 valid normal path",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "822c8e9f",
+  "issues": []
+ },
+ {
+  "case": "V02 valid skip path (NUM/MULTI/HIDDEN skipped)",
+  "stored": [
+   "e4571663",
+   "3e3c981b"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "03db2cef",
+  "issues": []
+ },
+ {
+  "case": "V03 valid walk path with hidden-required shown",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307",
+   "5a050fd0",
+   "3e3c981b"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "8b82c00c",
+  "issues": []
+ },
+ {
+  "case": "R01 required NUM missing",
+  "stored": [
+   "e4571663"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "914db37b",
+  "issues": []
+ },
+ {
+  "case": "R02 required ROUTE missing",
+  "stored": [
+   "2ec37a33"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "3714e717",
+  "issues": []
+ },
+ {
+  "case": "R03 empty answers []",
+  "stored": [],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "4b0da036",
+  "issues": []
+ },
+ {
+  "case": "R04 required NUM blank string",
+  "stored": [
+   "e4571663",
+   "2ec37a33"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "c5c32e30",
+  "issues": []
+ },
+ {
+  "case": "R05 hidden-required shown (walk) but missing",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "b30cdac1",
+  "issues": []
+ }
+]

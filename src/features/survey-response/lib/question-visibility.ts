@@ -23,24 +23,40 @@ const mapLogicOperator = (
       return 'equals';
     case 'isNotAnyOf':
       return 'notEquals';
+    case 'greaterThan':
+    case 'greaterThanOrEqual':
+    case 'lessThan':
+    case 'lessThanOrEqual':
+      return operator;
     default:
       return 'equals';
   }
 };
 
-const mapLogicConditions = (logic: QuestionLogic): ConditionGroup => {
-  const conditions: Array<ConditionLeaf | ConditionGroup> = (logic.conditions || []).map((condition) => {
-    const leaf: ConditionLeaf = {
-      field: condition.questionId.startsWith('question:')
-        ? condition.questionId
-        : `question:${condition.questionId}`,
-      operator: mapLogicOperator(condition.operator),
-      value: condition.operator === 'isAnyOf' || condition.operator === 'isNotAnyOf'
-        ? condition.values
-        : condition.values?.[0],
-    };
-    return leaf;
-  });
+const mapLogicCondition = (condition: LogicCondition): ConditionLeaf => ({
+  field: condition.questionId.startsWith('question:')
+    ? condition.questionId
+    : `question:${condition.questionId}`,
+  operator: mapLogicOperator(condition.operator),
+  value: condition.operator === 'isAnyOf' || condition.operator === 'isNotAnyOf'
+    ? condition.values
+    : condition.values?.[0],
+});
+
+/** Conditions that are fully configured (a source question is chosen). */
+const hasSource = (condition: LogicCondition): boolean => Boolean(condition.questionId);
+
+export const mapLogicConditions = (logic: QuestionLogic): ConditionGroup => {
+  const conditions: Array<ConditionLeaf | ConditionGroup> = [
+    ...(logic.conditions || []).filter(hasSource).map(mapLogicCondition),
+    // Nested groups, each with its own AND / OR.
+    ...(logic.groups || [])
+      .map((group) => ({
+        operator: (group.match === 'any' ? 'any' : 'all') as 'all' | 'any',
+        conditions: (group.conditions || []).filter(hasSource).map(mapLogicCondition),
+      }))
+      .filter((group) => group.conditions.length > 0),
+  ];
 
   // Older editor builds persisted the AND/OR toggle as `conditionOperator`.
   const legacyMatch = (logic as QuestionLogic & { conditionOperator?: 'all' | 'any' }).conditionOperator;
@@ -51,8 +67,35 @@ const mapLogicConditions = (logic: QuestionLogic): ConditionGroup => {
   };
 };
 
-const isLogicEnabled = (logic?: QuestionLogic | null): logic is QuestionLogic => (
-  Boolean(logic) && logic.enabled !== false && Array.isArray(logic.conditions) && logic.conditions.length > 0
+/** Number of configured conditions (flat + grouped) in a rule. */
+export const countLogicConditions = (logic?: QuestionLogic | null): number => {
+  if (!logic) {
+    return 0;
+  }
+  const flat = (logic.conditions || []).filter(hasSource).length;
+  const grouped = (logic.groups || []).reduce(
+    (total, group) => total + (group.conditions || []).filter(hasSource).length,
+    0,
+  );
+  return flat + grouped;
+};
+
+/** A rule that can drive show / hide / disable-completion: enabled and has at least one condition. */
+export const isLogicEnabled = (logic?: QuestionLogic | null): logic is QuestionLogic => (
+  Boolean(logic) && logic.enabled !== false && countLogicConditions(logic) > 0
+);
+
+/** Navigation / termination rules also apply when they have no conditions ("always"). */
+export const isLogicRuleActive = (logic?: QuestionLogic | null): logic is QuestionLogic => (
+  Boolean(logic) && logic.enabled !== false
+);
+
+/** True when the rule's conditions currently match (an empty rule always matches). */
+export const doesLogicRuleMatch = (
+  logic: QuestionLogic,
+  context: ExpressionRuntimeContext,
+): boolean => (
+  countLogicConditions(logic) === 0 || evaluateConditionGroup(mapLogicConditions(logic), context)
 );
 
 export const buildVisibilityContext = (
@@ -115,15 +158,13 @@ export const resolveQuestionVisibility = (
     }
 
     question.logic.actions?.forEach((action) => {
+      if (action.type !== 'hide_block' && action.type !== 'show_block') {
+        return;
+      }
       if (!action.targetId || !visibility.has(action.targetId)) {
         return;
       }
-      if (action.type === 'hide_block') {
-        visibility.set(action.targetId, false);
-      }
-      if (action.type === 'show_block') {
-        visibility.set(action.targetId, true);
-      }
+      visibility.set(action.targetId, action.type === 'show_block');
     });
   });
 
@@ -138,4 +179,26 @@ export const isQuestionVisibleForAnswers = (
 ): boolean => {
   const visibility = resolveQuestionVisibility(questions, answers, extras);
   return visibility.get(question.id) !== false;
+};
+
+/**
+ * True when any enabled rule whose conditions currently match carries a
+ * `disable_completion` action (e.g. "consent is No"). The respondent page uses this
+ * to block the final Submit.
+ */
+export const isCompletionDisabledForAnswers = (
+  questions: Question[],
+  answers: Record<string, AnswerValue>,
+  extras?: Partial<ExpressionRuntimeContext>,
+): boolean => {
+  const context = buildVisibilityContext(questions, answers, extras);
+  return questions.some((question) => {
+    if (!isLogicEnabled(question.logic)) {
+      return false;
+    }
+    if (!question.logic.actions?.some((action) => action.type === 'disable_completion')) {
+      return false;
+    }
+    return evaluateConditionGroup(mapLogicConditions(question.logic), context);
+  });
 };

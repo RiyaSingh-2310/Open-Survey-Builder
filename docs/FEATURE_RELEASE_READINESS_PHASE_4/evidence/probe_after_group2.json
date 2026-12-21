@@ -1,0 +1,103 @@
+[
+ {
+  "case": "H01 hidden question answered (HIDDEN-REQUIRED with bus)",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "08ba1741",
+  "issues": []
+ },
+ {
+  "case": "S01 skipped-page answers injected (skip path + NUM)",
+  "stored": [
+   "e4571663",
+   "3e3c981b"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "c51ce703",
+  "issues": []
+ },
+ {
+  "case": "S02 skip path but target missing (required)",
+  "stored": null,
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "This field is required.",
+  "rid": "a62e3d44",
+  "issues": [
+   "3e3c981b:This field is required."
+  ]
+ },
+ {
+  "case": "F01 number format invalid",
+  "stored": null,
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "Enter a valid number.",
+  "rid": "246271e8",
+  "issues": [
+   "2ec37a33:Enter a valid number.",
+   "3e3c981b:This field is required."
+  ]
+ },
+ {
+  "case": "F02 unknown question id",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "83b7aaf8",
+  "issues": []
+ },
+ {
+  "case": "F03 answers is a string",
+  "stored": null,
+  "status": 400,
+  "code": "INVALID_ANSWERS",
+  "message": "Answers must be a list.",
+  "rid": "f6ec898b",
+  "issues": []
+ },
+ {
+  "case": "F04 entry without questionId",
+  "stored": null,
+  "status": 400,
+  "code": "INVALID_ANSWERS",
+  "message": "Every answer needs a question id.",
+  "rid": "7a2609fb",
+  "issues": []
+ },
+ {
+  "case": "F05 object value of unknown shape",
+  "stored": null,
+  "status": 400,
+  "code": "INVALID_ANSWERS",
+  "message": "An answer has an unsupported format.",
+  "rid": "2a90f4cd",
+  "issues": []
+ },
+ {
+  "case": "F06 duplicate answers for one question (last wins)",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "a7d55b8f",
+  "issues": []
+ }
+]

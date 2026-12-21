@@ -11,7 +11,7 @@ export interface SubmissionRow {
   id: string;
   participantLabel: string;
   submittedAt: string;
-  status: 'draft' | 'partial' | 'submitted';
+  status: 'draft' | 'partial' | 'submitted' | 'terminated';
   answerCount: number;
   hasRecording: boolean;
   answers: SubmissionPreviewItem[];
@@ -92,7 +92,7 @@ export const buildSubmissionRows = (
         id: response.id,
         participantLabel,
         submittedAt: response.submittedAt,
-        status: response.status === 'draft' || response.status === 'partial' || response.status === 'submitted'
+        status: response.status === 'draft' || response.status === 'partial' || response.status === 'submitted' || response.status === 'terminated'
           ? response.status
           : 'submitted',
         answerCount: response.answers.length,

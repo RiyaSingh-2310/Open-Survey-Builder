@@ -40,3 +40,9 @@ findings.md
 progress.md
 task_plan.md
 .vercel
+
+# Database dumps / backups must never be committed (migrations under server/prisma are unaffected)
+/backup*.sql
+/*.dump
+/*.sql.gz
+*.sqlite

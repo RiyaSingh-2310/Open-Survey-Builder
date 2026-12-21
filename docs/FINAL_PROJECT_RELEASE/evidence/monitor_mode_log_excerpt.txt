@@ -1,0 +1,14 @@
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"VALIDATION_FAILED","issues":2,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"VALIDATION_FAILED","issues":2,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"VALIDATION_FAILED","issues":3,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"VALIDATION_FAILED","issues":2,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"VALIDATION_FAILED","issues":2,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":true,"issues":0,"dropped":{"unknown":0,"inactive":1,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":true,"issues":0,"dropped":{"unknown":0,"inactive":2,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"VALIDATION_FAILED","issues":1,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"VALIDATION_FAILED","issues":2,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":true,"issues":0,"dropped":{"unknown":1,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"INVALID_ANSWERS","issues":0,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"INVALID_ANSWERS","issues":0,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":false,"code":"INVALID_ANSWERS","issues":0,"dropped":{"unknown":0,"inactive":0,"duplicate":0}}
+[answer-validation:monitor] {"surveyId":"69861ced-e2b1-4caa-85ad-dfbb63933438","ok":true,"issues":0,"dropped":{"unknown":0,"inactive":0,"duplicate":1}}

@@ -89,7 +89,7 @@ export const DataRetentionCard: React.FC<DataRetentionCardProps> = ({
               id="retention-unit"
               value={mergedRetention.unit || 'days'}
               onChange={(e) => updateRetention({ unit: e.target.value as SurveyRetention['unit'] })}
-              className="h-10 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm text-foreground outline-none"
+              className="osb-select h-10 w-full rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm text-foreground outline-none"
             >
               <option value="minutes">Minutes</option>
               <option value="hours">Hours</option>

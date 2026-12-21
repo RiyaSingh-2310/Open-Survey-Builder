@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
+import { NPS_CATEGORY_LABELS, type NpsCategory, type NpsSummary } from '@/lib/nps';
 
 import { ResponseChartRenderer } from './ResponseChartRenderer';
 
@@ -22,6 +23,8 @@ interface ResponseGroup {
   likert: boolean;
   questionType: string;
   isOrphaned?: boolean;
+  nps?: NpsSummary;
+  npsFollowUps?: Array<{ category: NpsCategory; text: string }>;
 }
 
 interface ResponseCardItemProps {
@@ -39,6 +42,7 @@ const getQuestionTypeLabel = (questionType: string, isOrphaned: boolean): string
   if (questionType === 'likert5') return 'Likert 5';
   if (questionType === 'likert7') return 'Likert 7';
   if (questionType === 'likert10') return 'Likert 10';
+  if (questionType === 'nps') return 'NPS';
   return questionType;
 };
 
@@ -49,7 +53,7 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
   isSelected,
   onClick,
 }) => {
-  const supportsCharts = ['multipleChoice', 'checkboxes', 'likert5', 'likert7', 'likert10'].includes(item.questionType);
+  const supportsCharts = ['multipleChoice', 'checkboxes', 'likert5', 'likert7', 'likert10', 'nps'].includes(item.questionType);
   const isOrphaned = item.isOrphaned;
   const totalCount = item.responses.reduce((sum, response) => sum + response.count, 0);
 
@@ -125,6 +129,39 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
       </CardHeader>
 
       <CardContent className="space-y-5 px-5 py-5 sm:px-6">
+        {item.nps && item.nps.total > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="nps-summary">
+            {[
+              { label: 'NPS score', value: String(item.nps.score), hint: '% promoters − % detractors' },
+              { label: 'Promoters (9–10)', value: `${item.nps.promoterPercent}%`, hint: `${item.nps.promoters} responses` },
+              { label: 'Passives (7–8)', value: `${item.nps.passivePercent}%`, hint: `${item.nps.passives} responses` },
+              { label: 'Detractors (0–6)', value: `${item.nps.detractorPercent}%`, hint: `${item.nps.detractors} responses` },
+            ].map((metric) => (
+              <div key={metric.label} className="rounded-2xl border border-border/70 bg-muted/[0.14] px-4 py-3">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{metric.label}</div>
+                <div className="mt-1 text-2xl font-semibold text-foreground">{metric.value}</div>
+                <div className="text-[11px] text-muted-foreground">{metric.hint}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {item.npsFollowUps && item.npsFollowUps.length > 0 && (
+          <div className="rounded-2xl border border-border/70 bg-background px-4 py-3" data-testid="nps-follow-ups">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Follow-up comments</div>
+            <ul className="mt-2 space-y-1.5 text-sm text-foreground">
+              {item.npsFollowUps.slice(0, 5).map((followUp, index) => (
+                <li key={index}>
+                  <span className="mr-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {NPS_CATEGORY_LABELS[followUp.category]}
+                  </span>
+                  {followUp.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {supportsCharts && !isOrphaned ? (
           <div className="overflow-hidden rounded-[26px] border border-border/70 bg-muted/[0.14] p-4">
             <ResponseChartRenderer

@@ -1,4 +1,5 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useState } from 'react';
+import { PortalContainerProvider } from '@/components/ui/portal-container';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -36,6 +37,7 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
   forceHideProductBranding = false,
   contentClassName,
 }) => {
+  const [shellElement, setShellElement] = useState<HTMLElement | null>(null);
   const widthClass = getPublicSurveyWidthClass(appearance);
   const themeStyles = getPublicSurveyThemeStyles(appearance);
   const showBranding = !forceHideProductBranding && shouldShowProductBranding(appearance);
@@ -43,7 +45,8 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
   const coverImage = normalizeBrandingAsset(branding?.coverImage);
 
   return (
-    <div id="public-survey-shell" className="flex min-h-screen flex-col" style={themeStyles}>
+    <PortalContainerProvider value={shellElement}>
+    <div id="public-survey-shell" ref={setShellElement} className="flex min-h-screen flex-col" style={themeStyles}>
       <header className="px-6 py-10 sm:py-12">
         <div className={cn('mx-auto flex w-full items-center justify-between gap-6', widthClass)}>
           <div className="flex min-w-0 items-center gap-4">
@@ -134,5 +137,6 @@ export const PublicSurveyLayout: React.FC<PublicSurveyLayoutProps> = ({
         </footer>
       ) : null}
     </div>
+    </PortalContainerProvider>
   );
 };

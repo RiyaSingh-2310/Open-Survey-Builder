@@ -34,6 +34,8 @@ import {
   shouldCreateRevisionForUpdate,
 } from './survey-revisions.js';
 import { normalizeSurveyQuestions } from '../lib/question-normalization.js';
+import { findServerTermination } from '../lib/survey-flow.js';
+import { checkFinalSubmission, getAnswerValidationMode } from '../lib/answer-validation.js';
 import { assertFormAcceptsResponses, getFormClosedState } from '../lib/form-access.js';
 import { sendSurveyNotifications } from '../lib/survey-notifications.js';
 
@@ -79,6 +81,10 @@ const surveyJsonFieldNames: SurveyJsonFieldName[] = [
   'automationRules',
   'delivery',
 ];
+
+const isRecordLike = (value: unknown): value is Record<string, unknown> => (
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+);
 
 const toInputJsonValue = (value: unknown): Prisma.InputJsonValue => (
   value as unknown as Prisma.InputJsonValue
@@ -386,7 +392,7 @@ export const getSurveyByPublicCode = async (req: Request, res: Response) => {
       ? null
       : (await assertFormAcceptsResponses(survey, async () => submittedCount));
 
-    res.json(sanitizeSurveyForClient(
+    const publicPayload = sanitizeSurveyForClient(
       survey as unknown as Record<string, unknown>,
       {
         locked: isLocked,
@@ -394,7 +400,12 @@ export const getSurveyByPublicCode = async (req: Request, res: Response) => {
         closedTitle: closedState?.title || limitState?.title,
         closedDescription: closedState?.description || limitState?.description,
       },
-    ));
+    );
+    // Owner-only configuration must never reach respondents (Phase 4 security audit).
+    PUBLIC_SURVEY_PRIVATE_FIELDS.forEach((field) => {
+      delete (publicPayload as Record<string, unknown>)[field];
+    });
+    res.json(publicPayload);
   } catch (error) {
     logControllerError('survey.getSurveyByPublicCode', error);
     res.status(500).json({ message: 'Error fetching survey by public code' });
@@ -724,6 +735,51 @@ export const getResponseSession = async (req: Request, res: Response) => {
   }
 };
 
+/** Survey columns that only the owner / team may see. */
+const PUBLIC_SURVEY_PRIVATE_FIELDS = ['userId', 'teamId', 'notifications', 'automationRules', 'retention'] as const;
+
+type FinalAnswersOutcome =
+  | { rejection: ReturnType<typeof checkFinalSubmission>; answers?: undefined }
+  | { rejection?: undefined; answers: unknown };
+
+/**
+ * Applies the Phase 4 server-side validation to a final submission.
+ * `enforce` rejects invalid submissions and stores cleaned answers, `monitor` only logs what it would
+ * have done, `off` keeps the previous behaviour.
+ */
+const evaluateFinalAnswers = (
+  survey: { id: string; questions?: unknown },
+  answers: unknown,
+): FinalAnswersOutcome => {
+  const mode = getAnswerValidationMode();
+  const original = answers || [];
+  if (mode === 'off') return { answers: original };
+
+  const check = checkFinalSubmission(survey, answers);
+  if (mode === 'monitor') {
+    if (!check.ok || check.dropped.unknown + check.dropped.inactive + check.dropped.duplicate > 0) {
+      console.warn('[answer-validation:monitor]', JSON.stringify({
+        surveyId: survey.id,
+        ok: check.ok,
+        code: check.code,
+        issues: check.issues.length,
+        dropped: check.dropped,
+      }));
+    }
+    return { answers: original };
+  }
+
+  return check.ok ? { answers: check.answers } : { rejection: check };
+};
+
+const sendAnswerRejection = (res: Response, check: ReturnType<typeof checkFinalSubmission>) => (
+  res.status(check.status ?? 422).json({
+    message: check.message,
+    code: check.code,
+    issues: check.issues,
+  })
+);
+
 // Response Submission
 export const submitResponse = async (req: Request, res: Response) => {
   const {
@@ -736,6 +792,14 @@ export const submitResponse = async (req: Request, res: Response) => {
   } = req.body;
   const participantId = req.user?.id;
   const effectiveResponseToken = getResponseSessionTokenFromRequest(req);
+
+  if (typeof surveyId !== 'string' || surveyId.length === 0 || surveyId.length > 100) {
+    return res.status(400).json({ message: 'A valid surveyId is required', code: 'INVALID_REQUEST' });
+  }
+  if (responseId !== undefined && responseId !== null && responseId !== ''
+    && (typeof responseId !== 'string' || responseId.length > 100)) {
+    return res.status(400).json({ message: 'responseId must be a string', code: 'INVALID_REQUEST' });
+  }
 
   try {
     const survey = await prisma.survey.findUnique({
@@ -752,6 +816,32 @@ export const submitResponse = async (req: Request, res: Response) => {
 
     const isPartialSubmission = submissionMode === 'partial'
       && isPartialSubmissionCaptureEnabled(survey);
+    const isTerminatedSubmission = submissionMode === 'terminated';
+
+    // Termination is verified on the server: the answers must really match a termination rule,
+    // and a survey that must terminate can never be stored as a normally submitted response.
+    const matchedTermination = isPartialSubmission ? null : findServerTermination(survey, answers);
+
+    if (isTerminatedSubmission && !matchedTermination) {
+      return res.status(422).json({
+        message: 'These answers do not end the survey.',
+        code: 'NO_TERMINATION_RULE',
+      });
+    }
+
+    const terminatedMetadata = matchedTermination
+      ? {
+        ...(isRecordLike(metadata) ? metadata : {}),
+        termination: {
+          questionId: matchedTermination.questionId,
+          actionId: matchedTermination.actionId,
+          pageIndex: matchedTermination.pageIndex,
+          title: matchedTermination.title,
+          message: matchedTermination.message,
+          terminatedAt: new Date().toISOString(),
+        },
+      }
+      : null;
 
     if (!isPartialSubmission) {
       const accessDenial = await assertFormAcceptsResponses(survey, async () => (
@@ -775,6 +865,7 @@ export const submitResponse = async (req: Request, res: Response) => {
     }
 
     const shouldCheckDuplicates = isDuplicateProtectionEnabled(survey)
+      && !isTerminatedSubmission
       && (!isPartialSubmission || shouldPreventDuplicateOnPartialSave(survey));
 
     if (!responseId && isSurveyPasswordProtected(survey)) {
@@ -829,8 +920,41 @@ export const submitResponse = async (req: Request, res: Response) => {
         return res.status(403).json({ message: 'Forbidden' });
       }
 
+      if (existingResponse.status === 'terminated') {
+        if (isTerminatedSubmission) {
+          return res.status(200).json(existingResponse);
+        }
+        return res.status(403).json({
+          message: 'This survey has ended for this response.',
+          code: 'SURVEY_TERMINATED',
+        });
+      }
+
       if (existingResponse.status === 'submitted') {
         return res.status(400).json({ message: 'Response has already been submitted' });
+      }
+
+      if (matchedTermination && terminatedMetadata) {
+        const terminatedResponse = await prisma.surveyResponse.update({
+          where: { id: responseId as string },
+          data: {
+            answers: toInputJsonValue(answers || []),
+            metadata: toInputJsonValue(terminatedMetadata),
+            participantEmail,
+            participantId: existingResponse.participantId ?? participantId,
+            status: 'terminated',
+          },
+        });
+
+        if (isTerminatedSubmission) {
+          return res.status(200).json(terminatedResponse);
+        }
+        // A final submit that should have been terminated is recorded as terminated, never as completed.
+        return res.status(403).json({
+          message: matchedTermination.message,
+          code: 'SURVEY_TERMINATED',
+          title: matchedTermination.title,
+        });
       }
 
       if (isPartialSubmission) {
@@ -848,10 +972,15 @@ export const submitResponse = async (req: Request, res: Response) => {
         return res.status(200).json(updatedResponse);
       }
 
+      const finalOutcome = evaluateFinalAnswers(survey, answers);
+      if (finalOutcome.rejection) {
+        return sendAnswerRejection(res, finalOutcome.rejection);
+      }
+
       const updatedResponse = await prisma.surveyResponse.update({
         where: { id: responseId as string },
         data: {
-          answers: toInputJsonValue(answers || []),
+          answers: toInputJsonValue(finalOutcome.answers),
           metadata: toInputJsonValue(metadata || {}),
           participantEmail,
           participantId: existingResponse.participantId ?? participantId,
@@ -885,10 +1014,37 @@ export const submitResponse = async (req: Request, res: Response) => {
       return res.status(200).json(response);
     }
 
+    if (matchedTermination && terminatedMetadata) {
+      const terminatedResponse = await prisma.surveyResponse.create({
+        data: {
+          surveyId,
+          answers: toInputJsonValue(answers || []),
+          metadata: toInputJsonValue(terminatedMetadata),
+          participantId,
+          participantEmail,
+          status: 'terminated',
+        },
+      });
+
+      if (isTerminatedSubmission) {
+        return res.status(200).json(terminatedResponse);
+      }
+      return res.status(403).json({
+        message: matchedTermination.message,
+        code: 'SURVEY_TERMINATED',
+        title: matchedTermination.title,
+      });
+    }
+
+    const finalOutcome = evaluateFinalAnswers(survey, answers);
+    if (finalOutcome.rejection) {
+      return sendAnswerRejection(res, finalOutcome.rejection);
+    }
+
     const response = await prisma.surveyResponse.create({
       data: {
         surveyId,
-        answers: toInputJsonValue(answers || []),
+        answers: toInputJsonValue(finalOutcome.answers),
         metadata: toInputJsonValue(metadata || {}),
         participantId,
         participantEmail,
@@ -932,7 +1088,11 @@ export const getSurveyResponses = async (req: Request, res: Response) => {
       where: {
         surveyId: surveyId as string,
         deletedAt: null,
-        status: 'submitted',
+        // Terminated respondents (ended by a termination rule) are opt-in so existing consumers
+        // such as response counts keep seeing completed submissions only.
+        status: req.query.includeTerminated === 'true'
+          ? { in: ['submitted', 'terminated'] }
+          : 'submitted',
       },
       orderBy: { submittedAt: 'desc' },
     });
@@ -969,7 +1129,8 @@ export const deleteResponses = async (req: Request, res: Response) => {
 
     const where: Record<string, unknown> = {
       surveyId: surveyId as string,
-      status: 'submitted',
+      // Terminated (screened-out) responses are respondent data too and must be erasable.
+      status: { in: ['submitted', 'terminated'] },
     };
 
     if (participantId) {

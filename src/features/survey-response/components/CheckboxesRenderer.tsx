@@ -59,7 +59,7 @@ export const CheckboxesRenderer: React.FC<CheckboxesRendererProps> = ({
         return (
           <div key={option.id} className="relative">
             <label 
-              htmlFor={`response-${option.id}`}
+              htmlFor={`response-${question.id}-${option.id}`}
               className={cn(
                 "group relative flex items-center p-4 rounded-2xl border transition-all cursor-pointer",
                 isSelected 
@@ -107,7 +107,7 @@ export const CheckboxesRenderer: React.FC<CheckboxesRendererProps> = ({
               </div>
 
               <Checkbox
-                id={`response-${option.id}`}
+                id={`response-${question.id}-${option.id}`}
                 checked={isSelected}
                 onCheckedChange={(checked) => handleCheckboxChange(option.id, checked)}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"

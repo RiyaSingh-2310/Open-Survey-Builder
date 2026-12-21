@@ -45,7 +45,7 @@ export const MultipleChoiceRenderer: React.FC<MultipleChoiceRendererProps> = ({
           return (
             <div key={option.id} className="relative">
               <label 
-                htmlFor={`response-${option.id}`}
+                htmlFor={`response-${question.id}-${option.id}`}
                 className={cn(
                   "group relative flex items-center p-4 rounded-2xl border transition-all cursor-pointer",
                   isSelected 
@@ -94,7 +94,7 @@ export const MultipleChoiceRenderer: React.FC<MultipleChoiceRendererProps> = ({
 
                 <RadioGroupItem
                   value={option.id}
-                  id={`response-${option.id}`}
+                  id={`response-${question.id}-${option.id}`}
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   aria-label={option.text}
                 />

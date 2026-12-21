@@ -1,0 +1,93 @@
+[
+ {
+  "case": "T01 normal submit with answers that must terminate",
+  "stored": null,
+  "status": 403,
+  "code": "SURVEY_TERMINATED",
+  "message": "Thanks, you are not part of this study.",
+  "rid": "9b84c7b5",
+  "issues": []
+ },
+ {
+  "case": "T02 claim terminated without matching rule",
+  "stored": null,
+  "status": 422,
+  "code": "NO_TERMINATION_RULE",
+  "message": "These answers do not end the survey.",
+  "rid": "f956c057",
+  "issues": []
+ },
+ {
+  "case": "E01 surveyId is a number",
+  "status": 400,
+  "code": "INVALID_REQUEST",
+  "message": "A valid surveyId is required"
+ },
+ {
+  "case": "E02 responseId is an object",
+  "status": 400,
+  "code": "INVALID_REQUEST",
+  "message": "responseId must be a string"
+ },
+ {
+  "case": "E03 unknown survey",
+  "status": 404,
+  "code": null,
+  "message": "Survey not found"
+ },
+ {
+  "case": "A01 session token of another response",
+  "status": 403,
+  "code": null,
+  "message": "Forbidden"
+ },
+ {
+  "case": "A02 read another response session",
+  "status": 403,
+  "message": "Forbidden"
+ },
+ {
+  "case": "A03 read response session without token",
+  "status": 403,
+  "message": "Forbidden"
+ },
+ {
+  "case": "A04 submit someone else response without token",
+  "status": 403,
+  "code": null,
+  "message": "Forbidden"
+ },
+ {
+  "case": "U GET /surveys (no token)",
+  "status": 401
+ },
+ {
+  "case": "U GET /surveys/<id> (no token)",
+  "status": 401
+ },
+ {
+  "case": "U GET /surveys/<id>/responses (no token)",
+  "status": 401
+ },
+ {
+  "case": "U GET /surveys/<id>/insights (no token)",
+  "status": 401
+ },
+ {
+  "case": "U DELETE /surveys/<id>/responses (no token)",
+  "status": 401
+ },
+ {
+  "case": "U GET /auth/export (no token)",
+  "status": 401
+ },
+ {
+  "case": "U response-session token used as Bearer (profile)",
+  "status": 401,
+  "message": "Invalid token"
+ },
+ {
+  "case": "U response-session token used as Bearer (responses)",
+  "status": 401
+ }
+]

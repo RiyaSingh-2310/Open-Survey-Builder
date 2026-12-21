@@ -1,0 +1,20 @@
+{
+  "other_session_same_ip_after_flood": 404,
+  "shared_network_50_respondents_x_10_events": {
+    "404": 500
+  },
+  "single_session_flood_125": {
+    "404": 120,
+    "429": 5
+  },
+  "spoof_unlock_remaining_counts_down_for_same_real_ip": [
+    "9",
+    "8",
+    "7"
+  ],
+  "unlock_12_attempts_same_form": {
+    "404": 10,
+    "429": 2
+  },
+  "unlock_other_form": 404
+}

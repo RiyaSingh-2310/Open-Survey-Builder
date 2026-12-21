@@ -35,7 +35,7 @@ export const LikertScaleRenderer: React.FC<LikertScaleRendererProps> = ({
           return (
             <div key={option.id} className="relative">
               <label 
-                htmlFor={`likert-${option.id}`}
+                htmlFor={`likert-${displayQuestion.id}-${option.id}`}
                 className={cn(
                   "group relative flex flex-col items-center justify-center p-6 rounded-2xl border transition-all cursor-pointer h-full text-center",
                   isSelected 
@@ -49,7 +49,7 @@ export const LikertScaleRenderer: React.FC<LikertScaleRendererProps> = ({
                     ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
                     : "bg-muted text-muted-foreground/40 group-hover:bg-muted/40 group-hover:text-muted-foreground/60"
                 )}>
-                  {index + 1}
+                  {/^\d+$/.test(option.text.trim()) ? option.text.trim() : index + 1}
                 </div>
                 
                 <span className={cn(
@@ -61,7 +61,7 @@ export const LikertScaleRenderer: React.FC<LikertScaleRendererProps> = ({
 
                 <RadioGroupItem
                   value={option.id}
-                  id={`likert-${option.id}`}
+                  id={`likert-${displayQuestion.id}-${option.id}`}
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   aria-label={option.text}
                 />

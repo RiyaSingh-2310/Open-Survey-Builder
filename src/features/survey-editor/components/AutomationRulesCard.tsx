@@ -196,7 +196,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
                       operator: e.target.value as AutomationRule['when']['operator'],
                     },
                   })}
-                  className="h-10 rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm text-foreground outline-none"
+                  className="osb-select h-10 rounded-xl border border-border/70 bg-muted/[0.08] px-3 text-sm text-foreground outline-none"
                 >
                   <option value="all">All conditions</option>
                   <option value="any">Any condition</option>
@@ -218,7 +218,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
                       onChange={(e) => updateCondition(rule.id, conditionIndex, {
                         operator: e.target.value as AutomationCondition['operator'],
                       })}
-                      className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
+                      className="osb-select h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
                     >
                       <option value="equals">equals</option>
                       <option value="notEquals">not equals</option>
@@ -311,7 +311,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
                         disabled: true,
                       });
                     }}
-                    className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
+                    className="osb-select h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
                   >
                     <option value="calculate">Calculate computed field</option>
                     <option value="show_question">Show question</option>
@@ -339,7 +339,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
                           ...action,
                           operator: e.target.value as typeof action.operator,
                         })}
-                        className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
+                        className="osb-select h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
                       >
                         <option value="assign">assign</option>
                         <option value="add">add</option>
@@ -373,7 +373,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
                             },
                           ],
                         })}
-                        className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
+                        className="osb-select h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
                       >
                         <option value="field">Field ref</option>
                         <option value="literal">Literal</option>
@@ -410,7 +410,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
                           ...action,
                           required: e.target.value === 'true',
                         })}
-                        className="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
+                        className="osb-select h-10 rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
                       >
                         <option value="true">Required</option>
                         <option value="false">Optional</option>
@@ -450,7 +450,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
                         ...action,
                         disabled: e.target.value === 'true',
                       })}
-                      className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
+                      className="osb-select h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground outline-none"
                     >
                       <option value="true">Disable completion</option>
                       <option value="false">Enable completion</option>

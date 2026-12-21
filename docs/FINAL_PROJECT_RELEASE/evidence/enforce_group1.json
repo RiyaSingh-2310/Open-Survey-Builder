@@ -1,0 +1,103 @@
+[
+ {
+  "case": "V01 valid normal path",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "1d6ff6e1",
+  "issues": []
+ },
+ {
+  "case": "V02 valid skip path (NUM/MULTI/HIDDEN skipped)",
+  "stored": [
+   "e4571663",
+   "3e3c981b"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "96a4fb79",
+  "issues": []
+ },
+ {
+  "case": "V03 valid walk path with hidden-required shown",
+  "stored": [
+   "e4571663",
+   "2ec37a33",
+   "d7e72307",
+   "5a050fd0",
+   "3e3c981b"
+  ],
+  "status": 201,
+  "code": null,
+  "message": "",
+  "rid": "c02510a7",
+  "issues": []
+ },
+ {
+  "case": "R01 required NUM missing",
+  "stored": null,
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "This field is required.",
+  "rid": "6097d135",
+  "issues": [
+   "2ec37a33:This field is required.",
+   "3e3c981b:This field is required."
+  ]
+ },
+ {
+  "case": "R02 required ROUTE missing",
+  "stored": null,
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "This field is required.",
+  "rid": "6af8c438",
+  "issues": [
+   "e4571663:This field is required.",
+   "3e3c981b:This field is required."
+  ]
+ },
+ {
+  "case": "R03 empty answers []",
+  "stored": null,
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "This field is required.",
+  "rid": "9d2d194f",
+  "issues": [
+   "e4571663:This field is required.",
+   "2ec37a33:This field is required.",
+   "3e3c981b:This field is required."
+  ]
+ },
+ {
+  "case": "R04 required NUM blank string",
+  "stored": null,
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "This field is required.",
+  "rid": "556e7445",
+  "issues": [
+   "2ec37a33:This field is required.",
+   "3e3c981b:This field is required."
+  ]
+ },
+ {
+  "case": "R05 hidden-required shown (walk) but missing",
+  "stored": null,
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "This field is required.",
+  "rid": "0363af6b",
+  "issues": [
+   "5a050fd0:This field is required.",
+   "3e3c981b:This field is required."
+  ]
+ }
+]
