@@ -42,8 +42,11 @@ const mapLogicConditions = (logic: QuestionLogic): ConditionGroup => {
     return leaf;
   });
 
+  // Older editor builds persisted the AND/OR toggle as `conditionOperator`.
+  const legacyMatch = (logic as QuestionLogic & { conditionOperator?: 'all' | 'any' }).conditionOperator;
+
   return {
-    operator: logic.match === 'any' ? 'any' : 'all',
+    operator: (logic.match ?? legacyMatch) === 'any' ? 'any' : 'all',
     conditions,
   };
 };

@@ -413,11 +413,15 @@ const QuestionConditionalLogic: React.FC<QuestionConditionalLogicProps> = ({
   onQuestionChange,
 }) => {
   const logic = question.logic;
+  // The runtime reads `match`; `conditionOperator` was written by earlier editor versions.
+  const legacyMatch = (logic as (QuestionLogic & { conditionOperator?: 'all' | 'any' }) | undefined)
+    ?.conditionOperator;
+  const matchMode: 'all' | 'any' = (logic?.match ?? legacyMatch) === 'any' ? 'any' : 'all';
 
   const updateLogic = useCallback(
     (patch: Partial<QuestionLogic>) => {
       const base: QuestionLogic = {
-        conditionOperator: 'all',
+        match: 'all',
         conditions: [],
         actions: [],
         ...logic,
@@ -450,7 +454,7 @@ const QuestionConditionalLogic: React.FC<QuestionConditionalLogicProps> = ({
     updateLogic({ actions: (logic?.actions ?? []).filter((a) => a.id !== id) });
 
   const toggleOperator = () =>
-    updateLogic({ conditionOperator: logic?.conditionOperator === 'all' ? 'any' : 'all' });
+    updateLogic({ match: matchMode === 'any' ? 'all' : 'any' });
 
   return (
     <div className="space-y-8">
@@ -476,7 +480,7 @@ const QuestionConditionalLogic: React.FC<QuestionConditionalLogicProps> = ({
                   onClick={toggleOperator}
                   className="rounded-full border border-border/70 bg-muted/20 px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary hover:border-primary/40"
                 >
-                  {logic?.conditionOperator === 'all' ? 'AND' : 'OR'}
+                  {matchMode === 'any' ? 'OR' : 'AND'}
                 </button>
                 <div className="h-px flex-1 bg-border/40" />
               </div>

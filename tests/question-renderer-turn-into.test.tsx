@@ -53,8 +53,8 @@ describe('question renderer turn-into variants', () => {
       />,
     );
 
-    expect(html).toContain('<select');
-    expect(html).toContain('multiple=""');
+    // Multi-select renders as checkboxes so bulk-inserted options stay visible.
+    expect(html).toContain('role="checkbox"');
     expect(html).toContain('Sales');
     expect(html).toContain('Support');
   });
