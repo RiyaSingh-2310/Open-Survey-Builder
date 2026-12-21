@@ -30,7 +30,8 @@ import { RecordingsTab } from '../components/RecordingsTab';
 import { BlockInserter } from '../components/BlockInserter';
 import { EditorTabCanvas } from '../components/EditorTabCanvas';
 import { QuestionSettingsPopover } from '../components/QuestionSettingsPopover';
-import { BulkInsertOptionsDialog } from '../components/BulkInsertOptionsDialog';
+import { BulkInsertOptionsDialog, getBulkInsertTargets } from '../components/BulkInsertOptionsDialog';
+import { applyBulkInsert, type OptionListTarget } from '../lib/option-order';
 import { type EditorInsertType } from '../lib/editor-blocks';
 import { getActiveQuestionShortcutAction } from '../lib/editor-shortcuts';
 
@@ -331,21 +332,20 @@ const SurveyEditorPage = () => {
 
   const activeQuestion = survey?.questions.find((q) => q.id === activeQuestionId) ?? null;
 
+  const bulkInsertQuestion = survey?.questions.find((q) => q.id === (bulkInsertQuestionId ?? activeQuestionId)) ?? null;
+
   const openBulkInsert = useCallback((questionId: string | null) => {
     if (!questionId) return;
     setBulkInsertQuestionId(questionId);
     setBulkInsertOpen(true);
   }, []);
 
-  const handleBulkInsert = useCallback((options: QuestionOption[]) => {
+  const handleBulkInsert = useCallback((options: QuestionOption[], target: OptionListTarget = 'options') => {
     const targetId = bulkInsertQuestionId ?? activeQuestionId;
-    const target = survey?.questions.find((q) => q.id === targetId);
-    if (!target || options.length === 0) return;
+    const question = survey?.questions.find((q) => q.id === targetId);
+    if (!question || options.length === 0) return;
 
-    updateQuestion({
-      ...target,
-      options: [...(target.options ?? []), ...options],
-    });
+    updateQuestion(applyBulkInsert(question, options, target));
     setBulkInsertQuestionId(null);
   }, [activeQuestionId, bulkInsertQuestionId, survey?.questions, updateQuestion]);
 
@@ -405,6 +405,10 @@ const SurveyEditorPage = () => {
           if (!open) setBulkInsertQuestionId(null);
         }}
         onInsert={handleBulkInsert}
+        targets={getBulkInsertTargets(
+          bulkInsertQuestion?.type === 'matrix',
+          bulkInsertQuestion?.type === 'ranking',
+        )}
       />
 
       <div className="flex h-dvh max-h-dvh w-full overflow-hidden bg-background">

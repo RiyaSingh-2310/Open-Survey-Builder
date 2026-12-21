@@ -476,7 +476,7 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
   const turnIntoGroup = getTurnIntoGroup(blockType);
   const turnIntoTargets = getTurnIntoTargets(turnIntoGroup);
   const turnIntoCategories = getTurnIntoCategories(turnIntoGroup);
-  const isChoiceBlock = ['multipleChoice', 'dropdown', 'checkboxes', 'multiSelect'].includes(blockType);
+  const isChoiceBlock = ['multipleChoice', 'dropdown', 'checkboxes', 'multiSelect', 'ranking', 'matrix'].includes(blockType);
   const title = question.text?.trim() || (isSystem ? getQuestionBlockLabel(question) : 'Untitled question');
 
   // Close on outside click
@@ -638,7 +638,7 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
             {!isSystem && isChoiceBlock && (
               <ActionRow
                 icon={<ClipboardList className="h-4 w-4" />}
-                label="Bulk insert options"
+                label={blockType === 'matrix' ? 'Bulk insert rows / columns' : blockType === 'ranking' ? 'Bulk insert items' : 'Bulk insert options'}
                 kbd="⌘⇧O"
                 onClick={onBulkInsert}
               />

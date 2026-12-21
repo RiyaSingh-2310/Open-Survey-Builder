@@ -48,7 +48,7 @@ export const QuestionSection: React.FC<QuestionSectionProps> = ({
   onCloseLogic,
 }) => {
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 

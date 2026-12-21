@@ -6,10 +6,15 @@ import { SortableQuestionCard } from '@/features/survey-editor/components/Sortab
 import type { Question } from '@/types/survey';
 
 vi.mock('@dnd-kit/sortable', () => ({
+  SortableContext: ({ children }: { children: React.ReactNode }) => children,
+  sortableKeyboardCoordinates: () => undefined,
+  verticalListSortingStrategy: () => null,
+  arrayMove: <T,>(items: T[]) => items,
   useSortable: () => ({
     attributes: {},
     listeners: {},
     setNodeRef: () => {},
+    setActivatorNodeRef: () => {},
     transform: null,
     transition: undefined,
     isDragging: false,
@@ -53,5 +58,9 @@ describe('sortable question card menu', () => {
     expect(html).toContain('Block options');
     expect(html).toContain('Add block below');
     expect(html).toContain('Drag to reorder');
+    // Each option row has its own six-dot handle, and the list can be randomized / bulk inserted.
+    expect(html).toContain('Drag to reorder option 1');
+    expect(html).toContain('Randomize option order');
+    expect(html).toContain('Bulk insert');
   });
 });

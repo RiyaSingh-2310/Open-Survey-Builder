@@ -1650,6 +1650,36 @@ The code is in the best verified state it has been in: all local gates are green
 
 ---
 
+## 30. Introduction survey, result pages and refresh-safe responding (2026-12-21)
+
+**Status: PARTIALLY COMPLETE.** The code and tests are done and verified locally in a real browser; the live "Introduction" survey is **not yet created on production** because that needs an authenticated production session, which this environment does not have.
+
+### 30.1 What changed
+
+| Area | Change |
+| --- | --- |
+| Progress | The progress bar is the first element of every page, directly above the section title. The survey title/description appear under it only when the page does not already open with the author's own heading. Content blocks (headings, text) use tighter spacing. |
+| Refresh | Draft is read synchronously on load, so a refresh never opens a second response session. The Welcome page is skipped when there is saved progress; the page index is not saved until restore has run; answers typed before the session exists are saved when it starts; `form_start` is sent once per page view; the public survey query no longer refetches on focus / reconnect / remount. Reaching an end screen is remembered for the tab (`sessionStorage`), so refreshing a result page does not restart the survey or create an empty response. `?fresh=1` forgets this browser's progress (review aid). |
+| Result pages | New `SurveyResultPage` with its own icon and colour for Completed, Terminated, Over quota, Quality termination and Closed. It replaces `SurveyTerminatedPage` and the "nothing shown" case for forms without thank-you content. |
+| Termination reason | Terminate actions have an `outcome` (`terminated` / `over_quota` / `quality`), chosen in the logic editor and stored with the response; the server returns it on refused submits. The public payload has `publicAccessState.closedReason` (`closed` / `quota`); a real `maxSubmissions` limit shows the Over-quota page. |
+| Languages | English, Italian, Spanish, French, German, Portuguese, Hindi. Language = `?lang=xx`, else Form settings > Language (`settings.locale`), else English. Built-in texts are translated; text typed by the author (custom title/message) is shown exactly as written. |
+| Script | `scripts/demo/build-introduction-survey.mjs` builds the Introduction survey through the real API (refuses to run if a survey with that title exists; never edits other surveys). |
+
+### 30.2 Verification (local, real browser + real API/MySQL)
+
+- Gates: FE 350 tests, BE 205 tests, 0 `tsc` errors, 0 ESLint errors (19 pre-existing warnings), both builds pass, `npm audit` 0 vulnerabilities.
+- Introduction survey (47 blocks, 6 pages): welcome page, every page filled, number-range validation blocks Next, max-3 checkboxes, show/hide follow-up, skip-to-section (Section D skipped, Previous returns to C), NPS follow-up, ranking, matrix, media blocks, upload/signature blocks, submit.
+- Refresh on page 1, 2, 5 and 6 restored the same page and answers; the refresh made only the survey GET and insight events (no new response session); three focus/visibility cycles caused 0 API calls; no horizontal scroll at 390 px.
+- Result flows reached through the real rules: screen-out (Under 18), over quota (Enterprise segment), quality (attention check), completed, and closed / quota via real `isClosed` and `maxSubmissions` settings (restored afterwards). Each survives a refresh. 7 languages x 5 outcomes = 35 distinct, rendered texts.
+
+### 30.3 Not done / blocked
+
+1. The live Introduction survey does not exist yet: run `API_BASE=https://api-production-ea2740da.up.railway.app/api SB_EMAIL=... SB_PASSWORD=... node scripts/demo/build-introduction-survey.mjs --publish` with a production account (or give a session), then the live checks (refresh, every flow, closed toggle) can be executed.
+2. The frontend deploy that contains the result pages is live (bundle contains them); whether the Railway API deploy contains the new `outcome` / `closedReason` fields is unverified until a survey can be read there.
+3. Payment and reCAPTCHA blocks remain intentionally unavailable.
+
+---
+
 
 ---
 

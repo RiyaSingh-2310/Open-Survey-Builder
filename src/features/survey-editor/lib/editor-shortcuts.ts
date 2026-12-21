@@ -22,6 +22,8 @@ const choiceShortcutBlockTypes = new Set([
   'dropdown',
   'checkboxes',
   'multiSelect',
+  'ranking',
+  'matrix',
 ]);
 
 const isSystemBlock = (question: Question): boolean =>

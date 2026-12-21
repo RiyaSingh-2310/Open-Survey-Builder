@@ -1,6 +1,6 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
-import { Calculator, EyeOff, GripVertical, Link2, Plus, Trash2, Volume2 } from 'lucide-react';
+import { Calculator, EyeOff, Link2, Trash2, Volume2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -17,6 +17,11 @@ import {
 } from '@/features/survey-editor/lib/editor-blocks';
 import { useQuestionMedia } from '@/features/survey-editor/hooks/useQuestionMedia';
 import { useQuestionOptions } from '@/features/survey-editor/hooks/useQuestionOptions';
+import { applyBulkInsert, setOptionOrder, shuffleOptions } from '@/features/survey-editor/lib/option-order';
+import { BulkInsertOptionsDialog, getBulkInsertTargets } from './BulkInsertOptionsDialog';
+import { OptionListFooter, OptionListHeader } from './OptionListToolbar';
+import { SortableOptionList } from './SortableOptionList';
+import { MatrixEditor } from './MatrixEditor';
 
 interface QuestionInlineEditorProps {
   question: Question;
@@ -48,103 +53,127 @@ const ChoiceOptionsEditor: React.FC<{
   const blockType = getNormalizedBlockType(question);
   const badge = question.badgeType ?? 'letters';
   const { addOption, deleteOption, updateOptionText } = useQuestionOptions(question, onQuestionChange);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const isRanking = question.type === 'ranking';
   const isMulti = question.type === 'checkboxes' || blockType === 'multiSelect' || blockType === 'checkboxes';
   const isDropdown = blockType === 'dropdown' || blockType === 'multiSelect';
   const isSingleChoice = blockType === 'multipleChoice';
+  const noun = isRanking ? 'item' : 'option';
+
+  const title = isRanking ? (
+    <>
+      Ranking items
+      <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground/50">(respondents drag to rank)</span>
+    </>
+  ) : (
+    <>
+      {isDropdown
+        ? blockType === 'multiSelect'
+          ? 'Multi-select options'
+          : 'Dropdown options'
+        : isMulti
+          ? 'Multiple choice options'
+          : 'Single choice options'}
+      <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground/50">
+        {isDropdown
+          ? '(dropdown for respondents)'
+          : isMulti
+            ? '(checkboxes for respondents)'
+            : '(radio buttons for respondents)'}
+      </span>
+    </>
+  );
 
   return (
     <div className="mt-4 space-y-2">
-      <div className="pb-1 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">
-        {isDropdown
-          ? blockType === 'multiSelect'
-            ? 'Multi-select options'
-            : 'Dropdown options'
-          : isMulti
-            ? 'Multiple choice options'
-            : 'Single choice options'}
-        <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground/50">
-          {isDropdown
-            ? '(dropdown for respondents)'
-            : isMulti
-              ? '(checkboxes for respondents)'
-              : '(radio buttons for respondents)'}
-        </span>
-      </div>
-      {question.options.map((option, index) => (
-        <div
-          key={option.id}
-          className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/15 px-4 py-2.5"
-        >
-          {isMulti ? (
-            <Checkbox disabled className="shrink-0 opacity-60" aria-hidden tabIndex={-1} />
-          ) : isSingleChoice || !isDropdown ? (
-            <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background" aria-hidden />
-          ) : (
-            badge !== 'off' && (
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-[11px] font-semibold text-muted-foreground">
-                {buildBadge(index, badge)}
+      <OptionListHeader
+        title={title}
+        noun={noun}
+        count={question.options.length}
+        onShuffle={() => onQuestionChange(setOptionOrder(question, shuffleOptions(question.options)))}
+      />
+      <SortableOptionList
+        items={question.options}
+        itemLabel={noun}
+        onReorder={(next) => onQuestionChange(setOptionOrder(question, next))}
+      >
+        {(option, index, handle) => (
+          <div className="flex items-center gap-2 rounded-2xl border border-border/60 bg-muted/15 py-2.5 pl-2 pr-4">
+            {handle}
+            {isRanking ? (
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-[11px] font-semibold text-muted-foreground" aria-hidden>
+                {index + 1}
               </div>
-            )
-          )}
-          <Input
-            value={option.text}
-            onChange={(event) => updateOptionText(option.id, event.target.value)}
-            onClick={(event) => event.stopPropagation()}
-            placeholder={`Option ${index + 1}`}
-            className="h-9 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
-            aria-label={`Option ${index + 1} label`}
-          />
-          {question.randomizeOptions === true && (
-            <label
-              className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+            ) : isMulti ? (
+              <Checkbox disabled className="shrink-0 opacity-60" aria-hidden tabIndex={-1} />
+            ) : isSingleChoice || !isDropdown ? (
+              <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background" aria-hidden />
+            ) : (
+              badge !== 'off' && (
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-[11px] font-semibold text-muted-foreground">
+                  {buildBadge(index, badge)}
+                </div>
+              )
+            )}
+            <Input
+              value={option.text}
+              onChange={(event) => updateOptionText(option.id, event.target.value)}
               onClick={(event) => event.stopPropagation()}
+              placeholder={`${isRanking ? 'Item' : 'Option'} ${index + 1}`}
+              className="h-9 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+              aria-label={`${isRanking ? 'Item' : 'Option'} ${index + 1} label`}
+            />
+            {question.randomizeOptions === true && (
+              <label
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <Switch
+                  checked={option.fixed === true}
+                  onCheckedChange={(checked) => onQuestionChange({
+                    ...question,
+                    options: question.options.map((candidate) => (
+                      candidate.id === option.id ? { ...candidate, fixed: checked || undefined } : candidate
+                    )),
+                  })}
+                  aria-label={`Keep option ${index + 1} in position`}
+                  className="scale-75"
+                />
+                Keep position
+              </label>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="shrink-0 rounded-full text-muted-foreground hover:text-destructive"
+              onClick={(event) => {
+                event.stopPropagation();
+                deleteOption(option.id);
+              }}
+              aria-label={`Remove ${noun} ${index + 1}`}
             >
-              <Switch
-                checked={option.fixed === true}
-                onCheckedChange={(checked) => onQuestionChange({
-                  ...question,
-                  options: question.options.map((candidate) => (
-                    candidate.id === option.id ? { ...candidate, fixed: checked || undefined } : candidate
-                  )),
-                })}
-                aria-label={`Keep option ${index + 1} in position`}
-                className="scale-75"
-              />
-              Keep position
-            </label>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="shrink-0 rounded-full text-muted-foreground hover:text-destructive"
-            onClick={(event) => {
-              event.stopPropagation();
-              deleteOption(option.id);
-            }}
-            aria-label={`Remove option ${index + 1}`}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      ))}
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+      </SortableOptionList>
       {question.allowOther && (
         <div className="flex items-center gap-3 rounded-2xl border border-dashed border-border/60 bg-muted/10 px-4 py-3">
           <span className="text-sm italic text-muted-foreground/60">Other…</span>
         </div>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-1 rounded-full border-border/70 bg-background px-4"
-        onClick={(event) => {
-          event.stopPropagation();
-          addOption(`Option ${question.options.length + 1}`);
-        }}
-      >
-        <Plus className="mr-1.5 h-3.5 w-3.5" />
-        Add option
-      </Button>
+      <OptionListFooter
+        noun={noun}
+        onAdd={() => addOption(`${isRanking ? 'Item' : 'Option'} ${question.options.length + 1}`)}
+        onBulkInsert={() => setBulkOpen(true)}
+      />
+      <BulkInsertOptionsDialog
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        targets={getBulkInsertTargets(false, isRanking)}
+        onInsert={(incoming, target) => onQuestionChange(applyBulkInsert(question, incoming, target))}
+      />
     </div>
   );
 };
@@ -386,49 +415,6 @@ const MediaBlockPreview: React.FC<{ question: Question; blockType: QuestionBlock
   );
 };
 
-const MatrixPreview: React.FC<{ question: Question }> = ({ question }) => {
-  const cols = question.matrixColumns ?? [];
-  return (
-    <div className="mt-4 overflow-hidden rounded-2xl border border-border/60">
-      <div
-        className="grid border-b border-border/60 bg-muted/10 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
-        style={{ gridTemplateColumns: `minmax(160px,1.4fr) repeat(${Math.max(cols.length, 1)}, minmax(0,1fr))` }}
-      >
-        <span>Statement</span>
-        {cols.map((c) => <span key={c.id} className="text-center">{c.text}</span>)}
-      </div>
-      {question.options.slice(0, 3).map((row) => (
-        <div
-          key={row.id}
-          className="grid items-center border-b border-border/40 px-4 py-3 last:border-b-0"
-          style={{ gridTemplateColumns: `minmax(160px,1.4fr) repeat(${Math.max(cols.length, 1)}, minmax(0,1fr))` }}
-        >
-          <span className="text-sm text-foreground/80">{row.text}</span>
-          {cols.map((c) => (
-            <div key={c.id} className="flex justify-center">
-              <div className="h-4 w-4 rounded-full border border-border/70 bg-background" />
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const RankingPreview: React.FC<{ question: Question }> = ({ question }) => (
-  <div className="mt-4 space-y-2">
-    {question.options.map((option, index) => (
-      <div key={option.id} className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/15 px-4 py-3">
-        <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-background text-[11px] font-semibold text-muted-foreground border border-border/60">
-          {index + 1}
-        </div>
-        <span className="flex-1 text-sm text-foreground/80">{option.text}</span>
-        <GripVertical className="h-4 w-4 text-muted-foreground/40" />
-      </div>
-    ))}
-  </div>
-);
-
 // ── System block (hidden / calculated) ──────────────────────────────────────
 
 const SystemBlockCard: React.FC<{
@@ -509,7 +495,6 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
   const showScale = isScaleBlock(question);
   const showTextInput = isTextInputBlock(question);
   const showMatrix = question.type === 'matrix';
-  const showRanking = question.type === 'ranking';
   const showAdvanced =
     question.type === 'fileUpload' ||
     question.type === 'signature' ||
@@ -648,8 +633,7 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
           {showScale && <ScalePreview question={question} />}
           {question.type === 'nps' && <NpsPreview question={question} />}
           {showTextInput && <TextInputPreview question={question} />}
-          {showMatrix && <MatrixPreview question={question} />}
-          {showRanking && <RankingPreview question={question} />}
+          {showMatrix && <MatrixEditor question={question} onQuestionChange={onQuestionChange} />}
           {showAdvanced && (
             <div className="mt-4 rounded-2xl border border-dashed border-border/60 bg-muted/10 px-4 py-4 text-sm text-muted-foreground/60">
               {question.placeholder || 'This block type will be rendered for respondents.'}

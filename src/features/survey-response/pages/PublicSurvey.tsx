@@ -86,6 +86,16 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     error,
     refetch,
   } = useQuerySurveyByPublicCode(publicCode || '', isPreviewMode);
+  // The end screen the respondent reached (completed, screened out, over quota, quality, closed).
+  const [result, setResult] = useState<StoredResult | null>(() => (
+    isPreviewMode ? null : getStoredResult(publicCode)
+  ));
+  // No response session is opened once the respondent already reached an end screen, or while the form is
+  // closed / locked: refreshing a result page must not create another (empty) response.
+  const sessionSurveyId = (
+    result
+    || (!isPreviewMode && (getPublicAccessClosedContent(survey) || survey?.publicAccessState?.passwordRequired))
+  ) ? undefined : survey?.id;
   const { 
     answers, 
     handleAnswerChange, 
@@ -98,7 +108,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     updateStoredDraft,
     markSubmitted,
   } = useSurveyResponseLogic(
-    survey?.id,
+    sessionSurveyId,
     publicCode || survey?.id,
     publicCode,
     survey?.questions || [],
@@ -114,10 +124,6 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const [passwordError, setPasswordError] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
-  // The end screen the respondent reached (completed, screened out, over quota, quality, closed).
-  const [result, setResult] = useState<StoredResult | null>(() => (
-    isPreviewMode ? null : getStoredResult(publicCode)
-  ));
   const restoredRef = useRef(false);
   const formStartSentRef = useRef(false);
   // Preview has no response session; use a per-load seed so randomization can still be previewed.

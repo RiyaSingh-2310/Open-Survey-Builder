@@ -108,7 +108,7 @@ export const SortableQuestionCard: React.FC<SortableQuestionCardProps> = ({
         <div
           {...attributes}
           {...listeners}
-          className="flex h-7 w-7 cursor-grab items-center justify-center rounded-xl border border-border/60 bg-background text-muted-foreground/50 shadow-sm hover:text-foreground active:cursor-grabbing"
+          className="flex h-7 w-7 cursor-grab touch-none items-center justify-center rounded-xl border border-border/60 bg-background text-muted-foreground/50 shadow-sm hover:text-foreground active:cursor-grabbing"
           title="Drag to reorder"
         >
           <GripVertical size={13} />

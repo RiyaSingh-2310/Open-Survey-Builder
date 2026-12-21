@@ -124,9 +124,10 @@ export interface LogicActionJumpToBlock {
   targetId: string;
 }
 
-/** Ends the survey: the respondent sees a termination screen and cannot continue or submit. */
+/** Why a survey ended early; selects the end screen the respondent sees. */
 export type TerminationOutcome = 'terminated' | 'over_quota' | 'quality';
 
+/** Ends the survey: the respondent sees a termination screen and cannot continue or submit. */
 export interface LogicActionTerminate {
   id: string;
   type: 'terminate_survey';
