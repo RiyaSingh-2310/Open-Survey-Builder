@@ -6968,6 +6968,38 @@ Intended workflow: **GitHub push → Railway API deployment → API health verif
 
 Compatibility: **new API + old frontend** is safe (validation is lenient about unknown ids / hidden answers; old clients never send termination); **new frontend + old API** is **not** safe for termination (8.5) — hence API first.
 
+### 23.4 Railway API runbook (prepared against commit `4408efb`; nothing below has been executed)
+
+**Verified from the repository (local, read-only):**
+
+| Item | Finding |
+|---|---|
+| Required service settings | Source repo `RiyaSingh-2310/Open-Survey-Builder`, branch `main`, **Root Directory `server`** (repo-root `Dockerfile` is the nginx frontend image; `server/Dockerfile` + `server/railway.toml` are the API). Not inspectable here. |
+| Build | `server/Dockerfile` two-stage: `npm ci` → `prisma generate` → `npm run build` (`tsc` → `dist`). |
+| Start | `CMD`: create `${UPLOADS_DIR:-/data/uploads}/{avatars,recordings}` → `npx prisma migrate deploy` → `npm start` (`node dist/index.js`). Listens on `0.0.0.0:$PORT` (Railway injects `PORT`). |
+| Health check | `server/railway.toml`: `/health/ready`, timeout 120 s, restart ON_FAILURE ×5. |
+| Readiness | `/health/ready` and `/api/health/ready` run `SELECT 1`: **200** `{status:ok,database:ok}` only when the DB answers; **503** `{status:degraded,database:unavailable}` otherwise (tested with an unreachable `DATABASE_URL`: 503 after ≈20 s — correct but slow; an optional 5 s timeout around the query would make it fail fast). `/health` is liveness only. |
+| Database safety | The only DB command at deploy is `prisma migrate deploy` (applies pending migrations only; never reset / `db push` / seed). No migration was added by this work (`mysql_init`, `user_two_factor` only). `user_two_factor` is additive (`ADD COLUMN` ×4, no drops). The live API already serves 2FA routes (`/api/auth/2fa/status` → 401) and reports `twoFactor.enabled`, so that migration is almost certainly applied already; **unverified** without DB/Railway access. (`docker-compose.yml` has a `db push` fallback — local only, not used by Railway.) |
+| Runtime data job | `retention-cleanup` runs 15 s after every boot and hourly: only for surveys whose `retention` setting is enabled it soft-deletes expired responses (writes a `responseDeletion` backup row) and permanently deletes soft-deleted responses past `purgeAfter`. Pre-existing and unchanged since `72b8fd0`, but it is the one thing that can change production data after a (re)start. |
+| Uploads | `UPLOADS_DIR=/data/uploads` (Dockerfile default). Code uses `avatars/`, `branding/`, `recordings/` under it (`branding` is created by the uploader at start-up; recordings are served only through the authenticated route). The container runs as root, so a root-owned empty volume is writable. **Mount the existing volume at `/data/uploads`; do not create a new one, or existing files appear lost.** |
+| Monitor mode | `SERVER_ANSWER_VALIDATION=monitor` stores answers unchanged and logs `[answer-validation:monitor]` (counts only). Server-side **termination verification still runs in monitor mode** (independent of the mode). |
+
+**Variables (names only — set/verify in Railway, never paste values anywhere):**
+`DATABASE_URL` (required), `JWT_SECRET` (required, ≥ 32 chars, not a default), `NODE_ENV=production`, `PORT` (injected), `FRONTEND_URL` and/or `ALLOWED_ORIGINS` = `https://open-survey-builder.vercel.app`, `UPLOADS_DIR=/data/uploads`, `SERVER_ANSWER_VALIDATION=monitor`; optional: `TRUST_PROXY_HOPS` (default 1), `PUBLIC_RATE_LIMIT_*_MAX`, `TWO_FACTOR_ENABLED`, SMTP variables (`SMTP_*`; without them password reset stays disabled). Keep a single replica (rate limits are per process).
+
+**API-first procedure (owner performs steps 1–4):**
+1. Railway: take a MySQL backup/snapshot; note the current deployment ID (rollback target).
+2. Check Settings → Source (repo, `main`, Root Directory `server`), Deploy (Dockerfile, health check `/health/ready`), Volume (`/data/uploads`), Variables (list above).
+3. Deploy the latest `main` (`4408efb`) — this is the production trigger the assistant does not press.
+4. Watch the deploy log: `prisma migrate deploy` should report no pending migrations (or only `user_two_factor`), then `Server running`.
+5. Run `docs/FINAL_PROJECT_RELEASE/evidence/live_api_verify.sh [API_BASE] [PUBLIC_CODE]` (read-only). Railway counts as deployed **only when it exits 0**.
+6. Then (approved, with a dedicated test survey): response-session + termination submission through the Vercel domain, NPS survey, login.
+7. Review `[answer-validation:monitor]` logs, then switch to `enforce` and repeat step 6.
+
+**Rollback:** API — Railway → Deployments → previous deployment → Redeploy/Rollback (no schema change to undo; the migration is additive). Frontend — Vercel Instant Rollback to the `72b8fd0` deployment (only needed if termination rules are in use and the API cannot be rolled forward). Never restore the database unless data corruption is shown.
+
+**Executable as soon as access exists:** the 8 authenticated browser checks (Answers tab desktop/390 px, CSV content, NPS editor save/reload, logic-editor warnings, summary vs submission counts, terminated rows, bulk-delete confirmation, builder lifecycle) need a manual sign-in at `http://localhost:8080/login`; the production compatibility audit is `server/scripts/legacy-compat-audit.ts` + `evidence/production_readonly_queries.sql` (read-only; exit 2 on blockers) and needs a read-only `DATABASE_URL`.
+
 
 ## 24. Backup and rollback instructions
 
