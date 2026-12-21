@@ -1712,7 +1712,7 @@ Tabs / newlines both separate entries; blank entries are dropped; an entry is a 
 | Frontend unit tests (`vitest run`) | **PASS** 83 files / 375 tests |
 | Backend tests (`cd server && npm test`) | **PASS** 40 files / 205 tests (server code unchanged this round) |
 | `tsc --noEmit` frontend / `tsc --noEmit` backend | **PASS** / **PASS** (0 errors) |
-| ESLint | **PASS** 0 errors; **18 warnings** left (was 19). 11 are `react-refresh/only-export-components` in shadcn/ui primitives and context files that intentionally export hooks/variants beside components; 6 are `exhaustive-deps` in auth/profile/recording/save hooks where adding the dependency would re-run effects (login redirect, recording cleanup, draft loading) — left unchanged on purpose. |
+| ESLint | **PASS** 0 errors; **18 warnings** left (was 19). 13 are `react-refresh/only-export-components` in shadcn/ui primitives and context/provider files that intentionally export hooks/variants beside components; 5 are `exhaustive-deps` (pending-approval, login, account-security, recording widget, survey-state hooks) where adding the dependency would re-run effects (login redirect, recording cleanup, draft loading) — left unchanged on purpose. |
 | `vite build` | **PASS** |
 | `prisma validate`, `migrate status`, `migrate diff` (local MySQL) | **PASS** (valid; "Database schema is up to date"; "No difference detected") |
 | `npm audit --omit=dev` (frontend, server) | **PASS** 0 vulnerabilities / 0 vulnerabilities |
