@@ -17,9 +17,9 @@ import {
 } from '@/features/survey-editor/lib/editor-blocks';
 import { useQuestionMedia } from '@/features/survey-editor/hooks/useQuestionMedia';
 import { useQuestionOptions } from '@/features/survey-editor/hooks/useQuestionOptions';
-import { applyBulkInsert, setOptionOrder, shuffleOptions } from '@/features/survey-editor/lib/option-order';
-import { BulkInsertOptionsDialog, getBulkInsertTargets } from './BulkInsertOptionsDialog';
-import { OptionListFooter, OptionListHeader } from './OptionListToolbar';
+import { duplicateOption, findInvalidOptionIds, getBulkInsertTargets, setOptionOrder, shuffleOptions } from '@/features/survey-editor/lib/option-order';
+import { BulkInsertOptionsDialog } from './BulkInsertOptionsDialog';
+import { DuplicateOptionButton, OptionListFooter, OptionListHeader, OptionListIssues } from './OptionListToolbar';
 import { SortableOptionList } from './SortableOptionList';
 import { MatrixEditor } from './MatrixEditor';
 
@@ -59,6 +59,7 @@ const ChoiceOptionsEditor: React.FC<{
   const isDropdown = blockType === 'dropdown' || blockType === 'multiSelect';
   const isSingleChoice = blockType === 'multipleChoice';
   const noun = isRanking ? 'item' : 'option';
+  const issues = findInvalidOptionIds(question.options);
 
   const title = isRanking ? (
     <>
@@ -122,6 +123,7 @@ const ChoiceOptionsEditor: React.FC<{
               placeholder={`${isRanking ? 'Item' : 'Option'} ${index + 1}`}
               className="h-9 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
               aria-label={`${isRanking ? 'Item' : 'Option'} ${index + 1} label`}
+              aria-invalid={issues.blank.has(option.id) || issues.duplicate.has(option.id) || undefined}
             />
             {question.randomizeOptions === true && (
               <label
@@ -142,6 +144,11 @@ const ChoiceOptionsEditor: React.FC<{
                 Keep position
               </label>
             )}
+            <DuplicateOptionButton
+              noun={noun}
+              index={index}
+              onDuplicate={() => onQuestionChange({ ...question, options: duplicateOption(question.options, option.id) })}
+            />
             <Button
               type="button"
               variant="ghost"
@@ -163,6 +170,7 @@ const ChoiceOptionsEditor: React.FC<{
           <span className="text-sm italic text-muted-foreground/60">Other…</span>
         </div>
       )}
+      <OptionListIssues options={question.options} noun={noun} />
       <OptionListFooter
         noun={noun}
         onAdd={() => addOption(`${isRanking ? 'Item' : 'Option'} ${question.options.length + 1}`)}
@@ -172,7 +180,8 @@ const ChoiceOptionsEditor: React.FC<{
         open={bulkOpen}
         onOpenChange={setBulkOpen}
         targets={getBulkInsertTargets(false, isRanking)}
-        onInsert={(incoming, target) => onQuestionChange(applyBulkInsert(question, incoming, target))}
+        question={question}
+        onApply={onQuestionChange}
       />
     </div>
   );

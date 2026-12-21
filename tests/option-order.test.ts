@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   applyBulkInsert,
   buildOptionsFromLines,
+  duplicateOption,
+  findInvalidOptionIds,
   parseBulkLines,
+  parseGrid,
+  planBulkText,
   reorderOptions,
   setOptionOrder,
   shuffleOptions,
@@ -107,5 +111,85 @@ describe('setOptionOrder', () => {
     expect(updated.matrixColumns?.map((c) => c.id)).toEqual(['c2', 'c1']);
     expect(updated.options.map((o) => o.id)).toEqual(['o1', 'o2']);
     expect(setOptionOrder(question, [...question.options].reverse(), 'rows').options.map((o) => o.id)).toEqual(['o2', 'o1']);
+  });
+});
+
+describe('tab / newline paste', () => {
+  it('splits on tabs as well as new lines', () => {
+    expect(parseBulkLines('A\tB\tC')).toEqual(['A', 'B', 'C']);
+    expect(parseBulkLines('A\tB\nC\t\tD')).toEqual(['A', 'B', 'C', 'D']);
+  });
+});
+
+describe('validation helpers', () => {
+  it('flags blank and duplicate labels (case and spacing insensitive)', () => {
+    const { blank, duplicate } = findInvalidOptionIds([
+      { id: 'a', text: 'Yes' },
+      { id: 'b', text: '  yes ' },
+      { id: 'c', text: '' },
+      { id: 'd', text: 'No' },
+    ]);
+    expect([...blank]).toEqual(['c']);
+    expect([...duplicate].sort()).toEqual(['a', 'b']);
+  });
+
+  it('duplicates an item right after the original with a new id and a unique label', () => {
+    const list = [{ id: 'a', text: 'Red', fixed: true }, { id: 'b', text: 'Blue' }];
+    const once = duplicateOption(list, 'a');
+    expect(once.map((o) => o.text)).toEqual(['Red', 'Red (copy)', 'Blue']);
+    expect(once[1].id).not.toBe('a');
+    expect(once[1].fixed).toBe(true);
+    expect(duplicateOption(once, 'a').map((o) => o.text)).toEqual(['Red', 'Red (copy 2)', 'Red (copy)', 'Blue']);
+    expect(duplicateOption(list, 'missing')).toBe(list);
+  });
+});
+
+describe('planBulkText', () => {
+  const ranking = { id: 'r', type: 'ranking', text: 'Rank', isRequired: false, options: opts('A', 'B') } as Question;
+
+  it('appends, skips duplicates (existing and repeated) and blanks, and keeps other settings', () => {
+    const question = { ...ranking, isRequired: true, randomizeOptions: true } as Question;
+    const plan = planBulkText(question, 'C\ta\n\nD\nC\n  ', 'options', 'append');
+    expect(plan.question.options.map((o) => o.text)).toEqual(['A', 'B', 'C', 'D']);
+    expect(plan.added).toBe(2);
+    expect(plan.duplicatesSkipped).toBe(2);
+    expect(plan.question.isRequired).toBe(true);
+    expect(plan.question.randomizeOptions).toBe(true);
+    expect(plan.question.options[0]).toBe(question.options[0]);
+  });
+
+  it('replace keeps ids of unchanged labels, creates new ids for new ones and reports removals', () => {
+    const plan = planBulkText(ranking, 'B\nZ\nA', 'options', 'replace');
+    expect(plan.question.options.map((o) => o.text)).toEqual(['B', 'Z', 'A']);
+    expect(plan.question.options[0].id).toBe('o2');
+    expect(plan.question.options[2].id).toBe('o1');
+    expect(plan.question.options[1].id).not.toMatch(/^o\d$/);
+    expect(plan.added).toBe(1);
+    expect(plan.removed).toBe(0);
+    expect(planBulkText(ranking, 'A', 'options', 'replace').removed).toBe(1);
+  });
+
+  it('matrix: rows, columns and a pasted table', () => {
+    const rows = planBulkText(matrix(), 'Row C\nRow A', 'rows');
+    expect(rows.question.options.map((o) => o.text)).toEqual(['Row A', 'Row B', 'Row C']);
+    expect(rows.duplicatesSkipped).toBe(1);
+    expect(rows.question.matrixColumns).toBe(matrix().matrixColumns ? rows.question.matrixColumns : undefined);
+
+    const cols = planBulkText(matrix(), 'Good\tFair', 'columns');
+    expect(cols.question.matrixColumns?.map((o) => o.text)).toEqual(['Poor', 'Great', 'Good', 'Fair']);
+
+    const table = planBulkText(matrix(), '\tNever\tAlways\nPrice\t1\t2\nSupport\t3\t4\n', 'grid');
+    expect(table.question.options.map((o) => o.text)).toEqual(['Row A', 'Row B', 'Price', 'Support']);
+    expect(table.question.matrixColumns?.map((o) => o.text)).toEqual(['Poor', 'Great', 'Never', 'Always']);
+
+    const replaced = planBulkText(matrix(), 'Poor\tOK\nRow B\nRow Z', 'grid', 'replace');
+    expect(replaced.question.matrixColumns?.map((o) => o.text)).toEqual(['Poor', 'OK']);
+    expect(replaced.question.matrixColumns?.[0].id).toBe('c1');
+    expect(replaced.question.options.map((o) => o.text)).toEqual(['Row B', 'Row Z']);
+  });
+
+  it('parseGrid handles a header without the corner cell', () => {
+    expect(parseGrid('Poor\tGreat\nRow 1\nRow 2')).toEqual({ columns: ['Poor', 'Great'], rows: ['Row 1', 'Row 2'] });
+    expect(parseGrid('')).toEqual({ columns: [], rows: [] });
   });
 });

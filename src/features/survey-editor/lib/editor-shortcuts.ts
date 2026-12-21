@@ -8,6 +8,8 @@ export type ActiveQuestionShortcutAction =
   | 'duplicate'
   | 'toggle-visibility'
   | 'bulk-insert'
+  | 'move-up'
+  | 'move-down'
   | 'toggle-logic';
 
 interface ShortcutKeyState {
@@ -15,6 +17,7 @@ interface ShortcutKeyState {
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+  altKey?: boolean;
 }
 
 const choiceShortcutBlockTypes = new Set([
@@ -58,6 +61,10 @@ export const getActiveQuestionShortcutAction = (
 
   if (event.key === 'Delete') {
     return 'delete';
+  }
+
+  if (event.altKey && !hasModifier && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    return event.key === 'ArrowUp' ? 'move-up' : 'move-down';
   }
 
   if (hasModifier && !event.shiftKey && key === 'd') {

@@ -1680,6 +1680,14 @@ The code is in the best verified state it has been in: all local gates are green
 
 ---
 
+## 31. Option ordering, randomize and matrix editing (2026-12-21)
+
+- **Cause of the matrix bug:** the editor canvas drew matrix questions as a read-only preview, so rows and columns could not be changed there; bulk insert was not offered for matrix or ranking either. The "grip" on ranking items (editor and respondent) was decoration only.
+- **Fix:** every option list (single/multiple choice, dropdown, multi-select, ranking items, matrix rows, matrix columns) now has a six-dot drag handle per row (mouse, touch, keyboard), a **Randomize** button that permanently shuffles the whole list (always a different order), **Add** and **Bulk insert** (one per line). The matrix editor adds, renames, deletes, reorders, randomizes and bulk-inserts rows and columns, with a live grid preview. Bulk insert from the block menu / Ctrl+Shift+O now also works for ranking and matrix (Rows | Columns switch). Respondents can really drag ranking items (arrow buttons still work). Question-level drag handle got `touch-none` and a 4 px activation distance.
+- **Verification:** 13 new unit tests (`tests/option-order.test.ts`, shortcuts, card menu); real-browser run: mouse drag, keyboard reorder, randomize, bulk insert, matrix edit/add/delete/bulk/drag, Save, reload (order persisted in the database), the public survey and `?preview=true` show the saved order, a respondent can submit the edited matrix (server accepted), respondent ranking drag works. FE 363 tests, BE 205 tests, 0 tsc/ESLint errors, build passes. Not yet deployed (uncommitted).
+
+---
+
 
 ---
 

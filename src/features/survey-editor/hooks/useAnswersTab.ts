@@ -6,6 +6,7 @@ import { useQuerySurveyResponses } from '@/hooks/survey/useQuerySurveyResponses'
 import { processResponses, filterResponseGroups, getResponseProcessingStats } from '../lib/ResponsesProcessor';
 import { useCSVExporter } from '../lib/CSVExporter';
 import { getCompletedResponses, getSubmissionRows } from '../lib/response-populations';
+import { debugLog } from '@/lib/logger';
 
 export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   const [chartType, setChartType] = useState<Record<string, "bar" | "pie">>({});
@@ -33,7 +34,7 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   // Process the responses with enhanced logic
   const processedResponses = useMemo(() => {
     const processed = processResponses(survey, completedResponses);
-    console.log('Enhanced processed responses:', processed);
+    debugLog('Enhanced processed responses:', processed);
     return processed;
   }, [completedResponses, survey]);
   

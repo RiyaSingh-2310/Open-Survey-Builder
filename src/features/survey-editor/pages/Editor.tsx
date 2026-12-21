@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { arrayMove } from '@dnd-kit/sortable';
 
 import { debugLog, debugWarn } from '@/lib/logger';
 import { useToast } from '@/hooks/use-toast';
@@ -30,8 +31,8 @@ import { RecordingsTab } from '../components/RecordingsTab';
 import { BlockInserter } from '../components/BlockInserter';
 import { EditorTabCanvas } from '../components/EditorTabCanvas';
 import { QuestionSettingsPopover } from '../components/QuestionSettingsPopover';
-import { BulkInsertOptionsDialog, getBulkInsertTargets } from '../components/BulkInsertOptionsDialog';
-import { applyBulkInsert, type OptionListTarget } from '../lib/option-order';
+import { BulkInsertOptionsDialog } from '../components/BulkInsertOptionsDialog';
+import { getBulkInsertTargets } from '../lib/option-order';
 import { type EditorInsertType } from '../lib/editor-blocks';
 import { getActiveQuestionShortcutAction } from '../lib/editor-shortcuts';
 
@@ -190,6 +191,15 @@ const SurveyEditorPage = () => {
     updateSurveyField('questions', updatedQuestions);
   };
 
+  /** Moves a block one position up (-1) or down (+1); pages follow because they are made of the blocks in between. */
+  const moveQuestionBy = useCallback((questionId: string, delta: -1 | 1) => {
+    const list = survey?.questions ?? [];
+    const from = list.findIndex((q) => q.id === questionId);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= list.length) return;
+    updateSurveyField('questions', arrayMove(list, from, to));
+  }, [survey?.questions, updateSurveyField]);
+
   const {
     chartType,
     filterText,
@@ -244,6 +254,7 @@ const SurveyEditorPage = () => {
           ctrlKey: e.ctrlKey,
           metaKey: e.metaKey,
           shiftKey: e.shiftKey,
+          altKey: e.altKey,
         },
         activeQuestion,
       );
@@ -261,6 +272,11 @@ const SurveyEditorPage = () => {
         case 'duplicate':
           e.preventDefault();
           if (activeQuestion) duplicateQuestion(activeQuestion);
+          return;
+        case 'move-up':
+        case 'move-down':
+          e.preventDefault();
+          moveQuestionBy(activeQuestionId, action === 'move-up' ? -1 : 1);
           return;
         case 'toggle-visibility':
           e.preventDefault();
@@ -283,7 +299,7 @@ const SurveyEditorPage = () => {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [activeQuestionId, activeTab, deleteQuestion, duplicateQuestion, updateQuestion, survey?.questions]);
+  }, [activeQuestionId, activeTab, deleteQuestion, duplicateQuestion, moveQuestionBy, updateQuestion, survey?.questions]);
 
   // Keep popover rect in sync with scroll
   useEffect(() => {
@@ -340,14 +356,10 @@ const SurveyEditorPage = () => {
     setBulkInsertOpen(true);
   }, []);
 
-  const handleBulkInsert = useCallback((options: QuestionOption[], target: OptionListTarget = 'options') => {
-    const targetId = bulkInsertQuestionId ?? activeQuestionId;
-    const question = survey?.questions.find((q) => q.id === targetId);
-    if (!question || options.length === 0) return;
-
-    updateQuestion(applyBulkInsert(question, options, target));
+  const handleBulkApply = useCallback((updated: Question) => {
+    updateQuestion(updated);
     setBulkInsertQuestionId(null);
-  }, [activeQuestionId, bulkInsertQuestionId, survey?.questions, updateQuestion]);
+  }, [updateQuestion]);
 
   if (isAdmin) {
     return (
@@ -384,6 +396,8 @@ const SurveyEditorPage = () => {
             handleDeactivate();
           }}
           onDuplicate={() => duplicateQuestion(activeQuestion)}
+          onMoveUp={survey.questions[0]?.id !== activeQuestion.id && (() => moveQuestionBy(activeQuestion.id, -1))}
+          onMoveDown={survey.questions[survey.questions.length - 1]?.id !== activeQuestion.id && (() => moveQuestionBy(activeQuestion.id, 1))}
           onBulkInsert={() => {
             openBulkInsert(activeQuestion.id);
             handleDeactivate();
@@ -404,7 +418,8 @@ const SurveyEditorPage = () => {
           setBulkInsertOpen(open);
           if (!open) setBulkInsertQuestionId(null);
         }}
-        onInsert={handleBulkInsert}
+        question={bulkInsertQuestion}
+        onApply={handleBulkApply}
         targets={getBulkInsertTargets(
           bulkInsertQuestion?.type === 'matrix',
           bulkInsertQuestion?.type === 'ranking',

@@ -3,7 +3,6 @@ import {
   DndContext,
   KeyboardSensor,
   PointerSensor,
-  closestCenter,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -20,6 +19,7 @@ import { GripVertical } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import type { QuestionOption } from '@/types/survey';
+import { pointerFirstCollision } from '@/features/survey-editor/lib/dnd-collision';
 import { reorderOptions } from '@/features/survey-editor/lib/option-order';
 
 interface SortableOptionListProps {
@@ -49,7 +49,7 @@ const SortableRow: React.FC<{
       {...listeners}
       onClick={(event) => event.stopPropagation()}
       className="flex h-8 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/50 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-      title="Drag to reorder"
+      title={`Drag to reorder ${itemLabel}`}
       aria-label={`Drag to reorder ${itemLabel} ${index + 1}`}
       data-testid="option-drag-handle"
     >
@@ -100,7 +100,7 @@ export const SortableOptionList: React.FC<SortableOptionListProps> = ({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={pointerFirstCollision}
       modifiers={[restrictToVerticalAxis]}
       onDragEnd={handleDragEnd}
     >

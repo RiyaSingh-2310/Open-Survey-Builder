@@ -55,7 +55,7 @@ export const useQuestionCardLogic = (
 
   // Enhanced type change handler with better coordination
   const handleQuestionTypeChange = (type: QuestionType) => {
-    console.log(`[useQuestionCardLogic] Changing question type from ${question.type} to ${type}`);
+    debugLog(`[useQuestionCardLogic] Changing question type from ${question.type} to ${type}`);
 
     // Set flag to prevent interference from other effects
     isChangingTypeRef.current = true;
@@ -66,7 +66,7 @@ export const useQuestionCardLogic = (
     // Reset flag after a delay to allow the change to complete
     setTimeout(() => {
       isChangingTypeRef.current = false;
-      console.log(`[useQuestionCardLogic] Question ${question.id} type change completed. Final options count:`, question.options.length);
+      debugLog(`[useQuestionCardLogic] Question ${question.id} type change completed. Final options count:`, question.options.length);
     }, 200);
   };
 
@@ -92,7 +92,7 @@ export const useQuestionCardLogic = (
   // Monitor Likert options with better protection against interference
   useEffect(() => {
     if (isChangingTypeRef.current) {
-      console.log(`[useQuestionCardLogic] Skipping options check - type change in progress`);
+      debugLog(`[useQuestionCardLogic] Skipping options check - type change in progress`);
       return;
     }
 

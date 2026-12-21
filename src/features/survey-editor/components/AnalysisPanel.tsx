@@ -12,6 +12,7 @@ import { AnalysisTabs } from '@/features/survey-analysis/components/panel/Analys
 import { TaggingTab } from '@/features/survey-analysis/components/panel/TaggingTab';
 import { CollapsedAnalysisPanel } from '@/features/survey-analysis/components/panel/CollapsedAnalysisPanel';
 import { InsightsSummary } from '@/features/survey-analysis/components/InsightsSummary';
+import { debugLog } from '@/lib/logger';
 
 interface ResponseData {
   answer: string;
@@ -50,7 +51,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
   const [researcherNotes, setResearcherNotes] = useState<string>('');
   
   // Debug logging for analysis panel
-  console.log('[AnalysisPanel] Rendering with:', {
+  debugLog('[AnalysisPanel] Rendering with:', {
     selectedResponseGroup,
     responseData: responseData ? { questionId: responseData.questionId, question: responseData.question } : null,
     activeTab,

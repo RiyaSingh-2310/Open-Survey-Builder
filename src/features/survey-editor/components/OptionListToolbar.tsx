@@ -1,7 +1,9 @@
 import React from 'react';
-import { ListPlus, Plus, Shuffle } from 'lucide-react';
+import { Copy, ListPlus, Plus, Shuffle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import type { QuestionOption } from '@/types/survey';
+import { findInvalidOptionIds } from '@/features/survey-editor/lib/option-order';
 
 interface OptionListHeaderProps {
   title: React.ReactNode;
@@ -72,3 +74,40 @@ export const OptionListFooter: React.FC<OptionListFooterProps> = ({ noun, onAdd,
     </Button>
   </div>
 );
+
+interface OptionRowActionsProps {
+  noun: string;
+  index: number;
+  onDuplicate: () => void;
+}
+
+/** Duplicate button shown on every editable row (the delete button sits next to it). */
+export const DuplicateOptionButton: React.FC<OptionRowActionsProps> = ({ noun, index, onDuplicate }) => (
+  <Button
+    type="button"
+    variant="ghost"
+    size="sm"
+    className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+    onClick={(event) => {
+      event.stopPropagation();
+      onDuplicate();
+    }}
+    title={`Duplicate ${noun} ${index + 1}`}
+    aria-label={`Duplicate ${noun} ${index + 1}`}
+  >
+    <Copy className="h-3.5 w-3.5" />
+  </Button>
+);
+
+export const OptionListIssues: React.FC<{ options: QuestionOption[]; noun: string }> = ({ options, noun }) => {
+  const { blank, duplicate } = findInvalidOptionIds(options);
+  if (blank.size === 0 && duplicate.size === 0) {
+    return null;
+  }
+  return (
+    <p className="px-1 text-xs text-amber-600" role="status" data-testid={`${noun}-issues`}>
+      {blank.size > 0 ? `${blank.size} ${noun}${blank.size === 1 ? ' has' : 's have'} no label. ` : ''}
+      {duplicate.size > 0 ? `${duplicate.size} ${noun}s share a label with another ${noun}; respondents could not tell them apart.` : ''}
+    </p>
+  );
+};

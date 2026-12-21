@@ -2,17 +2,20 @@ import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import type { Question, QuestionOption } from '@/types/survey';
 import {
-  applyBulkInsert,
+  duplicateOption,
+  findInvalidOptionIds,
+  getBulkInsertTargets,
   newOptionId,
   setOptionOrder,
   shuffleOptions,
   type OptionListTarget,
 } from '@/features/survey-editor/lib/option-order';
-import { BulkInsertOptionsDialog, getBulkInsertTargets } from './BulkInsertOptionsDialog';
-import { OptionListFooter, OptionListHeader } from './OptionListToolbar';
+import { BulkInsertOptionsDialog } from './BulkInsertOptionsDialog';
+import { DuplicateOptionButton, OptionListFooter, OptionListHeader, OptionListIssues } from './OptionListToolbar';
 import { SortableOptionList } from './SortableOptionList';
 
 interface MatrixEditorProps {
@@ -45,6 +48,7 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ question, onQuestion
     const config = LIST_CONFIG[list];
     const items = listOf(list);
     const label = `${config.noun[0].toUpperCase()}${config.noun.slice(1)}`;
+    const issues = findInvalidOptionIds(items);
 
     return (
       <div className="space-y-2" data-testid={`matrix-${list}-editor`}>
@@ -72,6 +76,28 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ question, onQuestion
                 placeholder={`${label} ${index + 1}`}
                 className="h-9 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
                 aria-label={`${label} ${index + 1} label`}
+                aria-invalid={issues.blank.has(item.id) || issues.duplicate.has(item.id) || undefined}
+              />
+              {list === 'rows' && question.randomizeOptions === true && (
+                <label
+                  className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <Switch
+                    checked={item.fixed === true}
+                    onCheckedChange={(checked) => write(list, items.map((candidate) => (
+                      candidate.id === item.id ? { ...candidate, fixed: checked || undefined } : candidate
+                    )))}
+                    aria-label={`Keep row ${index + 1} in position`}
+                    className="scale-75"
+                  />
+                  Keep position
+                </label>
+              )}
+              <DuplicateOptionButton
+                noun={config.noun}
+                index={index}
+                onDuplicate={() => write(list, duplicateOption(items, item.id))}
               />
               <Button
                 type="button"
@@ -89,6 +115,7 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ question, onQuestion
             </div>
           )}
         </SortableOptionList>
+        <OptionListIssues options={items} noun={config.noun} />
         {items.length === 0 && (
           <p className="px-1 text-xs text-amber-600">
             Add at least one {config.noun}; respondents cannot answer a matrix without it.
@@ -147,7 +174,8 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ question, onQuestion
         onOpenChange={setBulkOpen}
         targets={getBulkInsertTargets(true)}
         initialTarget={bulkTarget}
-        onInsert={(incoming, target) => onQuestionChange(applyBulkInsert(question, incoming, target))}
+        question={question}
+        onApply={onQuestionChange}
       />
     </div>
   );

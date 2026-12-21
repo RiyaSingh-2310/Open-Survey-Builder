@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   ClipboardList,
   Copy,
   EyeOff,
@@ -51,6 +53,9 @@ interface QuestionSettingsPopoverProps {
   onDelete: () => void;
   onDuplicate: () => void;
   onBulkInsert: () => void;
+  /** Move the block one position up / down. Omitted or `false` entries disable the action. */
+  onMoveUp?: (() => void) | false;
+  onMoveDown?: (() => void) | false;
   onOpenLogic: () => void;
   onClose: () => void;
 }
@@ -176,7 +181,7 @@ const SettingsSection: React.FC<{
   const supportsBadge = blockType === 'multipleChoice';
   const isLinearScale = blockType === 'linearScale';
   const isNps = blockType === 'nps';
-  const supportsOptionRandomization = ['multipleChoice', 'dropdown', 'checkboxes', 'multiSelect', 'ranking'].includes(blockType);
+  const supportsOptionRandomization = ['multipleChoice', 'dropdown', 'checkboxes', 'multiSelect', 'ranking', 'matrix'].includes(blockType);
   const supportsOrderRandomization = true;
   const npsFollowUp = question.npsFollowUp ?? {};
   const supportsTextLimits = ['shortText', 'longText', 'email', 'phoneNumber', 'link'].includes(blockType);
@@ -291,7 +296,7 @@ const SettingsSection: React.FC<{
       {supportsOptionRandomization && (
         <div data-testid="randomize-options-setting">
           <ToggleRow
-            label="Randomize options"
+            label={blockType === 'matrix' ? 'Randomize rows' : 'Randomize options'}
             checked={question.randomizeOptions === true}
             onCheckedChange={(v) => onChange({ randomizeOptions: v })}
           />
@@ -465,6 +470,8 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
   onDelete,
   onDuplicate,
   onBulkInsert,
+  onMoveUp,
+  onMoveDown,
   onOpenLogic,
   onClose,
 }) => {
@@ -510,12 +517,14 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
     kbd?: string;
     onClick: (e: React.MouseEvent) => void;
     destructive?: boolean;
-  }> = ({ icon, label, kbd, onClick, destructive }) => (
+    disabled?: boolean;
+  }> = ({ icon, label, kbd, onClick, destructive, disabled }) => (
     <button
       type="button"
+      disabled={disabled}
       onClick={(e) => { e.stopPropagation(); onClick(e); }}
       className={cn(
-        'flex w-full items-center justify-between px-4 py-2.5 text-sm transition-colors hover:bg-muted/40',
+        'flex w-full items-center justify-between px-4 py-2.5 text-sm transition-colors hover:bg-muted/40 disabled:pointer-events-none disabled:opacity-40',
         destructive && 'hover:text-destructive',
       )}
     >
@@ -526,6 +535,25 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
       {kbd && <kbd className="text-[10px] text-muted-foreground/50">{kbd}</kbd>}
     </button>
   );
+
+  const moveRows = (onMoveUp !== undefined || onMoveDown !== undefined) ? (
+    <>
+      <ActionRow
+        icon={<ArrowUp className="h-4 w-4" />}
+        label="Move up"
+        kbd="Alt ↑"
+        disabled={!onMoveUp}
+        onClick={() => onMoveUp && onMoveUp()}
+      />
+      <ActionRow
+        icon={<ArrowDown className="h-4 w-4" />}
+        label="Move down"
+        kbd="Alt ↓"
+        disabled={!onMoveDown}
+        onClick={() => onMoveDown && onMoveDown()}
+      />
+    </>
+  ) : null;
 
   return (
     <div
@@ -539,6 +567,7 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
         <div className="py-1">
           <ActionRow icon={<Trash2 className="h-4 w-4" />} label="Delete" kbd="Del" onClick={onDelete} destructive />
           <ActionRow icon={<Copy className="h-4 w-4" />} label="Duplicate" kbd="⌘D" onClick={onDuplicate} />
+          {moveRows}
           <ActionRow
             icon={<EyeOff className="h-4 w-4" />}
             label={question.isVisible === false ? 'Show block' : 'Hide block'}
@@ -621,6 +650,7 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
           <div className="py-1">
             <ActionRow icon={<Trash2 className="h-4 w-4" />} label="Delete" kbd="Del" onClick={onDelete} destructive />
             <ActionRow icon={<Copy className="h-4 w-4" />} label="Duplicate" kbd="⌘D" onClick={onDuplicate} />
+          {moveRows}
             <ActionRow
               icon={<EyeOff className="h-4 w-4" />}
               label={question.isVisible === false ? 'Show block' : 'Hide block'}

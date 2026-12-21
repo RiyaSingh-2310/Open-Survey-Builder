@@ -3,7 +3,6 @@ import {
   DndContext,
   KeyboardSensor,
   PointerSensor,
-  closestCenter,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -16,6 +15,7 @@ import {
 } from '@dnd-kit/sortable';
 
 import { Question } from '@/types/survey';
+import { pointerFirstCollision } from '@/features/survey-editor/lib/dnd-collision';
 import { buildQuestionSerialMap } from '@/lib/question-serial';
 import { EditorInsertGuide } from './EditorInsertGuide';
 import { SortableQuestionCard } from './SortableQuestionCard';
@@ -84,7 +84,7 @@ export const QuestionSection: React.FC<QuestionSectionProps> = ({
 
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCenter}
+            collisionDetection={pointerFirstCollision}
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={questions.map((q) => q.id)} strategy={verticalListSortingStrategy}>

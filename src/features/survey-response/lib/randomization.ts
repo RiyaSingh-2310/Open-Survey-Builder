@@ -59,7 +59,7 @@ export const shuffleWithFixed = <T>(
   return result;
 };
 
-const OPTION_RANDOMIZABLE_TYPES = new Set<Question['type']>(['multipleChoice', 'checkboxes', 'ranking']);
+const OPTION_RANDOMIZABLE_TYPES = new Set<Question['type']>(['multipleChoice', 'checkboxes', 'ranking', 'matrix']);
 
 export const canRandomizeOptions = (question: Question): boolean =>
   OPTION_RANDOMIZABLE_TYPES.has(question.type) && (question.options?.length ?? 0) > 1;

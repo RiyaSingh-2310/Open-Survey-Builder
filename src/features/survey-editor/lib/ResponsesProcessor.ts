@@ -9,6 +9,7 @@ import {
   type NpsCategory,
   type NpsSummary,
 } from '@/lib/nps';
+import { debugLog } from '@/lib/logger';
 
 export interface ResponseData {
   answer: string;
@@ -84,10 +85,10 @@ const collectAnswerLabels = (
 };
 
 export function processResponses(survey: Survey, responses: SurveyResponse[] | undefined): ProcessedResponseGroup[] {
-  console.log('Processing responses:', { surveyQuestionsCount: survey.questions.length, responsesCount: responses?.length || 0 });
+  debugLog('Processing responses:', { surveyQuestionsCount: survey.questions.length, responsesCount: responses?.length || 0 });
   
   if (!responses || responses.length === 0) {
-    console.log('No responses to process');
+    debugLog('No responses to process');
     return [];
   }
 
@@ -106,14 +107,14 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
     });
   });
 
-  console.log('Current survey question IDs:', Array.from(currentQuestionMap.keys()));
-  console.log('Question IDs in responses:', Array.from(responseQuestionIds));
+  debugLog('Current survey question IDs:', Array.from(currentQuestionMap.keys()));
+  debugLog('Question IDs in responses:', Array.from(responseQuestionIds));
 
   const result: ProcessedResponseGroup[] = [];
 
   // Process current questions with responses
   survey.questions.forEach(question => {
-    console.log(`Processing current question ${question.id} of type ${question.type}`);
+    debugLog(`Processing current question ${question.id} of type ${question.type}`);
     
     // Collect all answers for this question
     const answerCounts: Record<string, number> = {};
@@ -127,7 +128,7 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
       }
     });
 
-    console.log(`Question ${question.id} answer counts:`, answerCounts);
+    debugLog(`Question ${question.id} answer counts:`, answerCounts);
 
     // Only add to results if there are responses
     if (Object.keys(answerCounts).length > 0) {
@@ -152,10 +153,10 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
     qId => !currentQuestionMap.has(qId)
   );
 
-  console.log('Orphaned question IDs:', orphanedQuestionIds);
+  debugLog('Orphaned question IDs:', orphanedQuestionIds);
 
   orphanedQuestionIds.forEach(questionId => {
-    console.log(`Processing orphaned question ${questionId}`);
+    debugLog(`Processing orphaned question ${questionId}`);
     
     const answerCounts: Record<string, number> = {};
     
@@ -200,7 +201,7 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
     });
   }
 
-  console.log('Final processed response groups:', result.length);
+  debugLog('Final processed response groups:', result.length);
   return result;
 }
 

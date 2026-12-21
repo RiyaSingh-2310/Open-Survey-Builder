@@ -16,7 +16,7 @@ export const useLikertOptions = (
   const [likertOptionsDialogOpen, setLikertOptionsDialogOpen] = useState(false);
 
   const handleTypeChange = (type: QuestionType) => {
-    console.log(`[useLikertOptions] Changing question type from ${question.type} to ${type}`);
+    debugLog(`[useLikertOptions] Changing question type from ${question.type} to ${type}`);
     debugLog(`[useLikertOptions] Changing question type from ${question.type} to ${type}`);
 
     if (type === 'likert5' || type === 'likert7' || type === 'likert10') {
@@ -57,13 +57,13 @@ export const useLikertOptions = (
         debugLog(`[useLikertOptions] Question ${question.id} should now have ${options.length} options`);
       }, 100);
     } else {
-      console.log(`[useLikertOptions] Non-Likert type ${type}, keeping existing options or clearing`);
+      debugLog(`[useLikertOptions] Non-Likert type ${type}, keeping existing options or clearing`);
       onQuestionChange({ ...question, type });
     }
   };
 
   const handleLikertOptionsEdit = () => {
-    console.log(`[useLikertOptions] Opening Likert options dialog for question ${question.id}`);
+    debugLog(`[useLikertOptions] Opening Likert options dialog for question ${question.id}`);
     setLikertOptionsDialogOpen(true);
   };
 

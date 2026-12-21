@@ -91,7 +91,7 @@ const SurveyResponse = () => {
     setSurveyState('thankYou');
   };
 
-  const questions = surveyData?.questions || [];
+  const questions = useMemo(() => surveyData?.questions ?? [], [surveyData?.questions]);
   const visibleQuestions = useMemo(
     () => questions.filter((question) => isQuestionVisible(question)),
     [questions, isQuestionVisible],
