@@ -136,7 +136,8 @@ describe('question inline editor', () => {
       />,
     );
 
-    expect(html).toContain('Respondent answer field');
+    // The "Respondent answer field" caption was removed from the editor; the placeholder sketch remains.
+    expect(html).not.toContain('Respondent answer field');
     expect(html).toContain('Type your answer here…');
     expect(html).not.toContain('disabled=""');
   });

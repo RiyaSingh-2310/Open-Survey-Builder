@@ -106,7 +106,9 @@ describe('responses layout shell', () => {
     expect(html).not.toContain('Hide insights');
     expect(html).not.toContain('Question analysis');
     expect(html).not.toContain('bg-[#fafaf8]');
-    expect(html).toContain('max-w-6xl');
+    // The Answers shell is intentionally full width (the former `max-w-6xl` cap was removed).
+    expect(html).toContain('max-w-none');
+    expect(html).not.toContain('max-w-6xl');
     expect(html).toContain('Summary');
     expect(html).toContain('Submissions');
   });

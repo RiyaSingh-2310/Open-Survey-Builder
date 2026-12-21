@@ -103,7 +103,7 @@ export function SurveySidebar() {
         {/* Content - Scrollable area */}
         <div className="flex-1 overflow-hidden">
           <SidebarContent>
-            <SidebarGroup defaultOpen>
+            <SidebarGroup>
             <div className="flex flex-col w-full overflow-y-auto overflow-x-hidden scrollbar-hover pr-2 gap-4 p-4 pt-14">
                 <SortableContext items={[]} strategy={verticalListSortingStrategy}>
                   <SurveyFolders

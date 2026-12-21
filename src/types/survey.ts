@@ -377,7 +377,7 @@ export interface SurveySettings {
     duplicateProtection?: {
       enabled?: boolean;
       uniqueFieldRef?: string;
-      appliesTo?: 'submitted' | 'started';
+      appliesTo?: 'submitted' | 'submitted_and_partial' | 'started';
     };
   };
   behavior?: {

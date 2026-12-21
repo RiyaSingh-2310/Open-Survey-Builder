@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { apiFetch } from '@/lib/api';
 import { Answer, AnswerValue, Question } from '@/types/survey';
@@ -36,6 +36,9 @@ export const useSurveyResponseLogic = (
   const { submitResponse, isSubmitting } = useSubmitResponse();
 
   const [restoredDraft, setRestoredDraft] = useState<StoredResponseDraft | null>(null);
+  // Set once the response is submitted so late effects (page index sync, answer edits) cannot
+  // re-create a draft that points at an already-submitted response.
+  const submittedRef = useRef(false);
 
   const effectiveDraftKey = useMemo(() => draftKey || surveyId, [draftKey, surveyId]);
 
@@ -51,7 +54,7 @@ export const useSurveyResponseLogic = (
 
   /** Merges extra state (current page, termination status) into the stored draft. */
   const updateStoredDraft = useCallback((patch: Partial<StoredResponseDraft>) => {
-    if (!responseId || !sessionToken) {
+    if (!responseId || !sessionToken || submittedRef.current) {
       return;
     }
     const current = getStoredResponseDraft(effectiveDraftKey);
@@ -120,6 +123,15 @@ export const useSurveyResponseLogic = (
     };
   }, [effectiveDraftKey, publicCode, responseId, surveyId]);
 
+  /**
+   * Call after a successful submit: forgets the draft and blocks late effects (page-index sync, answer
+   * edits) from re-creating it, so a reload starts a fresh response instead of the submitted one.
+   */
+  const markSubmitted = useCallback(() => {
+    submittedRef.current = true;
+    clearStoredResponseDraft(effectiveDraftKey);
+  }, [effectiveDraftKey]);
+
   const handleAnswerChange = useCallback((questionId: string, value: AnswerValue) => {
     setAnswers((prev) => {
       const nextAnswers = {
@@ -127,7 +139,7 @@ export const useSurveyResponseLogic = (
         [questionId]: value,
       };
 
-      if (responseId && sessionToken) {
+      if (responseId && sessionToken && !submittedRef.current) {
         const current = getStoredResponseDraft(effectiveDraftKey);
         setStoredResponseDraft(effectiveDraftKey, {
           ...current,
@@ -162,8 +174,8 @@ export const useSurveyResponseLogic = (
       publicCode,
     });
 
-    clearStoredResponseDraft(effectiveDraftKey);
-  }, [answers, effectiveDraftKey, publicCode, responseId, sessionToken, submitResponse, surveyId]);
+    markSubmitted();
+  }, [answers, markSubmitted, publicCode, responseId, sessionToken, submitResponse, surveyId]);
 
   const isQuestionVisible = useCallback((question: Question): boolean => (
     isQuestionVisibleForAnswers(question, questions, answers)
@@ -175,6 +187,7 @@ export const useSurveyResponseLogic = (
     isQuestionVisible,
     handleAnswerChange,
     handleSubmit,
+    markSubmitted,
     restoredDraft,
     updateStoredDraft,
     responseId,

@@ -82,6 +82,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     sessionError,
     restoredDraft,
     updateStoredDraft,
+    markSubmitted,
   } = useSurveyResponseLogic(
     survey?.id,
     publicCode || survey?.id,
@@ -268,6 +269,9 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
           ),
         },
       });
+
+      // The response is final: drop the local draft so a reload does not resume a submitted response.
+      markSubmitted();
 
       if (publicCode) {
         void trackSurveyInsight(publicCode, {

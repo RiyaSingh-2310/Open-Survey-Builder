@@ -130,7 +130,7 @@ export const ComputedFieldsCard: React.FC<ComputedFieldsCardProps> = ({
               <Input
                 id={`computed-field-initial-${field.id}`}
                 type={field.valueType === 'number' ? 'number' : 'text'}
-                value={field.initialValue ?? ''}
+                value={typeof field.initialValue === 'boolean' ? String(field.initialValue) : (field.initialValue ?? '')}
                 onChange={(e) => updateField(field.id, {
                   initialValue: field.valueType === 'number'
                     ? (e.target.value === '' ? 0 : Number(e.target.value))
