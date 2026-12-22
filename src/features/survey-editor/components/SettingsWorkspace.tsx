@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 import type { Survey } from '@/types/survey';
+import { scrollWithinEditor } from '../lib/editor-scroll';
 import { SurveyAppearanceCard } from './SurveyAppearanceCard';
 import { SurveyBrandingCard } from './SurveyBrandingCard';
 import { ShareMetadataCard } from './ShareMetadataCard';
@@ -71,10 +72,12 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({
       const node = sectionRefs.current[target];
       if (!node) return;
       didScrollRef.current = true;
-      node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      let focusNode: HTMLElement = node;
       if (target === 'account') {
-        const profileNode = document.getElementById('account-profile');
-        profileNode?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        focusNode = document.getElementById('account-profile') ?? node;
+      }
+      scrollWithinEditor(focusNode);
+      if (target === 'account') {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#account`);
       }
     });

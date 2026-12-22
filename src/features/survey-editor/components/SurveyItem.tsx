@@ -48,6 +48,7 @@ export function DraggableSurveyItem({
   folders = []
 }: DraggableSurveyItemProps) {
   const { id: currentSurveyId } = useParams();
+  const isCurrent = currentSurveyId === survey.id;
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(survey.name);
   const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
@@ -161,10 +162,11 @@ export function DraggableSurveyItem({
             style={style}
             data-testid="project-row"
             data-survey-id={survey.id}
+            data-current={isCurrent ? 'true' : undefined}
             data-dragging={isDragging ? 'true' : undefined}
             className={cn(
               "flex items-center w-full group cursor-pointer relative rounded-md",
-              currentSurveyId === survey.id && "bg-accent text-accent-foreground",
+              isCurrent && "bg-accent font-medium text-accent-foreground before:pointer-events-none before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-foreground",
               // Lifted row while dragging: solid surface, outline and shadow instead of a faded ghost.
               isDragging && "bg-background shadow-lg ring-1 ring-border",
               showDropIndicator && "after:pointer-events-none after:absolute after:inset-x-1 after:h-0.5 after:rounded-full after:bg-foreground/70",
@@ -194,6 +196,7 @@ export function DraggableSurveyItem({
             <SidebarMenuItem className="ml-4 flex-1 min-w-0 [@media(hover:none)]:ml-6">
               <SidebarMenuButton
                 className="w-full min-w-0"
+                aria-current={isCurrent ? 'page' : undefined}
                 onClick={handleSurveyClick}
                 onDoubleClick={handleDoubleClick}
               >

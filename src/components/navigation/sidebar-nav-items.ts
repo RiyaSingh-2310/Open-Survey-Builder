@@ -13,9 +13,11 @@ export interface SidebarNavItem {
   onSelect?: () => void;
 }
 
-/** Which items to show for the current account. Dashboard is always first; Admin only for administrators. */
-export const buildSidebarNavItems = (options: { isAdmin: boolean; onOpenSettings: () => void }): SidebarNavItem[] => [
+/** Which items to show for the current account. Dashboard is always first; Admin only for administrators; Settings only when a handler is given. */
+export const buildSidebarNavItems = (options: { isAdmin: boolean; onOpenSettings?: () => void }): SidebarNavItem[] => [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: '/dashboard' },
   ...(options.isAdmin ? [{ id: 'admin' as const, label: 'Admin', icon: Shield, to: '/admin' }] : []),
-  { id: 'settings', label: 'Settings', ariaLabel: 'Account settings', icon: Settings, onSelect: options.onOpenSettings },
+  ...(options.onOpenSettings
+    ? [{ id: 'settings' as const, label: 'Settings', ariaLabel: 'Account settings', icon: Settings, onSelect: options.onOpenSettings }]
+    : []),
 ];

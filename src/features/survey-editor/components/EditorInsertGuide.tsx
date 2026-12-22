@@ -55,18 +55,20 @@ export const EditorInsertGuide: React.FC<EditorInsertGuideProps> = ({
     );
   }
 
+  // Only the pill is interactive. The divider lines are decorative, so clicking them (or the empty space around
+  // the pill) does nothing.
   return (
-    <div className={cn('flex flex-col items-center py-3')}>
-      <button
-        type="button"
-        onClick={(event) => onInsert(event.currentTarget.getBoundingClientRect())}
-        className="group flex w-full items-center gap-3 text-left"
-      >
-        <span className="h-px flex-1 bg-border/60 transition-colors duration-200 group-hover:bg-foreground/20" />
-        <span
+    <div className="flex flex-col items-center py-3">
+      <div className="flex w-full items-center gap-3">
+        <span aria-hidden="true" className="h-px flex-1 bg-border/60" />
+        <button
+          type="button"
+          data-testid="insert-block-button"
+          onClick={(event) => onInsert(event.currentTarget.getBoundingClientRect())}
           className={cn(
-            'inline-flex items-center gap-2 rounded-full border border-border/70 bg-background text-muted-foreground shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 group-hover:text-foreground',
-            prominent ? 'px-4 py-3 text-sm font-medium' : 'px-3 py-2 text-xs font-medium',
+            'group inline-flex shrink-0 items-center gap-2 rounded-full border border-border/70 bg-background px-3 py-2 text-xs font-medium text-muted-foreground shadow-sm',
+            'transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/30 hover:text-foreground',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
           )}
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full border border-border/70 bg-muted/[0.18]">
@@ -76,9 +78,9 @@ export const EditorInsertGuide: React.FC<EditorInsertGuideProps> = ({
           <span className="rounded-full border border-border/70 bg-muted/[0.18] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             /
           </span>
-        </span>
-        <span className="h-px flex-1 bg-border/60 transition-colors duration-200 group-hover:bg-foreground/20" />
-      </button>
+        </button>
+        <span aria-hidden="true" className="h-px flex-1 bg-border/60" />
+      </div>
 
       {description && (
         <p className="mt-3 max-w-md text-center text-sm leading-6 text-muted-foreground">

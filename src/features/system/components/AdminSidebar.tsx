@@ -16,6 +16,7 @@ export function AdminSidebar({ onOpenSettings }: { onOpenSettings: () => void })
     >
       <SidebarBrand collapsed={collapsed} />
       <SidebarNav
+        className="border-b border-border/60 py-3"
         onOpenSettings={() => {
           setMobileOpen(false);
           onOpenSettings();

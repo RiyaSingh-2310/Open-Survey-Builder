@@ -46,7 +46,7 @@ const SurveyLayout = ({ children, activeTab, setActiveTab }: SurveyLayoutProps) 
         })}
       </div>
       {/* Single scroll owner lives in children (EditorTabCanvas / AnswersTab). */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-clip">
         {children}
       </div>
     </div>

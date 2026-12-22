@@ -11,11 +11,11 @@ interface SurveyTitleProps {
 }
 
 /**
- * A complete, always-visible border on all four sides (also while focused) so the fields read as inputs instead of
- * floating text. `ring-offset-0` avoids the clipped corner arcs that the shared field styles paint on focus.
+ * Borderless while idle; a subtle border and ring appear only while the field has focus. The border is always
+ * 1px (transparent when idle) so focusing never shifts the layout.
  */
 const FIELD_FRAME_CLASS =
-  'rounded-2xl border border-border bg-background shadow-none transition-colors hover:border-foreground/30 focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-foreground/10 focus-visible:ring-offset-0';
+  'rounded-2xl border border-transparent bg-transparent shadow-none transition-colors hover:bg-muted/[0.14] focus-visible:border-border focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-foreground/10 focus-visible:ring-offset-0';
 
 const SurveyTitle: React.FC<SurveyTitleProps> = ({
   title,

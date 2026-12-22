@@ -37,6 +37,7 @@ import { type EditorInsertType } from '../lib/editor-blocks';
 import { getActiveQuestionShortcutAction } from '../lib/editor-shortcuts';
 
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { scrollWithinEditor } from '@/features/survey-editor/lib/editor-scroll';
 import { SurveySidebar } from '@/features/survey-editor/components/SurveySidebar';
 
 const editorTabs = ['edit', 'settings', 'answers', 'recordings'] as const;
@@ -344,7 +345,15 @@ const SurveyEditorPage = () => {
     } else if (type === 'thanks') {
       updateSurveyField('thankYouTitle', 'Thank You');
     } else {
-      addQuestion(type, insertIndex);
+      const created = addQuestion(type, insertIndex);
+      // Bring the new block into view inside the canvas (after React has rendered it), without moving the page.
+      if (created?.id) {
+        const id = created.id;
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          const node = document.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(id)}"]`);
+          if (node) scrollWithinEditor(node, { align: 'nearest' });
+        }));
+      }
     }
   };
 
@@ -428,9 +437,9 @@ const SurveyEditorPage = () => {
         )}
       />
 
-      <div className="flex h-dvh max-h-dvh w-full overflow-hidden bg-background">
+      <div className="flex h-dvh max-h-dvh w-full overflow-clip bg-background">
         <SurveySidebar />
-        <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
           <SurveyNavigationHeader
             activeUsers={activeUsers}
             isSaving={isSaving}
@@ -450,7 +459,7 @@ const SurveyEditorPage = () => {
               return window.confirm('You have unsaved changes. Leave without saving?');
             }}
           />
-          <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+          <div className="flex min-h-0 flex-1 flex-col overflow-clip">
             {isLoading ? (
               <EditorSkeleton />
             ) : error ? (

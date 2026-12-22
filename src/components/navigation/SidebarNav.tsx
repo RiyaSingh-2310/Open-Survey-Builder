@@ -20,13 +20,14 @@ interface SidebarNavViewProps {
   activePath: string | null;
   collapsed?: boolean;
   renderLink?: boolean;
+  className?: string;
 }
 
-export function SidebarNavView({ items, activePath, collapsed = false, renderLink = true }: SidebarNavViewProps) {
+export function SidebarNavView({ items, activePath, collapsed = false, renderLink = true, className }: SidebarNavViewProps) {
   const isActive = (item: SidebarNavItem) => Boolean(item.to && activePath && (activePath === item.to || activePath.startsWith(`${item.to}/`)));
 
   return (
-    <nav aria-label="Main" className="flex flex-col gap-1 border-b border-border/60 px-3 py-3" data-testid="sidebar-nav">
+    <nav aria-label="Main" className={cn("flex flex-col gap-1 px-3 py-2", className)} data-testid="sidebar-nav">
       {items.map((item) => {
         const Icon = item.icon;
         const active = isActive(item);
@@ -60,23 +61,23 @@ export function SidebarNavView({ items, activePath, collapsed = false, renderLin
   );
 }
 
-function RoutedSidebarNav({ collapsed, onOpenSettings }: { collapsed: boolean; onOpenSettings?: () => void }) {
+function RoutedSidebarNav({ collapsed, onOpenSettings, showSettings, className }: { collapsed: boolean; onOpenSettings?: () => void; showSettings: boolean; className?: string }) {
   const { isAdmin } = useAccountSummary();
   const { openProfileSettings } = useAccountActions();
   const { pathname } = useLocation();
-  const items = buildSidebarNavItems({ isAdmin, onOpenSettings: onOpenSettings ?? (() => void openProfileSettings()) });
-  return <SidebarNavView items={items} activePath={pathname} collapsed={collapsed} />;
+  const items = buildSidebarNavItems({ isAdmin, onOpenSettings: showSettings ? (onOpenSettings ?? (() => void openProfileSettings())) : undefined });
+  return <SidebarNavView items={items} activePath={pathname} collapsed={collapsed} className={className} />;
 }
 
 /**
  * Primary navigation at the top of the sidebar: Dashboard, Admin (administrators) and Settings.
  * `onOpenSettings` replaces the default (open Account Settings inside the survey editor) for pages that show them in place.
  */
-export function SidebarNav({ onOpenSettings }: { onOpenSettings?: () => void } = {}) {
+export function SidebarNav({ onOpenSettings, showSettings = true, className }: { onOpenSettings?: () => void; showSettings?: boolean; className?: string } = {}) {
   const { collapsed } = useSidebar();
   const inRouter = useInRouterContext();
   if (!inRouter) {
-    return <SidebarNavView items={buildSidebarNavItems({ isAdmin: false, onOpenSettings: () => undefined })} activePath={null} collapsed={collapsed} renderLink={false} />;
+    return <SidebarNavView items={buildSidebarNavItems({ isAdmin: false, onOpenSettings: showSettings ? () => undefined : undefined })} activePath={null} collapsed={collapsed} renderLink={false} />;
   }
-  return <RoutedSidebarNav collapsed={collapsed} onOpenSettings={onOpenSettings} />;
+  return <RoutedSidebarNav collapsed={collapsed} onOpenSettings={onOpenSettings} showSettings={showSettings} className={className} />;
 }

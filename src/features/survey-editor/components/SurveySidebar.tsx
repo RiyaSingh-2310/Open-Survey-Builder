@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   closestCenter,
   DndContext,
@@ -57,6 +57,41 @@ export function SurveySidebar() {
       () => (scrollerRef.current?.scrollTop ?? 0) - scrollAtDragStartRef.current,
     ),
   ], []);
+  // Keep the open project visible: when it changes (or the list first loads), scroll only the project list - never
+  // the page - just enough to bring the highlighted row into view.
+  const { id: currentSurveyId } = useParams();
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || !currentSurveyId || isLoading) return undefined;
+
+    const reveal = () => {
+      const row = scroller.querySelector<HTMLElement>('[data-testid="project-row"][data-current="true"]');
+      if (!row) return;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+      if (rowRect.top < scrollerRect.top) {
+        scroller.scrollTop -= scrollerRect.top - rowRect.top + 8;
+      } else if (rowRect.bottom > scrollerRect.bottom) {
+        scroller.scrollTop += rowRect.bottom - scrollerRect.bottom + 8;
+      }
+    };
+
+    // The list height settles over the first moments (account block, folders); follow it briefly, and stop as soon
+    // as the user scrolls the list themselves.
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(scroller);
+    const stop = () => observer.disconnect();
+    const timer = window.setTimeout(stop, 1500);
+    scroller.addEventListener('wheel', stop, { once: true, passive: true });
+    scroller.addEventListener('touchstart', stop, { once: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+      scroller.removeEventListener('wheel', stop);
+      scroller.removeEventListener('touchstart', stop);
+    };
+  }, [currentSurveyId, isLoading]);
   const handleDragStart = useCallback(() => {
     scrollAtDragStartRef.current = scrollerRef.current?.scrollTop ?? 0;
   }, []);
@@ -152,7 +187,7 @@ export function SurveySidebar() {
         collapsible="icon"
       >
         <SidebarBrand collapsed={collapsed} />
-        <SidebarNav />
+        <SidebarNav showSettings={false} />
 
         <div className="flex-1 overflow-hidden">
           <div className="flex h-full flex-col gap-4 overflow-y-auto overflow-x-hidden px-4 py-4">
@@ -188,14 +223,26 @@ export function SurveySidebar() {
     >
       <Sidebar
         style={sidebarStyle}
-        className="flex h-full flex-col border-r border-border/60 bg-background/95 supports-[backdrop-filter]:bg-background/88"
+        className="flex h-full min-h-0 flex-col overflow-clip border-r border-border/60 bg-background/95 supports-[backdrop-filter]:bg-background/88"
         collapsible="icon"
       >
         <SidebarBrand collapsed={collapsed} />
-        <SidebarNav />
+        <div className={cn('px-3 pt-3', collapsed && 'px-2')}>
+          <Button
+            onClick={() => handleCreateSurvey({ name: 'Untitled Survey' })}
+            className="h-9 w-full rounded-xl bg-foreground text-sm font-medium text-background shadow-none hover:bg-foreground/92"
+            aria-label="New survey"
+            title={collapsed ? 'New survey' : undefined}
+          >
+            <Plus size={14} />
+            {!collapsed && <span>New survey</span>}
+          </Button>
+        </div>
+
+        <SidebarNav showSettings={false} />
 
         {!collapsed && (
-          <div className="space-y-3 border-b border-border/60 px-4 py-4">
+          <div className="border-b border-border/60 px-3 pb-3">
             <div className="relative">
               <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                 <Search size={14} />
@@ -204,24 +251,18 @@ export function SurveySidebar() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search surveys"
+                aria-label="Search surveys"
                 className="h-9 rounded-xl border-border/70 bg-muted/[0.14] pl-9 text-sm shadow-none placeholder:text-muted-foreground focus-visible:border-border/70 focus-visible:ring-0"
               />
             </div>
-
-            <Button
-              onClick={() => handleCreateSurvey({ name: 'Untitled Survey' })}
-              className="h-9 w-full rounded-xl bg-foreground text-sm font-medium text-background shadow-none hover:bg-foreground/92"
-            >
-              <Plus size={14} />
-              <span>New survey</span>
-            </Button>
           </div>
         )}
 
-        <div className="flex-1 overflow-hidden">
-          <SidebarContent>
-            <SidebarGroup className="p-0">
-              <div ref={scrollerRef} className="flex h-full flex-col overflow-y-auto overflow-x-hidden py-3" data-testid="sidebar-scroll">
+        {/* The project list is the only scrolling part of the sidebar; brand, actions and account stay put. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <SidebarContent className="overflow-hidden">
+            <SidebarGroup className="min-h-0 flex-1 p-0">
+              <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain py-3" data-testid="sidebar-scroll">
                 {!collapsed && isSearchActive && !hasMatches && (
                   <div className="px-5 py-4 text-sm text-muted-foreground">
                     No surveys found for "{searchTerm.trim()}".

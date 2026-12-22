@@ -63,7 +63,7 @@ export const SortableQuestionCard: React.FC<SortableQuestionCardProps> = ({
   }, [handleActivate]);
 
   return (
-    <div ref={setNodeRef} style={style} className="group/sortable relative">
+    <div ref={setNodeRef} style={style} className="group/sortable relative" data-question-id={question.id}>
       {/* Left gutter: block options, add below, drag handle */}
       <div
         ref={railRef}
