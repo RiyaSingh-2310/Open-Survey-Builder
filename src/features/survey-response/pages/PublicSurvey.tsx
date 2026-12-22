@@ -461,6 +461,29 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       ));
   }, [activePage, displayPages, displayQuestions, visibility]);
 
+  // "Reached by N respondents" in the analytics needs a question id per event, so report every
+  // block the respondent is actually shown (once per session), including blocks revealed by logic.
+  const reachedQuestionIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!publicCode || isPreviewMode || flowState !== 'questions') {
+      return;
+    }
+
+    const sessionId = getOrCreateInsightsSessionId(publicCode);
+    for (const question of currentPageQuestions) {
+      if (reachedQuestionIdsRef.current.has(question.id)) {
+        continue;
+      }
+      reachedQuestionIdsRef.current.add(question.id);
+      void trackSurveyInsight(publicCode, {
+        sessionId,
+        eventType: 'question_reached',
+        questionId: question.id,
+        pageIndex: activePage,
+      });
+    }
+  }, [activePage, currentPageQuestions, flowState, isPreviewMode, publicCode]);
+
   // Answers that count for rules: visible questions on pages the respondent has been through.
   const pathAnswers = useMemo(
     () => getPathAnswers(allQuestions, answers, navigation),
