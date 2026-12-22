@@ -92,13 +92,38 @@ describe('auth service', () => {
   it('clears stale local auth state when backend profile validation fails', async () => {
     localStorage.setItem('sb_auth_token', 'bad-token');
     localStorage.setItem('sb_user', JSON.stringify({ id: 'user-1', status: 'approved' }));
-    apiFetch.mockRejectedValue(new Error('Invalid token'));
+    apiFetch.mockRejectedValue(Object.assign(new Error('Invalid token'), { status: 401, code: 'TOKEN_INVALID' }));
 
     const refreshed = await refreshSession();
 
     expect(refreshed).toBe(false);
     expect(localStorage.getItem('sb_auth_token')).toBeNull();
     expect(localStorage.getItem('sb_user')).toBeNull();
+  });
+
+  it('keeps the session when the profile check fails for a transient reason (5xx, rate limit, offline)', async () => {
+    for (const status of [500, 502, 429, undefined]) {
+      localStorage.setItem('sb_auth_token', 'token-123');
+      localStorage.setItem('sb_user', JSON.stringify({ id: 'user-1', status: 'approved' }));
+      apiFetch.mockRejectedValue(Object.assign(new Error('temporary failure'), status ? { status } : {}));
+
+      expect(await refreshSession()).toBe(true);
+      expect(localStorage.getItem('sb_auth_token')).toBe('token-123');
+      expect(localStorage.getItem('sb_user')).not.toBeNull();
+    }
+  });
+
+  it('flags an expired token so the login page can say the session expired', async () => {
+    const { peekAuthNotice, clearAuthNotice } = await import('@/providers/auth/authService');
+    vi.stubGlobal('sessionStorage', new LocalStorageMock());
+    clearAuthNotice();
+    localStorage.setItem('sb_auth_token', 'old-token');
+    apiFetch.mockRejectedValue(Object.assign(new Error('expired'), { status: 401, code: 'TOKEN_EXPIRED' }));
+
+    expect(await refreshSession()).toBe(false);
+    expect(peekAuthNotice()).toBe('expired');
+    clearAuthNotice();
+    vi.unstubAllGlobals();
   });
 
   it('checks approval status from the backend instead of trusting cached local storage', async () => {

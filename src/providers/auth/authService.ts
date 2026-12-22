@@ -1,5 +1,5 @@
 import { debugLog, debugWarn } from '@/lib/logger';
-import { ApprovalStatus, StatusCache } from './types';
+import { ApprovalStatus, Session, StatusCache } from './types';
 import { toast } from '@/components/ui/sonner';
 import { apiFetch } from '@/lib/api';
 import { resolveApiUrl } from '@/lib/api-url';
@@ -74,7 +74,13 @@ const normalizeUser = (input: Partial<BackendProfile> & { id: string }) => {
   };
 };
 
+// In-memory only: true from an explicit sign-out until the next sign-in. Lets route guards redirect quietly
+// after a logout instead of announcing "please sign in" as if the user had arrived unauthenticated.
+let signedOutDeliberately = false;
+export const wasSignedOutDeliberately = () => signedOutDeliberately;
+
 const storeAuth = (token: string, user: ReturnType<typeof normalizeUser>) => {
+  signedOutDeliberately = false;
   localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
   localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(user));
 };
@@ -192,15 +198,21 @@ export async function refreshSession() {
     storeAuth(token, profile);
     return true;
   } catch (error) {
-    console.error('Exception during session refresh:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    // Keep the existing session on transient network failures. Only clear auth
-    // when the backend explicitly rejects the token/credentials.
-    if (/unable to reach the api|failed to fetch|network request failed|load failed/i.test(message)) {
-      return Boolean(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY));
+    const status = (error as { status?: number } | null)?.status;
+    const code = (error as { code?: string } | null)?.code;
+    if (status === 401 || status === 403 || status === 404) {
+      debugLog('Stored session was rejected by the API', status);
+      if (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID') setAuthNotice('expired');
+    } else {
+      console.error('Exception during session refresh:', error);
     }
-    clearStoredAuth();
-    return false;
+    // Only an explicit rejection of the token (or a deleted account) ends the session. Network failures,
+    // rate limits and 5xx errors are transient: keep the stored session instead of signing the user out.
+    if (status === 401 || status === 403 || status === 404) {
+      clearStoredAuth();
+      return false;
+    }
+    return Boolean(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY));
   }
 }
 
@@ -224,94 +236,93 @@ export async function signInWithGoogle() {
 }
 
 export async function signInWithEmail(email: string, password: string) {
-  try {
-    const data = await apiFetch('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    }) as BackendLoginResponse;
+  const data = await apiFetch('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  }) as BackendLoginResponse;
 
-    if (data.requiresTwoFactor && data.challengeToken) {
-      return {
-        requiresTwoFactor: true as const,
-        challengeToken: data.challengeToken,
-        email: data.user?.email || email,
-      };
-    }
-
-    if (!data.token || !data.user?.id) {
-      throw new Error('Invalid login response from server');
-    }
-
-    const user = normalizeUser(data.user);
-    storeAuth(data.token, user);
-
-    debugLog('Email sign-in successful:', { userId: user.id });
+  if (data.requiresTwoFactor && data.challengeToken) {
     return {
-      user,
-      session: {
-        access_token: data.token,
-        token_type: 'bearer',
-        user,
-      },
+      requiresTwoFactor: true as const,
+      challengeToken: data.challengeToken,
+      email: data.user?.email || email,
     };
-  } catch (error) {
-    console.error('Error signing in with email:', error);
-    toast.error(error instanceof Error ? error.message : 'Failed to sign in. Please check your credentials.');
-    throw error;
   }
+
+  if (!data.token || !data.user?.id) {
+    throw new Error('Invalid login response from server');
+  }
+
+  const user = normalizeUser(data.user);
+  storeAuth(data.token, user);
+
+  debugLog('Email sign-in successful:', { userId: user.id });
+  return {
+    user,
+    session: {
+      access_token: data.token,
+      token_type: 'bearer',
+      user,
+    },
+  };
 }
 
 export async function verifyTwoFactorLogin(challengeToken: string, code: string) {
-  try {
-    const data = await apiFetch('/auth/2fa/login', {
-      method: 'POST',
-      body: JSON.stringify({ challengeToken, code }),
-    }) as BackendLoginResponse;
+  const data = await apiFetch('/auth/2fa/login', {
+    method: 'POST',
+    body: JSON.stringify({ challengeToken, code }),
+  }) as BackendLoginResponse;
 
-    if (!data.token || !data.user?.id) {
-      throw new Error('Invalid two-factor login response from server');
-    }
-
-    const user = normalizeUser(data.user);
-    storeAuth(data.token, user);
-
-    debugLog('Two-factor sign-in successful:', { userId: user.id });
-    return {
-      user,
-      session: {
-        access_token: data.token,
-        token_type: 'bearer',
-        user,
-      },
-    };
-  } catch (error) {
-    console.error('Error verifying two-factor code:', error);
-    toast.error(error instanceof Error ? error.message : 'Invalid verification code.');
-    throw error;
+  if (!data.token || !data.user?.id) {
+    throw new Error('Invalid two-factor login response from server');
   }
+
+  const user = normalizeUser(data.user);
+  storeAuth(data.token, user);
+
+  debugLog('Two-factor sign-in successful:', { userId: user.id });
+  return {
+    user,
+    session: {
+      access_token: data.token,
+      token_type: 'bearer',
+      user,
+    },
+  };
 }
 
-export async function signUpWithEmail(email: string, password: string, fullName?: string) {
-  try {
-    const data = await apiFetch('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({
-        email,
-        password,
-        name: fullName || undefined,
-      }),
-    });
+export type SignUpResult =
+  | { requiresApproval: false; user: ReturnType<typeof normalizeUser>; session: Session }
+  | { requiresApproval: true; user: ReturnType<typeof normalizeUser> };
 
-    toast.success('Your account has been created successfully.', {
-      description: 'Your account is awaiting administrator approval.',
-    });
+export async function signUpWithEmail(email: string, password: string, fullName?: string): Promise<SignUpResult> {
+  const data = await apiFetch('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      password,
+      name: fullName || undefined,
+    }),
+  }) as { token?: string; user?: BackendProfile; requiresApproval?: boolean };
 
-    return data;
-  } catch (error) {
-    console.error('Error signing up with email:', error);
-    toast.error(error instanceof Error ? error.message : 'Failed to create account. Please try again.');
-    throw error;
+  if (!data?.user?.id) {
+    throw new Error('Invalid sign-up response from server');
   }
+
+  const user = normalizeUser(data.user);
+
+  // An approved account (the very first user) is signed in immediately.
+  if (data.token && user.status === 'approved') {
+    storeAuth(data.token, user);
+    return {
+      requiresApproval: false,
+      user,
+      session: { access_token: data.token, token_type: 'bearer', user },
+    };
+  }
+
+  // Everyone else has to be approved by an administrator first, so no session is created.
+  return { requiresApproval: true, user };
 }
 
 export async function resetPassword(email: string) {
@@ -330,6 +341,7 @@ export async function resetPassword(email: string) {
 }
 
 export async function signOut() {
+  signedOutDeliberately = true;
   for (let i = localStorage.length - 1; i >= 0; i -= 1) {
     const key = localStorage.key(i);
     if (key && (key.includes('supabase') || key.startsWith('sb_') || key.startsWith('sb-'))) {
@@ -340,3 +352,24 @@ export async function signOut() {
 
   debugLog('Sign out completed successfully');
 }
+
+const AUTH_NOTICE_KEY = 'auth_notice';
+export type AuthNotice = 'expired' | 'rejected';
+
+/** One-shot message to show on the login page after the session ended (kept in sessionStorage, not the login data). */
+export const setAuthNotice = (notice: AuthNotice) => {
+  try { sessionStorage.setItem(AUTH_NOTICE_KEY, notice); } catch { /* storage unavailable */ }
+};
+
+export const peekAuthNotice = (): AuthNotice | null => {
+  try {
+    const value = sessionStorage.getItem(AUTH_NOTICE_KEY);
+    return value === 'expired' || value === 'rejected' ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+export const clearAuthNotice = () => {
+  try { sessionStorage.removeItem(AUTH_NOTICE_KEY); } catch { /* storage unavailable */ }
+};

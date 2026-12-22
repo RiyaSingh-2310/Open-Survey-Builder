@@ -1,5 +1,6 @@
 
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
+import { SESSION_EXPIRED_EVENT } from '@/lib/api';
 import { useAuthState } from './useAuthState';
 import { AuthContextType, ApprovalStatus, Session, User } from './types';
 import { 
@@ -10,7 +11,8 @@ import {
   verifyTwoFactorLogin,
   signUpWithEmail,
   resetPassword,
-  signOut as authSignOut 
+  signOut as authSignOut,
+  setAuthNotice,
 } from './authService';
 
 // Create the auth context with default values
@@ -118,13 +120,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return result;
   };
 
-  // Wrapper for sign out
-  const handleSignOut = async (): Promise<void> => {
-    await authSignOut();
-    setUser(null);
-    setSession(null);
-    setApprovalStatus('unknown');
+  // Wrapper for sign out. A second call while one is running (double click, two menus) shares the first.
+  const signOutInFlightRef = useRef<Promise<void> | null>(null);
+  const handleSignOut = (): Promise<void> => {
+    if (signOutInFlightRef.current) return signOutInFlightRef.current;
+    const run = (async () => {
+      try {
+        await authSignOut();
+        statusCacheRef.current = { status: 'unknown', timestamp: 0, attemptCount: 0 };
+        setUser(null);
+        setSession(null);
+        setApprovalStatus('unknown');
+      } finally {
+        signOutInFlightRef.current = null;
+      }
+    })();
+    signOutInFlightRef.current = run;
+    return run;
   };
+
+  // The API said the stored token is expired/invalid: end the session once, with an accurate notice on the login page.
+  const syncRef = useRef(syncAuthStateFromStorage);
+  syncRef.current = syncAuthStateFromStorage;
+  useEffect(() => {
+    const onExpired = () => {
+      if (!localStorage.getItem('sb_auth_token')) return; // already signed out
+      void authSignOut().then(() => {
+        setAuthNotice('expired');
+        syncRef.current();
+      });
+    };
+    // Another tab signed in, signed out or refreshed the profile: follow it.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === 'sb_auth_token' || event.key === 'sb_user') {
+        syncRef.current();
+      }
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   const contextValue: AuthContextType = {
     user,

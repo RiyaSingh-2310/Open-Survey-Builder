@@ -28,7 +28,7 @@ const PendingApproval = () => {
   const handleSignOut = async () => {
     try {
       await signOut();
-      navigate('/', { replace: true });
+      navigate('/login', { replace: true });
     } catch (error) {
       console.error('Error signing out:', error);
       toast.error('Failed to sign out');

@@ -1,150 +1,92 @@
-import { debugLog, debugWarn } from '@/lib/logger';
+import { debugLog } from '@/lib/logger';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/providers/AuthProvider';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { toast } from '@/components/ui/sonner';
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import EmailAuthForm from '@/components/auth/EmailAuthForm';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { clearAuthNotice, peekAuthNotice, setAuthNotice, type AuthNotice } from '@/providers/auth/authService';
+import { resolvePostLoginPath } from '@/features/auth/lib/post-login';
+
+const NOTICE_TEXT: Record<AuthNotice, { title: string; body: string }> = {
+  expired: { title: 'Your session has expired', body: 'Please sign in again to continue.' },
+  rejected: { title: 'Access denied', body: 'Your access request was not approved. Please contact an administrator.' },
+};
 
 const Login = () => {
   const { user, isLoading, session, checkApprovalStatus, signOut } = useAuth();
-  const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [redirecting, setRedirecting] = useState(false);
-  const [checkingStatus, setCheckingStatus] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [forceAccountSwitch, setForceAccountSwitch] = useState(false);
   const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [showSignedInCard, setShowSignedInCard] = useState(false);
+  const [notice, setNotice] = useState<AuthNotice | null>(() => peekAuthNotice());
   const navigate = useNavigate();
   const location = useLocation();
+  // The user id whose redirect has already been started, so a re-render can never start it twice (no redirect loops).
+  const handledUserRef = useRef<string | null>(null);
 
-  // Debug current URL and search parameters
+  // The notice is one-shot: it stays visible on this page but is not shown again after a reload.
+  useEffect(() => { clearAuthNotice(); }, []);
+
+  // After "Use a different account", the next successful sign-in must redirect like any other.
   useEffect(() => {
-    debugLog('Login page loaded at:', window.location.href);
+    if (forceAccountSwitch && user) setForceAccountSwitch(false);
+  }, [forceAccountSwitch, user]);
 
-    // Only log URL details on first load
-    const urlParams = new URLSearchParams(window.location.search);
-    for (const [key, value] of urlParams.entries()) {
-      debugLog(`URL param: ${key} = ${value}`);
-    }
+  const requestedFrom = location.state?.from;
+  const authenticated = Boolean(user && session?.access_token);
+  const destination = user ? resolvePostLoginPath(user, requestedFrom) : '/dashboard';
 
-    // Log hash parameters if present (often used for tokens)
-    if (window.location.hash) {
-      debugLog('Hash params present:', window.location.hash.substring(0, 20) + '...');
-    }
-
-    // Check local storage for session data
-    try {
-      const hasLocalStorage = !!window.localStorage;
-      debugLog('LocalStorage available:', hasLocalStorage);
-
-      if (hasLocalStorage) {
-        const supabaseSession = localStorage.getItem('sb-gtzcjxzllsrtaieopsgc-auth-token');
-        debugLog('Supabase session in storage:', !!supabaseSession);
-      }
-    } catch (e) {
-      console.error('Error accessing localStorage:', e);
-    }
-  }, []); // Only run once on component mount
-
-  // Get the path to redirect to after login. Admins default to the admin portal.
-  const requestedFrom = typeof location.state?.from === 'string' && location.state.from.startsWith('/')
-    ? location.state.from
-    : null;
-  const defaultDestination = user?.role === 'admin' ? '/admin' : '/dashboard';
-  const from = requestedFrom && !(user?.role === 'admin' && requestedFrom === '/dashboard')
-    ? requestedFrom
-    : defaultDestination;
-
-  // Handle authenticated user and redirection
+  // A signed-in user (fresh login, signup of an approved account, or an existing session) is sent on straight away.
   useEffect(() => {
-    // Don't try to check status if we're already redirecting or don't have a user/session
-    if (
-      !user
-      || !session?.access_token
-      || isLoading
-      || redirecting
-      || checkingStatus
-      || forceAccountSwitch
-    ) {
+    if (isLoading || !user || !session?.access_token || forceAccountSwitch) return;
+    if (handledUserRef.current === user.id) return;
+    handledUserRef.current = user.id;
+
+    const status = user.status;
+    debugLog('Login page: signed-in user with status', status);
+
+    if (status === 'approved') {
+      navigate(destination, { replace: true });
+      return;
+    }
+    if (status === 'pending') {
+      navigate('/pending', { replace: true });
+      return;
+    }
+    if (status === 'rejected') {
+      void signOut().then(() => {
+        setAuthNotice('rejected');
+        setNotice('rejected');
+      });
       return;
     }
 
-    // Only check status when needed (when we have a user but haven't redirected)
-    const handleAuthenticatedUser = async () => {
-      try {
-        setRedirecting(true);
-        setCheckingStatus(true);
-
-        // Trust the status returned by login first so a transient profile-fetch
-        // failure cannot bounce an approved user to /pending.
-        const loginStatus = user.status;
-        debugLog('Login page stored user status is', loginStatus);
-
-        const status = loginStatus === 'approved' || loginStatus === 'pending' || loginStatus === 'rejected'
-          ? loginStatus
-          : await checkApprovalStatus();
-
-        if (loginStatus === 'approved' || loginStatus === 'pending' || loginStatus === 'rejected') {
-          // Refresh in the background when possible; ignore network errors.
-          void checkApprovalStatus().catch(() => undefined);
-        }
-
-        debugLog('Login page: User status is', status);
-
-        if (status === 'approved') {
-          debugLog('User is approved, redirecting to', from);
-          navigate(typeof from === 'string' && from.startsWith('/') ? from : '/dashboard', { replace: true });
-        } else if (status === 'pending') {
-          toast("Your account is pending approval", {
-            description: "An administrator will review your request soon."
-          });
-          navigate('/pending', { replace: true });
-        } else if (status === 'rejected') {
-          toast.error("Access denied", {
-            description: "Your access request was not approved."
-          });
-          navigate('/', { replace: true });
-        } else if (status === 'unknown') {
-          debugLog('Status unknown after login; waiting before retry');
-          setTimeout(() => {
-            setRedirecting(false);
-            setCheckingStatus(false);
-          }, 5000);
-        } else {
-          debugLog('Status still resolving, waiting before retry');
-          setTimeout(() => {
-            setRedirecting(false);
-            setCheckingStatus(false);
-          }, 5000);
-        }
-      } catch (error) {
-        console.error('Error checking user approval status:', error);
-        // If login already told us the account is approved, proceed anyway.
-        if (user.status === 'approved') {
-          navigate(typeof from === 'string' && from.startsWith('/') ? from : '/dashboard', { replace: true });
-          return;
-        }
-        toast.error("Unable to check access status");
-        setTimeout(() => {
-          setRedirecting(false);
-          setCheckingStatus(false);
-        }, 5000);
+    // Status not known yet: ask the server once, then continue; otherwise let the user choose.
+    void checkApprovalStatus().then((resolved) => {
+      if (resolved === 'approved') navigate(destination, { replace: true });
+      else if (resolved === 'pending') navigate('/pending', { replace: true });
+      else if (resolved === 'rejected') {
+        void signOut().then(() => { setAuthNotice('rejected'); setNotice('rejected'); });
+      } else {
+        toast.error('Unable to check your access status', { description: 'Please try again.' });
+        setShowSignedInCard(true);
       }
-    };
-
-    handleAuthenticatedUser();
-  }, [user, session, isLoading, redirecting, checkingStatus, navigate, from, checkApprovalStatus]);
+    }).catch(() => setShowSignedInCard(true));
+  }, [user, session, isLoading, forceAccountSwitch, destination, navigate, checkApprovalStatus, signOut]);
 
   const toggleAuthMode = () => {
-    setIsSignUp(!isSignUp);
+    setNotice(null);
+    setIsSignUp((value) => !value);
   };
 
   // Only show loading state while checking authentication
+  const redirecting = authenticated && !forceAccountSwitch && !showSignedInCard;
   if (isLoading || redirecting) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
@@ -160,9 +102,7 @@ const Login = () => {
 
   // Already authenticated: allow continue OR switch account (needed for admin login).
   if (user && session?.access_token && !forceAccountSwitch) {
-    const continueTo = typeof from === 'string' && from.startsWith('/')
-      ? from
-      : (user.role === 'admin' ? '/admin' : '/dashboard');
+    const continueTo = destination;
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <Card className="w-full max-w-md shadow-lg">
@@ -189,9 +129,8 @@ const Login = () => {
                 setSwitchingAccount(true);
                 try {
                   await signOut();
+                  handledUserRef.current = null;
                   setForceAccountSwitch(true);
-                  setRedirecting(false);
-                  setCheckingStatus(false);
                 } finally {
                   setSwitchingAccount(false);
                 }
@@ -229,6 +168,19 @@ const Login = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {(notice || location.state?.reason === 'auth-required') && !isSignUp && (
+            <div
+              role="status"
+              data-testid="auth-notice"
+              className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="font-medium">{notice ? NOTICE_TEXT[notice].title : 'Please sign in to continue'}</p>
+                {notice && <p>{NOTICE_TEXT[notice].body}</p>}
+              </div>
+            </div>
+          )}
           <EmailAuthForm onToggleMode={toggleAuthMode} isSignUp={isSignUp} />
 
           <div className="relative">

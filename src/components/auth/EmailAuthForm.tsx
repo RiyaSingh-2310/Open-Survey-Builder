@@ -1,10 +1,12 @@
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Loader2 } from 'lucide-react';
+import { toast } from '@/components/ui/sonner';
+import { describeAuthError, type AuthErrorKind } from '@/providers/auth/authErrors';
 import { useAuth } from '@/providers/AuthProvider';
 import {
   getCapabilityReason,
@@ -29,10 +31,19 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [twoFactorChallenge, setTwoFactorChallenge] = useState<string | null>(null);
   const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [formError, setFormError] = useState<{ kind: AuthErrorKind; message: string } | null>(null);
+  const [signupPending, setSignupPending] = useState<string | null>(null);
+  // Blocks a second submit (double click / Enter twice) before React has re-rendered the disabled button.
+  const submittingRef = useRef(false);
+
+  const clearError = () => setFormError(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setIsLoading(true);
+    setFormError(null);
 
     try {
       if (twoFactorChallenge) {
@@ -47,7 +58,16 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
         if (password !== confirmPassword) {
           throw new Error("Passwords don't match");
         }
-        await signUpWithEmail(email, password, fullName);
+        const result = await signUpWithEmail(email, password, fullName) as { requiresApproval?: boolean } | undefined;
+        if (result?.requiresApproval) {
+          // No session yet: an administrator has to approve the account first.
+          setSignupPending(email.trim());
+          setPassword('');
+          setConfirmPassword('');
+        } else {
+          // Approved on sign-up: the session is already stored and the login page redirects.
+          toast.success('Account created', { description: 'You are now signed in.' });
+        }
       } else {
         const result = await signInWithEmail(email, password);
         if (result && result.requiresTwoFactor && result.challengeToken) {
@@ -56,13 +76,66 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
         }
       }
     } catch (error) {
-      console.error('Auth error:', error);
+      const context = twoFactorChallenge ? '2fa' : isSignUp ? 'signup' : 'signin';
+      const described = error instanceof Error && error.message === "Passwords don't match"
+        ? { kind: 'other' as const, message: "Passwords don't match." }
+        : describeAuthError(error, context);
+      setFormError(described);
+      if (described.kind === 'invalid-credentials') setPassword('');
     } finally {
+      submittingRef.current = false;
       setIsLoading(false);
     }
   };
 
+  const errorAlert = formError ? (
+    formError.kind === 'pending' ? (
+      <div role="status" data-testid="auth-pending" className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+        <div>
+          <p className="font-medium">Waiting for approval</p>
+          <p>{formError.message}</p>
+        </div>
+      </div>
+    ) : (
+      <div role="alert" data-testid="auth-error" className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+        <p>{formError.message}</p>
+      </div>
+    )
+  ) : null;
+
+  if (signupPending) {
+    return (
+      <div className="space-y-4" data-testid="signup-pending">
+        <div role="status" className="flex items-start gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="space-y-1">
+            <p className="font-medium">Account created</p>
+            <p>
+              <span className="break-all font-medium">{signupPending}</span> is registered and waiting for administrator approval.
+              You can sign in as soon as it has been approved.
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          className="w-full"
+          onClick={() => {
+            const registered = signupPending;
+            setSignupPending(null);
+            setEmail(registered);
+            onToggleMode();
+          }}
+        >
+          Go to sign in
+        </Button>
+      </div>
+    );
+  }
+
   const handleForgotPassword = () => {
+    setFormError(null);
     setShowForgotPassword(true);
     setPassword('');
     setConfirmPassword('');
@@ -70,6 +143,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
   };
 
   const handleBackToLogin = () => {
+    setFormError(null);
     setShowForgotPassword(false);
     setTwoFactorChallenge(null);
     setTwoFactorCode('');
@@ -96,6 +170,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
             Open your authenticator app for a code, or use a one-time recovery code.
           </p>
         </div>
+        {errorAlert}
         <Button type="submit" className="w-full" disabled={isLoading || !twoFactorCode.trim()}>
           {isLoading ? (
             <>
@@ -177,7 +252,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
           type="email"
           placeholder="Enter your email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => { setEmail(e.target.value); clearError(); }}
           required
         />
       </div>
@@ -188,7 +263,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
           id="password"
           placeholder="Enter your password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => { setPassword(e.target.value); clearError(); }}
           required
           minLength={isSignUp ? 8 : 1}
           autoComplete={isSignUp ? 'new-password' : 'current-password'}
@@ -210,6 +285,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
         </div>
       )}
       
+      {errorAlert}
       <Button type="submit" className="w-full" disabled={isLoading}>
         {isLoading ? (
           <>
@@ -241,7 +317,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
         <button
           type="button"
           className="text-muted-foreground hover:text-primary"
-          onClick={onToggleMode}
+          onClick={() => { clearError(); onToggleMode(); }}
         >
           {isSignUp 
             ? 'Already have an account? Sign in' 

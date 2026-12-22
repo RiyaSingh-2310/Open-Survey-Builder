@@ -110,7 +110,7 @@ export const register = async (req: Request, res: Response) => {
     try {
         const existingUser = await prisma.user.findUnique({ where: { email } });
         if (existingUser) {
-            return res.status(400).json({ message: 'User already exists' });
+            return res.status(400).json({ message: 'User already exists', code: 'EMAIL_IN_USE' });
         }
 
         // First registered user is automatically approved as admin
@@ -128,15 +128,22 @@ export const register = async (req: Request, res: Response) => {
             },
         });
 
-        res.status(201).json({
-            user: {
-                id: user.id,
-                email: user.email,
-                name: user.name,
-                role: user.role,
-                status: user.status,
-            },
-        });
+        const profile = {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+            status: user.status,
+        };
+
+        // Only an approved account (the first user, who becomes the admin) gets a session straight away.
+        // Everyone else stays signed out until an administrator approves them, so signing up can never be
+        // used to skip the approval step.
+        if (user.status === 'approved') {
+            return res.status(201).json({ token: issueAuthToken(user.id), user: profile, requiresApproval: false });
+        }
+
+        res.status(201).json({ user: profile, requiresApproval: true });
     } catch (error) {
         logControllerError('auth.register', error);
         res.status(500).json({ message: 'Error creating user' });
@@ -155,24 +162,26 @@ export const login = async (req: Request, res: Response) => {
     try {
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user) {
-            return res.status(400).json({ message: 'Invalid credentials' });
+            return res.status(400).json({ message: 'Invalid credentials', code: 'INVALID_CREDENTIALS' });
+        }
+
+        // Check the password first: the account's approval state is only revealed to someone who
+        // actually knows the password, so this endpoint cannot be used to probe which emails exist.
+        const isMatch = await bcrypt.compare(password, user.passwordHash);
+        if (!isMatch) {
+            return res.status(400).json({ message: 'Invalid credentials', code: 'INVALID_CREDENTIALS' });
         }
 
         if (user.status === 'pending') {
-            return res.status(403).json({ message: 'Account pending approval' });
+            return res.status(403).json({ message: 'Account pending approval', code: 'ACCOUNT_PENDING' });
         }
 
         if (user.status === 'rejected') {
-            return res.status(403).json({ message: 'Account has been rejected' });
+            return res.status(403).json({ message: 'Account has been rejected', code: 'ACCOUNT_REJECTED' });
         }
 
         if (user.status !== 'approved') {
-            return res.status(403).json({ message: 'Account is not approved for login' });
-        }
-
-        const isMatch = await bcrypt.compare(password, user.passwordHash);
-        if (!isMatch) {
-            return res.status(400).json({ message: 'Invalid credentials' });
+            return res.status(403).json({ message: 'Account is not approved for login', code: 'ACCOUNT_NOT_APPROVED' });
         }
 
         if (user.twoFactorEnabled && user.twoFactorSecret) {

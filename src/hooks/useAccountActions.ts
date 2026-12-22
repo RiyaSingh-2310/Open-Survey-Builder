@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -14,7 +14,12 @@ export function useAccountActions() {
   const queryClient = useQueryClient();
   const { id: routeSurveyId } = useParams();
 
+  const loggingOutRef = useRef(false);
+
   const logout = useCallback(async () => {
+    // A second click while the first logout runs must not toast or navigate twice.
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
     try {
       await signOut();
       // Drop everything cached for this account so the next person to sign in on this browser starts clean.
@@ -23,6 +28,8 @@ export function useAccountActions() {
       navigate('/login', { replace: true });
     } catch {
       toast('There was a problem signing out. Please try again.');
+    } finally {
+      loggingOutRef.current = false;
     }
   }, [navigate, queryClient, signOut]);
 

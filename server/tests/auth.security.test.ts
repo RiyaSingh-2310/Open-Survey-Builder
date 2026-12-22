@@ -58,6 +58,49 @@ describe('auth security', () => {
 
     expect(res.status).toBe(403);
     expect(res.body.message).toBe('Account pending approval');
+    expect(res.body.code).toBe('ACCOUNT_PENDING');
+  });
+
+  it('does not reveal a pending account to someone who gives the wrong password', async () => {
+    const bcrypt = (await import('bcryptjs')).default;
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as never);
+    vi.mocked(bcrypt.compare).mockResolvedValueOnce(false as never);
+
+    const res = await request(app).post('/api/auth/login').send({ email: mockUser.email, password: 'wrong-password' });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message: 'Invalid credentials', code: 'INVALID_CREDENTIALS' });
+  });
+
+  it('signs the first (auto-approved admin) account in immediately on register', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null as never);
+    vi.mocked(prisma.user.count).mockResolvedValue(0 as never);
+    vi.mocked(prisma.user.create).mockResolvedValue({
+      ...mockUser,
+      id: 'first',
+      email: 'first@example.com',
+      role: 'admin',
+      status: 'approved',
+    } as never);
+
+    const res = await request(app).post('/api/auth/register').send({
+      email: 'first@example.com',
+      password: 'secret123',
+      name: 'First',
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.token).toBe('token');
+    expect(res.body.requiresApproval).toBe(false);
+    expect(res.body.user).toMatchObject({ role: 'admin', status: 'approved' });
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|hashed-password/);
+  });
+
+  it('flags a duplicate email with a machine-readable code', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as never);
+    const res = await request(app).post('/api/auth/register').send({ email: mockUser.email, password: 'secret123', name: 'X' });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('EMAIL_IN_USE');
   });
 
   it('creates new accounts as pending', async () => {
@@ -78,6 +121,7 @@ describe('auth security', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.token).toBeUndefined();
+    expect(res.body.requiresApproval).toBe(true);
     expect(res.body.user.status).toBe('pending');
     expect(res.body.user.role).toBe('user');
     expect(vi.mocked(prisma.user.create)).toHaveBeenCalledWith(
@@ -158,5 +202,6 @@ describe('auth security', () => {
 
     expect(res.status).toBe(403);
     expect(res.body.message).toBe('Account has been rejected');
+    expect(res.body.code).toBe('ACCOUNT_REJECTED');
   });
 });

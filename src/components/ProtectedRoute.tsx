@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/providers/AuthProvider';
 import { toast } from '@/components/ui/sonner';
+import { wasSignedOutDeliberately } from '@/providers/auth/authService';
 import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
@@ -28,10 +29,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
           debugLog('Session recovery result:', recovered);
           
           if (!recovered) {
+            // No toast here: the login page explains why the user was sent there (and logging out must stay quiet).
             debugLog('Session recovery failed, will redirect to login');
-            toast.error("Authentication Required", {
-              description: "Please sign in to access this page"
-            });
           }
         } catch (error) {
           console.error('Session recovery failed:', error);
@@ -111,7 +110,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return (
       <Navigate
         to="/login"
-        state={{ from: location.pathname + location.search }}
+        state={{ from: location.pathname + location.search, reason: wasSignedOutDeliberately() ? 'signed-out' : 'auth-required' }}
         replace
       />
     );

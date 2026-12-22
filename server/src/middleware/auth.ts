@@ -46,12 +46,16 @@ export const auth = (req: Request, res: Response, next: NextFunction) => {
         // Only full user session tokens are accepted (see getSessionUserId).
         const userId = getSessionUserId(decoded);
         if (!userId) {
-            return res.status(401).json({ message: 'Invalid token' });
+            return res.status(401).json({ message: 'Invalid token', code: 'TOKEN_INVALID' });
         }
         req.user = { id: userId };
         next();
-    } catch {
-        return res.status(401).json({ message: 'Invalid token' });
+    } catch (error) {
+        // Distinguish an expired session from a bad token so the client can say so (and sign out cleanly).
+        if ((error as { name?: string } | null)?.name === 'TokenExpiredError') {
+            return res.status(401).json({ message: 'Your session has expired. Please sign in again.', code: 'TOKEN_EXPIRED' });
+        }
+        return res.status(401).json({ message: 'Invalid token', code: 'TOKEN_INVALID' });
     }
 };
 

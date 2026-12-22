@@ -18,6 +18,18 @@ const buildHeaders = (options: RequestInit) => {
   return headers;
 };
 
+/** Fired when the API rejects the stored login token (expired or invalid); AuthProvider signs the user out. */
+export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
+
+const notifyIfSessionRejected = (status: number, code: unknown, options: RequestInit) => {
+  if (status !== 401 || (code !== 'TOKEN_EXPIRED' && code !== 'TOKEN_INVALID')) return;
+  // Only react to the token we attached ourselves; an explicitly supplied Authorization header is not the login session.
+  if (new Headers(options.headers).has('Authorization') || !getAuthToken()) return;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { code } }));
+  }
+};
+
 const toNetworkError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
@@ -41,6 +53,7 @@ async function apiRequest(endpoint: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
+    notifyIfSessionRejected(response.status, errorData.code, options);
     throw Object.assign(new Error(errorData.message || `API error: ${response.statusText}`), {
       status: response.status,
       ...(typeof errorData.code === 'string' ? { code: errorData.code } : {}),
@@ -91,6 +104,7 @@ export async function fetchBackendRaw(url: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
+    notifyIfSessionRejected(response.status, errorData.code, options);
     throw Object.assign(new Error(errorData.message || `API error: ${response.statusText}`), {
       status: response.status,
       ...(typeof errorData.code === 'string' ? { code: errorData.code } : {}),
