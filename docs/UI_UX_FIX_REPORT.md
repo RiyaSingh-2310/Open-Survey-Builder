@@ -8,3 +8,17 @@
 - **Tests (local servers, Chrome via Playwright):** new UI script 32/32 at 1440, 768 and 390 px (24 projects: dropdown/separator clicks, insert, editor and Settings scrolling, `#account` link, sidebar scroll, borders, Dashboard/Search, overflow, console). Earlier suites: project drag-and-drop 39/39 (desktop and touch), dashboard/export script 31/31, admin script all pass except one stale check (see below).
 - **Automated:** vitest 92 files / 429 tests pass; server 42 files / 222 tests pass; `tsc` (app and server) clean; ESLint 0 errors / 17 existing warnings; `vite build` succeeds; `npm audit --omit=dev` 0 vulnerabilities.
 - **Known issue:** my admin script's "table lists every user" check (A8) expects all users on one page, but the admin table shows 25 per page by design; this is a stale script expectation, not a UI defect. Not tested against production.
+
+## Production verification (2026-12-22, commit `bb1b181`)
+- **Git:** `bb1b181` is on `origin/main`. **Vercel:** production deployment `dpl_Dqmw7t3CA7u14HJm2NcYLTqTWD2w` is Ready, created 14:36:27 IST (6 s after the commit), aliased to `open-survey-builder.vercel.app`. The deployment metadata doesn't list a commit SHA, so I matched the build instead: production serves `index-C9mmS46a.js` and `Editor-CVoSt0uS.js`, the same content-hashed filenames as my local build, and the `Editor` chunk's SHA-1 is identical to the local one.
+- **Tested read-only on production** (existing QA session, existing survey, small 926x548 viewport):
+  - Clicking the left and right divider lines did not open the dropdown; clicking the button opened it. I closed it without choosing a block.
+  - Title and description have no border when idle and a border on focus; the title border goes away when focus moves to the description.
+  - At the end of the editor the canvas gap was 32 px, the page and app shell stayed at scroll 0, and the shell filled the viewport.
+  - The project list scrolled by 71 of 71 px while the brand and Dashboard stayed put.
+  - Settings scrolled to the end and back to the top (8890 px), with the same shell checks.
+  - Dashboard navigation opened `/dashboard` with the item marked current.
+  - Search filtered the list to the two matches for "Demo".
+  - Console errors: 0. Failed requests (4xx/5xx): 0 of 29 API calls. Horizontal overflow: 0.
+- **Not done on production:** inserting a block, creating a survey or editing text, because that would change real data. Those flows passed in the local run (report above).
+- **Test note:** the embedded browser doesn't hold OS focus, so `:focus-visible` never matched until I enabled CDP focus emulation (since turned off). It's an artifact of the test browser, not an app bug.
