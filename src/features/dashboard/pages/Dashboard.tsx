@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSurveyData } from '@/hooks/useSurveyData';
 import { SurveyNavigationHeader } from '@/features/survey-editor/components/SurveyNavigationHeader';
@@ -13,6 +13,8 @@ import { DashboardAnalytics, DashboardAnalyticsSkeleton } from '../components/Da
 import { useDashboardAnalytics } from '../hooks/useDashboardAnalytics';
 import { SidebarProvider } from '@/components/ui/sidebar';
 
+const SURVEYS_PAGE_SIZE = 6;
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -20,6 +22,16 @@ const Dashboard = () => {
   const { surveyData, isLoading, error } = useSurveyData();
   const { activeUsers } = useActiveUsers(undefined);
   const analyticsQuery = useDashboardAnalytics();
+  const [visibleCount, setVisibleCount] = useState(SURVEYS_PAGE_SIZE);
+
+  // Folders first, then unorganized surveys, shown a page at a time.
+  const cards = useMemo(
+    () => [
+      ...(surveyData?.folders ?? []).map((folder) => ({ kind: 'folder' as const, folder })),
+      ...(surveyData?.unorganizedSurveys ?? []).map((survey) => ({ kind: 'survey' as const, survey })),
+    ],
+    [surveyData],
+  );
 
   useEffect(() => {
     // Admins operate the Admin Portal by default; avoid survey-owner error states.
@@ -115,16 +127,30 @@ const Dashboard = () => {
 
               <h2 className="mb-4 text-lg font-semibold">Your surveys</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {/* Folder Cards */}
-                {surveyData?.folders.map((folder) => (
-                  <FolderCard key={folder.id} folder={folder} />
-                ))}
-                
-                {/* Unorganized Survey Cards */}
-                {surveyData?.unorganizedSurveys.map((survey) => (
-                  <SurveyCard key={survey.id} survey={survey} responseCount={analyticsQuery.data ? (analyticsQuery.data.responseCounts[survey.id] ?? 0) : analyticsQuery.isError ? undefined : null} />
-                ))}
+                {cards.slice(0, visibleCount).map((card) =>
+                  card.kind === 'folder' ? (
+                    <FolderCard key={`folder-${card.folder.id}`} folder={card.folder} />
+                  ) : (
+                    <SurveyCard
+                      key={card.survey.id}
+                      survey={card.survey}
+                      responseCount={analyticsQuery.data ? (analyticsQuery.data.responseCounts[card.survey.id] ?? 0) : analyticsQuery.isError ? undefined : null}
+                    />
+                  ),
+                )}
               </div>
+
+              {cards.length > visibleCount && (
+                <div className="mt-6 flex justify-center">
+                  <Button
+                    variant="outline"
+                    onClick={() => setVisibleCount((count) => count + SURVEYS_PAGE_SIZE)}
+                    data-testid="dashboard-load-more"
+                  >
+                    Load more ({cards.length - visibleCount} remaining)
+                  </Button>
+                </div>
+              )}
 
               {/* Empty state */}
               {(!surveyData?.folders.length && !surveyData?.unorganizedSurveys.length) && (
