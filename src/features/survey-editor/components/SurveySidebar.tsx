@@ -227,22 +227,10 @@ export function SurveySidebar() {
         collapsible="icon"
       >
         <SidebarBrand collapsed={collapsed} />
-        <div className={cn('px-3 pt-3', collapsed && 'px-2')}>
-          <Button
-            onClick={() => handleCreateSurvey({ name: 'Untitled Survey' })}
-            className="h-9 w-full rounded-xl bg-foreground text-sm font-medium text-background shadow-none hover:bg-foreground/92"
-            aria-label="New survey"
-            title={collapsed ? 'New survey' : undefined}
-          >
-            <Plus size={14} />
-            {!collapsed && <span>New survey</span>}
-          </Button>
-        </div>
-
         <SidebarNav showSettings={false} />
 
         {!collapsed && (
-          <div className="border-b border-border/60 px-3 pb-3">
+          <div className="px-3 pb-3">
             <div className="relative">
               <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                 <Search size={14} />
@@ -257,6 +245,19 @@ export function SurveySidebar() {
             </div>
           </div>
         )}
+
+        <div className={cn('border-b border-border/60 px-3 pb-3', collapsed && 'px-2')}>
+          <Button
+            onClick={() => handleCreateSurvey({ name: 'Untitled Survey' })}
+            className="h-9 w-full rounded-xl bg-foreground text-sm font-medium text-background shadow-none hover:bg-foreground/92"
+            aria-label="New survey"
+            title={collapsed ? 'New survey' : undefined}
+          >
+            <Plus size={14} />
+            {!collapsed && <span>New survey</span>}
+          </Button>
+        </div>
+
 
         {/* The project list is the only scrolling part of the sidebar; brand, actions and account stay put. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
