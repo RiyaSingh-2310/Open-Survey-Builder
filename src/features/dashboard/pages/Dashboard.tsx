@@ -1,14 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
 import { useSurveyData } from '@/hooks/useSurveyData';
 import { SurveyNavigationHeader } from '@/features/survey-editor/components/SurveyNavigationHeader';
 import { SurveySidebar } from '@/features/survey-editor/components/SurveySidebar';
 import { FolderCard } from '@/components/dashboard/FolderCard';
 import { SurveyCard } from '@/components/dashboard/SurveyCard';
 import { useActiveUsers } from '@/hooks/useActiveUsers';
-import { useAuth } from '@/providers/AuthProvider';
 import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { DashboardAnalytics, DashboardAnalyticsSkeleton } from '../components/DashboardAnalytics';
 import { useDashboardAnalytics } from '../hooks/useDashboardAnalytics';
@@ -17,9 +14,6 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 const SURVEYS_PAGE_SIZE = 6;
 
 const Dashboard = () => {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
   const { surveyData, isLoading, error } = useSurveyData();
   const { activeUsers } = useActiveUsers(undefined);
   const analyticsQuery = useDashboardAnalytics();
@@ -33,27 +27,6 @@ const Dashboard = () => {
     ],
     [surveyData],
   );
-
-  useEffect(() => {
-    // Admins operate the Admin Portal by default; avoid survey-owner error states.
-    if (isAdmin) {
-      navigate('/admin', { replace: true });
-    }
-  }, [isAdmin, navigate]);
-
-  if (isAdmin) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center p-6">
-        <div className="max-w-md space-y-4 text-center">
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Opening Admin Portal…</p>
-          <Button asChild variant="outline">
-            <Link to="/admin">Continue to Admin</Link>
-          </Button>
-        </div>
-      </div>
-    );
-  }
 
   if (isLoading) {
     return (

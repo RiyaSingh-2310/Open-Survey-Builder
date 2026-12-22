@@ -4,9 +4,9 @@ import { SidebarBrand } from '@/components/navigation/SidebarBrand';
 import { SidebarNav } from '@/components/navigation/SidebarNav';
 import UserProfile from '@/components/UserProfile';
 
-/** Sidebar of the Admin page: the same branding, navigation and account block as the survey workspace. */
-export function AdminSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const { collapsed, setMobileOpen } = useSidebar();
+/** Sidebar of the administrator pages: the same branding, navigation (Dashboard, Admin, Settings) and account block as the survey workspace. */
+export function AdminSidebar() {
+  const { collapsed } = useSidebar();
   return (
     <Sidebar
       style={{ '--sidebar-width': APP_SIDEBAR_WIDTH, '--sidebar-width-icon': '4rem' } as React.CSSProperties}
@@ -14,14 +14,8 @@ export function AdminSidebar({ onOpenSettings }: { onOpenSettings: () => void })
       collapsible="icon"
       data-testid="admin-sidebar"
     >
-      <SidebarBrand collapsed={collapsed} />
-      <SidebarNav
-        className="border-b border-border/60 py-3"
-        onOpenSettings={() => {
-          setMobileOpen(false);
-          onOpenSettings();
-        }}
-      />
+      <SidebarBrand collapsed={collapsed} showAccountMenu />
+      <SidebarNav className="border-b border-border/60 py-3" />
       <div className="flex-1" />
       <div className="flex-shrink-0 border-t border-border/60">
         <UserProfile compact={collapsed} />

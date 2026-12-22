@@ -17,7 +17,7 @@ import { useAccountSummary } from '@/hooks/useAccountSummary';
  * Top-right account menu: the avatar opens a dropdown with the account's initials / photo, full name and email,
  * Profile Settings, Admin Panel (admins) and Log out. Closes on an outside press, Escape or after choosing an item.
  */
-export const AccountMenu: React.FC = () => {
+export const AccountMenu: React.FC<{ align?: 'start' | 'center' | 'end'; testId?: string }> = ({ align = 'end', testId = 'account-menu-trigger' }) => {
   const { user, fullName, email, initials, avatarUrl, isAdmin } = useAccountSummary();
   const { logout, openProfileSettings, navigate } = useAccountActions();
 
@@ -29,7 +29,7 @@ export const AccountMenu: React.FC = () => {
         <button
           type="button"
           aria-label={`Account menu for ${fullName}`}
-          data-testid="account-menu-trigger"
+          data-testid={testId}
           className="relative rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           <Avatar className="h-8 w-8 border-2 border-white">
@@ -42,7 +42,7 @@ export const AccountMenu: React.FC = () => {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align="end"
+        align={align}
         sideOffset={8}
         collisionPadding={8}
         className="w-72 max-w-[calc(100vw-1rem)] rounded-2xl p-0 z-[60]"

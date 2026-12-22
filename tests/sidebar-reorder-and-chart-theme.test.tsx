@@ -93,16 +93,16 @@ describe('project order', () => {
 
 describe('sidebar navigation', () => {
   it('always lists Dashboard first and Settings, and Admin only for administrators', () => {
-    const noop = () => undefined;
-    expect(buildSidebarNavItems({ isAdmin: false, onOpenSettings: noop }).map((item) => item.id)).toEqual(['dashboard', 'settings']);
-    const admin = buildSidebarNavItems({ isAdmin: true, onOpenSettings: noop });
+    expect(buildSidebarNavItems({ isAdmin: false, showSettings: true }).map((item) => item.id)).toEqual(['dashboard', 'settings']);
+    const admin = buildSidebarNavItems({ isAdmin: true, showSettings: true });
     expect(admin.map((item) => item.id)).toEqual(['dashboard', 'admin', 'settings']);
     expect(admin[0].to).toBe('/dashboard');
     expect(admin[1].to).toBe('/admin');
+    expect(admin[2].to).toBe('/settings');
   });
 
   it('renders the existing dashboard route and marks the active item', () => {
-    const items = buildSidebarNavItems({ isAdmin: true, onOpenSettings: () => undefined });
+    const items = buildSidebarNavItems({ isAdmin: true, showSettings: true });
     const html = renderToStaticMarkup(
       <MemoryRouter>
         <SidebarNavView items={items} activePath="/admin" />
@@ -111,6 +111,7 @@ describe('sidebar navigation', () => {
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain('href="/admin"');
     expect(html).toMatch(/data-testid="sidebar-nav-admin"[^>]*aria-current="page"|aria-current="page"[^>]*data-testid="sidebar-nav-admin"/);
+    expect(html).toContain('href="/settings"');
     expect(html).toContain('Settings');
   });
 

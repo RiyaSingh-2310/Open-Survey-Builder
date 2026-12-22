@@ -11,7 +11,7 @@ export const sanitizeRedirectTarget = (value: unknown): string | null => {
 };
 
 /**
- * Where a freshly signed-in user should land. Admins live in `/admin`, other users in `/dashboard`.
+ * Where a freshly signed-in user should land. Admins land on the `/dashboard` overview (user management is at `/admin`), like everyone else.
  * A remembered target is used only when this user may open it (a non-admin sent from `/admin` goes
  * to the dashboard instead of an "Access Denied" page).
  */
@@ -19,7 +19,7 @@ export const resolvePostLoginPath = (user: Pick<User, 'role'>, requested: unknow
   const isAdmin = user.role === 'admin';
   const target = sanitizeRedirectTarget(requested);
   if (isAdmin) {
-    if (!target || target === '/' || target.startsWith('/dashboard')) return '/admin';
+    if (!target || target === '/') return '/dashboard';
     return target;
   }
   if (!target || target === '/' || target.startsWith('/admin')) return '/dashboard';

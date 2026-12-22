@@ -29,8 +29,8 @@ describe('describeAuthError', () => {
 
 describe('post-login redirects', () => {
   it('sends admins to /admin and everyone else to /dashboard by default', () => {
-    expect(resolvePostLoginPath({ role: 'admin' }, undefined)).toBe('/admin');
-    expect(resolvePostLoginPath({ role: 'admin' }, '/dashboard')).toBe('/admin');
+    expect(resolvePostLoginPath({ role: 'admin' }, undefined)).toBe('/dashboard');
+    expect(resolvePostLoginPath({ role: 'admin' }, '/admin')).toBe('/admin');
     expect(resolvePostLoginPath({ role: 'user' }, undefined)).toBe('/dashboard');
   });
 

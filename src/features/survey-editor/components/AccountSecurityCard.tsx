@@ -66,6 +66,8 @@ export const AccountSecurityCard: React.FC = () => {
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const [twoFactorBusy, setTwoFactorBusy] = useState(false);
   const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
+  const [disableOpen, setDisableOpen] = useState(false);
+  const [disableError, setDisableError] = useState<string | null>(null);
 
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -159,8 +161,16 @@ export const AccountSecurityCard: React.FC = () => {
     }
   };
 
+  const closeDisableDialog = () => {
+    setDisableOpen(false);
+    setDisablePassword('');
+    setDisableCode('');
+    setDisableError(null);
+  };
+
+  // The server re-checks the current password and an authenticator / recovery code before it switches 2FA off.
   const disableTwoFactor = async () => {
-    setTwoFactorError(null);
+    setDisableError(null);
     try {
       setTwoFactorBusy(true);
       await apiFetch('/auth/2fa/disable', {
@@ -170,17 +180,35 @@ export const AccountSecurityCard: React.FC = () => {
           code: disableCode.trim() || undefined,
         }),
       });
-      setDisablePassword('');
-      setDisableCode('');
+      // Reflect the new state straight away; the refresh below only confirms it.
+      setTwoFactorStatus({ enabled: false, pending: false });
       setBackupCodes(null);
       setSetup(null);
-      await refreshTwoFactorStatus();
+      closeDisableDialog();
       toast.success('Two-factor authentication disabled.');
+      await refreshTwoFactorStatus();
     } catch (error) {
-      setTwoFactorError(getErrorMessage(error));
+      setDisableError(getErrorMessage(error));
     } finally {
       setTwoFactorBusy(false);
     }
+  };
+
+  const handleTwoFactorToggle = (checked: boolean) => {
+    setTwoFactorError(null);
+    if (checked) {
+      void startTwoFactorSetup();
+      return;
+    }
+    if (twoFactorStatus?.enabled) {
+      // Turning an active 2FA off needs a confirmation with the password and a code.
+      setDisableError(null);
+      setDisableOpen(true);
+      return;
+    }
+    // Setup was started but not confirmed: switching off simply abandons it.
+    setSetup(null);
+    setVerificationCode('');
   };
 
   const handleLogout = async () => {
@@ -300,10 +328,8 @@ export const AccountSecurityCard: React.FC = () => {
                   <Switch
                     aria-label="Two-factor authentication"
                     checked={Boolean(twoFactorStatus?.enabled || setup)}
-                    disabled={twoFactorBusy || twoFactorStatus?.enabled}
-                    onCheckedChange={(checked) => {
-                      if (checked) void startTwoFactorSetup();
-                    }}
+                    disabled={twoFactorBusy}
+                    onCheckedChange={handleTwoFactorToggle}
                   />
                 </div>
               </div>
@@ -366,37 +392,6 @@ export const AccountSecurityCard: React.FC = () => {
                 </div>
               ) : null}
 
-              {twoFactorStatus?.enabled ? (
-                <div className="grid gap-3 rounded-2xl border border-border/70 p-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="disable-2fa-password">Current password</Label>
-                    <PasswordInput
-                      id="disable-2fa-password"
-                      value={disablePassword}
-                      onChange={(e) => setDisablePassword(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="disable-2fa-code">Authenticator or recovery code</Label>
-                    <Input
-                      id="disable-2fa-code"
-                      value={disableCode}
-                      onChange={(e) => setDisableCode(e.target.value)}
-                      placeholder="123456 or recovery code"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      disabled={twoFactorBusy || !disablePassword || !disableCode}
-                      onClick={() => void disableTwoFactor()}
-                    >
-                      Disable 2FA
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
             </>
           )}
 
@@ -418,6 +413,52 @@ export const AccountSecurityCard: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      <Dialog open={disableOpen} onOpenChange={(open) => (open ? setDisableOpen(true) : closeDisableDialog())}>
+        <DialogContent data-testid="disable-2fa-dialog">
+          <DialogHeader>
+            <DialogTitle>Turn off two-factor authentication?</DialogTitle>
+            <DialogDescription>
+              Confirm it is you: enter your current password and a code from your authenticator app (or a recovery code).
+              Your account will be less protected once it is off.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="disable-2fa-password">Current password</Label>
+              <PasswordInput
+                id="disable-2fa-password"
+                value={disablePassword}
+                onChange={(e) => setDisablePassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="disable-2fa-code">Authenticator or recovery code</Label>
+              <Input
+                id="disable-2fa-code"
+                value={disableCode}
+                onChange={(e) => setDisableCode(e.target.value)}
+                placeholder="123456 or recovery code"
+                autoComplete="one-time-code"
+              />
+            </div>
+            {disableError ? <p className="text-sm text-destructive" role="alert">{disableError}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeDisableDialog} disabled={twoFactorBusy}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void disableTwoFactor()}
+              disabled={twoFactorBusy || !disablePassword || !disableCode.trim()}
+            >
+              {twoFactorBusy ? 'Turning off…' : 'Turn off 2FA'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
         <DialogContent>

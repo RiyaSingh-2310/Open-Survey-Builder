@@ -186,7 +186,7 @@ export function SurveySidebar() {
         className="flex h-full flex-col border-r border-border/60 bg-background/95 supports-[backdrop-filter]:bg-background/88"
         collapsible="icon"
       >
-        <SidebarBrand collapsed={collapsed} />
+        <SidebarBrand collapsed={collapsed} showAccountMenu />
         <SidebarNav showSettings={false} />
 
         <div className="flex-1 overflow-hidden">
@@ -226,7 +226,7 @@ export function SurveySidebar() {
         className="flex h-full min-h-0 flex-col overflow-clip border-r border-border/60 bg-background/95 supports-[backdrop-filter]:bg-background/88"
         collapsible="icon"
       >
-        <SidebarBrand collapsed={collapsed} />
+        <SidebarBrand collapsed={collapsed} showAccountMenu />
         <SidebarNav showSettings={false} />
 
         {!collapsed && (

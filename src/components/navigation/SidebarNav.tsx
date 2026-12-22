@@ -3,7 +3,6 @@ import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useAccountSummary } from '@/hooks/useAccountSummary';
-import { useAccountActions } from '@/hooks/useAccountActions';
 import { buildSidebarNavItems, type SidebarNavItem } from './sidebar-nav-items';
 
 const itemClasses = (active: boolean, collapsed: boolean) => cn(
@@ -61,23 +60,22 @@ export function SidebarNavView({ items, activePath, collapsed = false, renderLin
   );
 }
 
-function RoutedSidebarNav({ collapsed, onOpenSettings, showSettings, className }: { collapsed: boolean; onOpenSettings?: () => void; showSettings: boolean; className?: string }) {
+function RoutedSidebarNav({ collapsed, showSettings, className }: { collapsed: boolean; showSettings: boolean; className?: string }) {
   const { isAdmin } = useAccountSummary();
-  const { openProfileSettings } = useAccountActions();
   const { pathname } = useLocation();
-  const items = buildSidebarNavItems({ isAdmin, onOpenSettings: showSettings ? (onOpenSettings ?? (() => void openProfileSettings())) : undefined });
+  const items = buildSidebarNavItems({ isAdmin, showSettings });
   return <SidebarNavView items={items} activePath={pathname} collapsed={collapsed} className={className} />;
 }
 
 /**
- * Primary navigation at the top of the sidebar: Dashboard, Admin (administrators) and Settings.
- * `onOpenSettings` replaces the default (open Account Settings inside the survey editor) for pages that show them in place.
+ * Primary navigation at the top of the sidebar: Dashboard, Admin (administrators) and, where asked for, Settings.
+ * Settings is a page of its own (`/settings`), never a popup.
  */
-export function SidebarNav({ onOpenSettings, showSettings = true, className }: { onOpenSettings?: () => void; showSettings?: boolean; className?: string } = {}) {
+export function SidebarNav({ showSettings = true, className }: { showSettings?: boolean; className?: string } = {}) {
   const { collapsed } = useSidebar();
   const inRouter = useInRouterContext();
   if (!inRouter) {
-    return <SidebarNavView items={buildSidebarNavItems({ isAdmin: false, onOpenSettings: showSettings ? () => undefined : undefined })} activePath={null} collapsed={collapsed} renderLink={false} />;
+    return <SidebarNavView items={buildSidebarNavItems({ isAdmin: false, showSettings })} activePath={null} collapsed={collapsed} renderLink={false} />;
   }
-  return <RoutedSidebarNav collapsed={collapsed} onOpenSettings={onOpenSettings} showSettings={showSettings} className={className} />;
+  return <RoutedSidebarNav collapsed={collapsed} showSettings={showSettings} className={className} />;
 }

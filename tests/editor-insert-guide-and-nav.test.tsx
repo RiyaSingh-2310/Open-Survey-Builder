@@ -24,9 +24,9 @@ describe('EditorInsertGuide', () => {
 });
 
 describe('sidebar navigation without Settings', () => {
-  it('omits Settings unless a handler is supplied', () => {
+  it('omits Settings unless asked for', () => {
     expect(buildSidebarNavItems({ isAdmin: false }).map((item) => item.id)).toEqual(['dashboard']);
     expect(buildSidebarNavItems({ isAdmin: true }).map((item) => item.id)).toEqual(['dashboard', 'admin']);
-    expect(buildSidebarNavItems({ isAdmin: false, onOpenSettings: () => undefined }).map((item) => item.id)).toEqual(['dashboard', 'settings']);
+    expect(buildSidebarNavItems({ isAdmin: false, showSettings: true }).map((item) => item.id)).toEqual(['dashboard', 'settings']);
   });
 });
