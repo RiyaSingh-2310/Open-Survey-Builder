@@ -214,6 +214,8 @@ const SurveyEditorPage = () => {
     filteredResponses,
     totalResponses,
     exportToCSV,
+    exportReport,
+    isExporting,
     handleChartTypeChange,
   } = useAnswersTab(survey, surveyId);
 
@@ -566,6 +568,8 @@ const SurveyEditorPage = () => {
                       chartType={chartType}
                       handleChartTypeChange={handleChartTypeChange}
                       exportToCSV={exportToCSV}
+                      onExport={exportReport}
+                      isExporting={isExporting}
                     />
                   </div>
                 )}

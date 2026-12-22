@@ -1117,7 +1117,7 @@ export const deleteResponses = async (req: Request, res: Response) => {
     return res.status(400).json({ message: getValidationMessage(parsed.error.issues) });
   }
 
-  const { participantId, participantEmail, softDelete } = parsed.data;
+  const { participantId, participantEmail, responseIds, softDelete } = parsed.data;
 
   try {
     const survey = await prisma.survey.findUnique({ where: { id: surveyId as string } });
@@ -1134,9 +1134,14 @@ export const deleteResponses = async (req: Request, res: Response) => {
 
     const where: Record<string, unknown> = {
       surveyId: surveyId as string,
-      // Terminated (screened-out) responses are respondent data too and must be erasable.
-      status: { in: ['submitted', 'terminated'] },
+      // Terminated (screened-out) and partial responses are respondent data too and must be erasable.
+      status: { in: ['submitted', 'partial', 'terminated'] },
     };
+
+    if (responseIds) {
+      // Always scoped by the survey id above, so ids of another survey are simply not matched.
+      where.id = { in: Array.from(new Set(responseIds)) };
+    }
 
     if (participantId) {
       where.participantId = participantId;

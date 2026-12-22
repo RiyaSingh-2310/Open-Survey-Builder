@@ -57,11 +57,15 @@ export const folderUpdateSchema = folderBaseSchema.refine(
   { message: 'At least one folder field must be provided' },
 );
 
+export const MAX_BULK_RESPONSE_IDS = 1000;
+
 export const responseDeletionSchema = z.object({
   participantId: z.string().trim().min(1).optional(),
   participantEmail: z.string().trim().email('Participant email must be a valid email address').optional(),
+  /** Bulk deletion: explicit response ids (must belong to the survey in the URL). */
+  responseIds: z.array(z.string().trim().min(1).max(100)).min(1).max(MAX_BULK_RESPONSE_IDS).optional(),
   softDelete: z.boolean().optional(),
 }).strict().refine(
-  (value) => Boolean(value.participantId || value.participantEmail),
-  { message: 'A participantId or participantEmail filter is required' },
+  (value) => Boolean(value.participantId || value.participantEmail || value.responseIds),
+  { message: 'A participantId, participantEmail or responseIds filter is required' },
 );

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Trash2, X } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -9,22 +11,38 @@ import { formatDateValue, isDateWithinRange, type DateRangeValue } from '@/lib/d
 import { buildSubmissionRows } from '@/features/survey-editor/lib/submission-rows';
 import type { Survey, SurveyResponse } from '@/types/survey';
 
+import type { ExportFormat } from '@/features/survey-editor/lib/export/report-exports';
+
+import { BulkDeleteResponsesDialog } from './BulkDeleteResponsesDialog';
+import { ExportMenu } from './ExportMenu';
 import { SubmissionDetailSheet } from './SubmissionDetailSheet';
 
 interface SubmissionsTableViewProps {
   survey: Survey;
   responses: SurveyResponse[];
+  /** Bulk export of the selected rows. */
+  onExport?: (format: ExportFormat, options: { responses: SurveyResponse[] }) => void | Promise<void>;
+  isExporting?: boolean;
+  /** Bulk delete / hide of the selected rows. Omit to hide the delete actions. */
+  onDeleteResponses?: (responseIds: string[], softDelete: boolean) => Promise<void>;
+  isDeleting?: boolean;
 }
 
 export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
   survey,
   responses,
+  onExport,
+  isExporting,
+  onDeleteResponses,
+  isDeleting,
 }) => {
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [statusFilter, setStatusFilter] = useState<'all' | 'submitted' | 'partial' | 'terminated'>('all');
   const [dateRange, setDateRange] = useState<DateRangeValue>({});
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const submissionRows = useMemo(() => buildSubmissionRows(survey, responses), [survey, responses]);
 
@@ -82,6 +100,38 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
     return rows;
   }, [search, sortOrder, statusFilter, dateRange, submissionRows]);
 
+  // Rows that disappeared (deleted, or filtered out by a refetch) cannot stay selected.
+  const knownIds = useMemo(() => new Set(submissionRows.map((row) => row.id)), [submissionRows]);
+  const selectedIds = useMemo(
+    () => Array.from(checkedIds).filter((id) => knownIds.has(id)),
+    [checkedIds, knownIds],
+  );
+  const visibleIds = useMemo(() => filteredRows.map((row) => row.id), [filteredRows]);
+  const allVisibleChecked = visibleIds.length > 0 && visibleIds.every((id) => checkedIds.has(id));
+  const someVisibleChecked = visibleIds.some((id) => checkedIds.has(id));
+  const bulkEnabled = Boolean(onExport || onDeleteResponses);
+
+  const toggleRow = (id: string, checked: boolean) => {
+    setCheckedIds((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = (checked: boolean) => {
+    setCheckedIds((previous) => {
+      const next = new Set(previous);
+      visibleIds.forEach((id) => (checked ? next.add(id) : next.delete(id)));
+      return next;
+    });
+  };
+
+  const selectedResponses = useMemo(
+    () => submissionRows.filter((row) => checkedIds.has(row.id)).map((row) => row.response),
+    [submissionRows, checkedIds],
+  );
+
   const selectedSubmission =
     filteredRows.find((row) => row.id === selectedSubmissionId) ||
     submissionRows.find((row) => row.id === selectedSubmissionId) ||
@@ -137,6 +187,53 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
           <p className="mt-3 text-sm text-muted-foreground">
             {filteredRows.length} of {submissionRows.length} responses
           </p>
+
+          {bulkEnabled && selectedIds.length > 0 && (
+            <div
+              className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-muted/[0.18] px-3 py-2"
+              data-testid="bulk-actions"
+              role="region"
+              aria-label="Bulk actions for selected responses"
+            >
+              <span className="mr-auto text-sm font-medium text-foreground" data-testid="bulk-selected-count">
+                {selectedIds.length} selected
+              </span>
+              {onExport && (
+                <ExportMenu
+                  label="Export selected"
+                  size="sm"
+                  includeSummaryCsv={false}
+                  busy={isExporting}
+                  testId="bulk-export-menu"
+                  onExport={(format) => { void onExport(format, { responses: selectedResponses }); }}
+                />
+              )}
+              {onDeleteResponses && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full border-border/70 text-destructive hover:text-destructive"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  data-testid="bulk-delete-open"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete selected
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="rounded-full"
+                onClick={() => setCheckedIds(new Set())}
+                data-testid="bulk-clear"
+              >
+                <X className="mr-1 h-4 w-4" />
+                Clear
+              </Button>
+            </div>
+          )}
         </div>
 
         {filteredRows.length === 0 ? (
@@ -151,11 +248,31 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
         ) : (
           <>
             <div className="space-y-3 p-4 md:hidden">
+              {bulkEnabled && (
+                <label className="flex items-center gap-3 px-1 text-sm text-muted-foreground">
+                  <Checkbox
+                    checked={allVisibleChecked ? true : someVisibleChecked ? 'indeterminate' : false}
+                    onCheckedChange={(checked) => toggleAllVisible(checked === true)}
+                    aria-label="Select all shown responses"
+                    data-testid="select-all-mobile"
+                  />
+                  Select all shown
+                </label>
+              )}
               {filteredRows.map((row) => (
+                <div key={row.id} className="flex items-start gap-3">
+                {bulkEnabled && (
+                  <Checkbox
+                    className="mt-5"
+                    checked={checkedIds.has(row.id)}
+                    onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
+                    aria-label={`Select response from ${row.participantLabel}`}
+                    data-testid="select-row-mobile"
+                  />
+                )}
                 <button
-                  key={row.id}
                   type="button"
-                  className="w-full rounded-[24px] border border-border/70 bg-background px-4 py-4 text-left shadow-[0_10px_24px_rgba(15,15,15,0.04)]"
+                  className="min-w-0 flex-1 rounded-[24px] border border-border/70 bg-background px-4 py-4 text-left shadow-[0_10px_24px_rgba(15,15,15,0.04)]"
                   onClick={() => setSelectedSubmissionId(row.id)}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -196,6 +313,7 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
                     )}
                   </div>
                 </button>
+                </div>
               ))}
             </div>
 
@@ -203,6 +321,16 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
               <Table className="min-w-[760px]">
                 <TableHeader className="bg-muted/[0.18]">
                   <TableRow className="hover:bg-transparent">
+                    {bulkEnabled && (
+                      <TableHead className="w-10 px-4 py-4">
+                        <Checkbox
+                          checked={allVisibleChecked ? true : someVisibleChecked ? 'indeterminate' : false}
+                          onCheckedChange={(checked) => toggleAllVisible(checked === true)}
+                          aria-label="Select all shown responses"
+                          data-testid="select-all"
+                        />
+                      </TableHead>
+                    )}
                     <TableHead className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                       Submitted at
                     </TableHead>
@@ -226,7 +354,18 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
                       key={row.id}
                       className="cursor-pointer border-border/60 hover:bg-muted/[0.12]"
                       onClick={() => setSelectedSubmissionId(row.id)}
+                      data-state={checkedIds.has(row.id) ? 'selected' : undefined}
                     >
+                      {bulkEnabled && (
+                        <TableCell className="w-10 px-4 py-4" onClick={(event) => event.stopPropagation()}>
+                          <Checkbox
+                            checked={checkedIds.has(row.id)}
+                            onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
+                            aria-label={`Select response from ${row.participantLabel}`}
+                            data-testid="select-row"
+                          />
+                        </TableCell>
+                      )}
                       <TableCell className="px-5 py-4 text-sm text-muted-foreground">
                         {new Date(row.submittedAt).toLocaleString()}
                       </TableCell>
@@ -269,6 +408,24 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
           </>
         )}
       </section>
+
+      {onDeleteResponses && (
+        <BulkDeleteResponsesDialog
+          open={bulkDeleteOpen}
+          onOpenChange={setBulkDeleteOpen}
+          count={selectedIds.length}
+          isDeleting={Boolean(isDeleting)}
+          onConfirm={async (softDelete) => {
+            try {
+              await onDeleteResponses(selectedIds, softDelete);
+              setCheckedIds(new Set());
+              setBulkDeleteOpen(false);
+            } catch {
+              // The hook already showed the error; keep the selection so the user can retry.
+            }
+          }}
+        />
+      )}
 
       <SubmissionDetailSheet
         submission={selectedSubmission}

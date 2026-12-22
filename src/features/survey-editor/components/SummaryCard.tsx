@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { SurveyResponse } from '@/types/survey';
 import { getLastReceivedDate } from '@/features/survey-editor/lib/response-populations';
+import { ExportMenu } from '@/features/survey-editor/components/ExportMenu';
+import type { ExportFormat } from '@/features/survey-editor/lib/export/report-exports';
 
 interface SummaryCardProps {
   /** Completed responses only (the population used by the summary, NPS and CSV). */
@@ -11,9 +13,12 @@ interface SummaryCardProps {
   /** Screened-out (terminated) respondents. They are never part of `responses`. */
   terminatedCount?: number;
   onExportCSV: () => void;
+  /** When provided the CSV button becomes a menu with Excel / SPSS / respondent CSV as well. */
+  onExport?: (format: ExportFormat) => void;
+  isExporting?: boolean;
 }
 
-export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedCount = 0, onExportCSV }) => {
+export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedCount = 0, onExportCSV, onExport, isExporting }) => {
   const totalResponses = responses?.length || 0;
   const lastResponseDate = getLastReceivedDate(responses) ?? 'No responses yet';
 
@@ -31,6 +36,15 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedC
             </p>
           )}
         </div>
+        {onExport ? (
+          <ExportMenu
+            onExport={onExport}
+            busy={isExporting}
+            disabled={!responses || responses.length === 0}
+            size="sm"
+            testId="summary-export-menu"
+          />
+        ) : (
         <Button
           onClick={onExportCSV}
           variant="outline"
@@ -41,6 +55,7 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedC
           <Download className="h-4 w-4" />
           Export CSV
         </Button>
+        )}
       </div>
     </div>
   );

@@ -43,6 +43,7 @@ const getQuestionTypeLabel = (questionType: string, isOrphaned: boolean): string
   if (questionType === 'likert7') return 'Likert 7';
   if (questionType === 'likert10') return 'Likert 10';
   if (questionType === 'nps') return 'NPS';
+  if (questionType === 'matrix') return 'Matrix';
   return questionType;
 };
 
@@ -53,7 +54,7 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
   isSelected,
   onClick,
 }) => {
-  const supportsCharts = ['multipleChoice', 'checkboxes', 'likert5', 'likert7', 'likert10', 'nps'].includes(item.questionType);
+  const supportsCharts = ['multipleChoice', 'checkboxes', 'likert5', 'likert7', 'likert10', 'nps', 'matrix'].includes(item.questionType);
   const isOrphaned = item.isOrphaned;
   const totalCount = item.responses.reduce((sum, response) => sum + response.count, 0);
 
@@ -167,7 +168,8 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
             <ResponseChartRenderer
               chartType={chartType}
               data={item.responses}
-              isLikert={item.likert}
+              // Matrix answers read "Row: Column", which needs the horizontal layout to stay legible.
+              isLikert={item.likert || item.questionType === 'matrix'}
             />
           </div>
         ) : (

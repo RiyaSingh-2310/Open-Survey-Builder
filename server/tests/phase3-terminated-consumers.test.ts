@@ -196,7 +196,7 @@ describe('Phase 3 — terminated responses on the server', () => {
         .send({ participantId: 'p-1' });
       expect(res.status).toBe(200);
       expect(vi.mocked(prisma.surveyResponse.deleteMany)).toHaveBeenCalledWith({
-        where: { surveyId: survey.id, participantId: 'p-1', status: { in: ['submitted', 'terminated'] } },
+        where: { surveyId: survey.id, participantId: 'p-1', status: { in: ['submitted', 'partial', 'terminated'] } },
       });
     });
 
@@ -207,7 +207,7 @@ describe('Phase 3 — terminated responses on the server', () => {
         .set('Authorization', bearer)
         .send({ participantEmail: 'person@example.com', softDelete: true });
       const call = vi.mocked(prisma.surveyResponse.updateMany).mock.calls[0][0] as { where: { status: { in: string[] } } };
-      expect(call.where.status.in).toEqual(['submitted', 'terminated']);
+      expect(call.where.status.in).toEqual(['submitted', 'partial', 'terminated']);
       expect(call.where.status.in).not.toContain('draft');
     });
   });

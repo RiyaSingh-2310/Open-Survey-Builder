@@ -15,9 +15,12 @@ import { FilterControls } from '@/features/survey-editor/components/FilterContro
 import { NoResponsesView } from '@/features/survey-editor/components/NoResponsesView';
 import { ResponseDebugView } from '@/features/survey-editor/components/ResponseDebugView';
 import { ResponsesList } from '@/features/survey-editor/components/ResponsesList';
+import { ExportMenu } from '@/features/survey-editor/components/ExportMenu';
+import type { ExportFormat } from '@/features/survey-editor/lib/export/report-exports';
 import { SubmissionsTableView } from '@/features/survey-editor/components/SubmissionsTableView';
 import { SummaryCard } from '@/features/survey-editor/components/SummaryCard';
 import { EditorTabCanvas } from '@/features/survey-editor/components/EditorTabCanvas';
+import { ResponseOverviewCharts } from '@/features/survey-analysis/components/ResponseOverviewCharts';
 import { FormInsightsPanel } from '@/features/survey-analysis/components/FormInsightsPanel';
 import { getResponseProcessingStats, ProcessedResponseGroup } from '@/features/survey-editor/lib/ResponsesProcessor';
 
@@ -51,6 +54,9 @@ interface AnswersTabProps {
   chartType: Record<string, 'bar' | 'pie'>;
   handleChartTypeChange: (questionId: string, type: 'bar' | 'pie') => void;
   exportToCSV: () => void;
+  /** Excel / SPSS / respondent-level CSV export (and bulk export of a selection). */
+  onExport?: (format: ExportFormat, options?: { responses?: SurveyResponse[] }) => void | Promise<void>;
+  isExporting?: boolean;
 }
 
 const AnswersTab: React.FC<AnswersTabProps> = ({
@@ -69,6 +75,8 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
   chartType,
   handleChartTypeChange,
   exportToCSV,
+  onExport,
+  isExporting,
 }) => {
   const tableResponses = submissionResponses || responses;
   const terminatedCount = tableResponses.filter((response) => response.status === 'terminated').length;
@@ -80,7 +88,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
   const [viewMode, setViewMode] = useState<'summary' | 'submissions'>('summary');
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
 
-  const { deleteResponsesByParticipant, isDeleting } = useDeleteResponses();
+  const { deleteResponsesByParticipant, deleteResponsesByIds, isDeleting } = useDeleteResponses();
   const queryClient = useQueryClient();
 
   if (isLoading) {
@@ -191,15 +199,23 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
               </Button>
             )}
 
-            <Button
-              onClick={exportToCSV}
-              variant="outline"
-              className="h-10 rounded-full border-border/70 bg-background px-4 text-sm font-medium shadow-none"
-              disabled={responses.length === 0}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Export CSV
-            </Button>
+            {onExport ? (
+              <ExportMenu
+                onExport={(format) => { void onExport(format); }}
+                busy={isExporting}
+                disabled={responses.length === 0}
+              />
+            ) : (
+              <Button
+                onClick={exportToCSV}
+                variant="outline"
+                className="h-10 rounded-full border-border/70 bg-background px-4 text-sm font-medium shadow-none"
+                disabled={responses.length === 0}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Export CSV
+              </Button>
+            )}
           </div>
         </div>
 
@@ -211,7 +227,13 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
               responses={responses}
               terminatedCount={terminatedCount}
               onExportCSV={exportToCSV}
+              onExport={onExport ? (format) => { void onExport(format); } : undefined}
+              isExporting={isExporting}
             />
+
+            {responses.length > 0 && (
+              <ResponseOverviewCharts completed={responses} allRows={tableResponses} />
+            )}
 
             {hasDataIssues && (
               <section className="rounded-[30px] border border-orange-200 bg-orange-50/80 px-5 py-4">
@@ -282,6 +304,14 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
             <SubmissionsTableView
               survey={survey}
               responses={tableResponses}
+              onExport={onExport}
+              isExporting={isExporting}
+              isDeleting={isDeleting}
+              onDeleteResponses={async (responseIds, softDelete) => {
+                await deleteResponsesByIds(survey.id, responseIds, softDelete);
+                await queryClient.invalidateQueries({ queryKey: ['surveyResponses', survey.id] });
+                await queryClient.invalidateQueries({ queryKey: ['surveyInsights', survey.id] });
+              }}
             />
           )
         )}

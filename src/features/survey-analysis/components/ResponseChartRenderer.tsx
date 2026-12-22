@@ -87,6 +87,8 @@ export const ResponseChartRenderer: React.FC<ResponseChartRendererProps> = ({
               <YAxis 
                 dataKey={isLikert ? "answer" : "count"} 
                 type={isLikert ? "category" : "number"}
+                width={isLikert ? 150 : undefined}
+                tick={isLikert ? { fontSize: 12 } : undefined}
                 aria-label={isLikert ? "Answer options" : "Response count"}
               />
               <Tooltip 

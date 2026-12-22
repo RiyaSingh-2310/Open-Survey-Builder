@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/api';
 import { useQuerySurveyResponses } from '@/hooks/survey/useQuerySurveyResponses';
 import { processResponses, filterResponseGroups, getResponseProcessingStats } from '../lib/ResponsesProcessor';
 import { useCSVExporter } from '../lib/CSVExporter';
+import { useReportExports } from './useReportExports';
 import { getCompletedResponses, getSubmissionRows } from '../lib/response-populations';
 import { debugLog } from '@/lib/logger';
 
@@ -54,6 +55,15 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
   // CSV export functionality
   const { exportToCSV } = useCSVExporter(processedResponses, survey.title);
   
+  // Excel / SPSS / respondent-level CSV exports (same population as the summary: completed responses)
+  const { exportReport, isExporting } = useReportExports({
+    survey,
+    processedResponses,
+    completedResponses,
+    allResponses: submissionResponses,
+    chartTypes: chartType,
+  });
+
   // Handle chart type change
   const handleChartTypeChange = (questionId: string, type: "bar" | "pie") => {
     setChartType(prev => ({
@@ -92,6 +102,8 @@ export function useAnswersTab(survey: Survey, surveyId: string | undefined) {
     totalResponses,
     processingStats,
     exportToCSV,
+    exportReport,
+    isExporting,
     handleChartTypeChange,
     handleCardClick,
     selectedResponseData
