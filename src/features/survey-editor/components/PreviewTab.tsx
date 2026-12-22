@@ -258,7 +258,7 @@ const PreviewTab: React.FC<PreviewTabProps> = ({ survey }) => {
           <div key={question.id} className="mb-6 pb-6 border-b border-ice last:border-b-0">
             <h3 className="font-medium mb-2 text-carbon text-base md:text-lg break-words">
               {index + 1}. {question.text} 
-              {question.isRequired && <span className="text-magma ml-1">*</span>}
+              {question.isRequired && <span className="ml-1 text-red-500">*</span>}
             </h3>
             
             {question.description && (

@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/providers/AuthProvider';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { ShareSurveyButton } from '@/features/survey-editor/components/ShareSurveyButton';
+import { AccountMenu } from '@/components/AccountMenu';
 import { Survey } from '@/types/survey';
 import { ActiveUser } from '@/types/survey-organization';
 
@@ -129,41 +130,37 @@ export function SurveyNavigationHeader({
   const displayName = survey?.title?.trim() || current?.name || 'Untitled Survey';
 
   // Show current user if no active users are available but we have a current user
-  const displayUsers = activeUsers.length > 0 ? activeUsers : (currentUser ? [{
-    id: currentUser.id,
-    name: currentUser.user_metadata?.full_name || currentUser.email,
-    avatarUrl: currentUser.user_metadata?.avatar_url,
-    lastActive: new Date(),
-  }] : []);
+  // The signed-in user is the account menu at the end of the row; only *other* people editing are listed here.
+  const displayUsers = activeUsers.filter((activeUser) => activeUser.id !== currentUser?.id);
 
   debugLog("[DEBUG] SurveyNavigationHeader - displayUsers:", displayUsers);
   debugLog("[DEBUG] SurveyNavigationHeader - will render", displayUsers.length, "users");
 
-  const formatLastSaved = (date: Date | null) => {
-    if (!date) return 'Never saved';
+  // The visible label stays short ("Saved") so it never overflows the header at tablet width; the exact age of
+  // the last save is available as the tooltip.
+  const describeLastSaved = (date: Date | null) => {
+    if (!date) return 'Not saved yet';
 
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffSeconds = Math.floor(diffMs / 1000);
+    const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
     const diffMinutes = Math.floor(diffSeconds / 60);
     const diffHours = Math.floor(diffMinutes / 60);
 
-    if (diffSeconds < 60) {
-      return 'Saved just now';
-    } else if (diffMinutes < 60) {
-      return `Saved ${diffMinutes} minute${diffMinutes !== 1 ? 's' : ''} ago`;
-    } else if (diffHours < 24) {
-      return `Saved ${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
-    } else {
-      return `Saved on ${date.toLocaleDateString()}`;
-    }
+    if (diffSeconds < 60) return 'Saved just now';
+    if (diffMinutes < 60) return `Saved ${diffMinutes} minute${diffMinutes !== 1 ? 's' : ''} ago`;
+    if (diffHours < 24) return `Saved ${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
+    return `Saved on ${date.toLocaleDateString()}`;
   };
 
   const getSaveStatusText = () => {
     if (showSaving) return 'Saving...';
     if (statusText) return statusText;
     if (!isOnline) return 'Offline';
-    return formatLastSaved(lastSaved);
+    return lastSaved ? 'Saved' : 'Not saved yet';
+  };
+
+  const getSaveStatusTitle = () => {
+    const text = getSaveStatusText();
+    return text === 'Saved' ? describeLastSaved(lastSaved ?? null) : text;
   };
 
   const getSaveStatusIcon = () => {
@@ -232,9 +229,9 @@ export function SurveyNavigationHeader({
         <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3 sm:pr-2 z-50 relative">
           {/* Save Status */}
           {(survey || onSave) && (
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground" title={getSaveStatusText()} role="status">
+            <div className="flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground" title={getSaveStatusTitle()} role="status" data-testid="save-status">
               {getSaveStatusIcon()}
-              <span className="sr-only text-xs md:not-sr-only">{getSaveStatusText()}</span>
+              <span className="sr-only text-xs lg:not-sr-only">{getSaveStatusText()}</span>
             </div>
           )}
 
@@ -296,6 +293,7 @@ export function SurveyNavigationHeader({
               </Tooltip>
             ))}
           </div>
+          <AccountMenu />
         </div>
       </TooltipProvider>
     </header>

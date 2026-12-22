@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { parseCharacterLimit } from '@/features/survey-editor/lib/character-limits';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -69,7 +70,7 @@ const ToggleRow: React.FC<{
 }> = ({ label, checked, onCheckedChange }) => (
   <div className="flex items-center justify-between px-4 py-2.5">
     <span className="text-sm text-foreground/80">{label}</span>
-    <Switch checked={checked} onCheckedChange={onCheckedChange} />
+    <Switch checked={checked} onCheckedChange={onCheckedChange} aria-label={label} />
   </div>
 );
 
@@ -127,6 +128,70 @@ const OptionalNumberRow: React.FC<{
   </div>
 );
 
+const CharacterLimitRow: React.FC<{
+  label: string;
+  kind: 'min' | 'max';
+  value: number | undefined;
+  other: number | undefined;
+  testId: string;
+  onChange: (v: number | undefined) => void;
+}> = ({ label, kind, value, other, testId, onChange }) => {
+  const [draft, setDraft] = useState(value === undefined ? '' : String(value));
+  const [error, setError] = useState<string | null>(null);
+
+  // Follow the stored value when it changes from outside (another question selected, undo, etc.).
+  useEffect(() => {
+    setDraft(value === undefined ? '' : String(value));
+    setError(null);
+  }, [value]);
+
+  const handleChange = (raw: string) => {
+    setDraft(raw);
+    const result = parseCharacterLimit(raw, kind, other);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setError(null);
+    onChange(result.value);
+  };
+
+  return (
+    <div className="px-4 py-2">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-foreground/80">{label}</span>
+        <Input
+          type="text"
+          inputMode="numeric"
+          value={draft}
+          placeholder="None"
+          data-testid={testId}
+          aria-label={label}
+          aria-invalid={error ? true : undefined}
+          onChange={(e) => handleChange(e.target.value)}
+          onBlur={() => {
+            // Leaving the box with an invalid entry puts back the last valid value instead of keeping a wrong one.
+            if (error) {
+              setDraft(value === undefined ? '' : String(value));
+              setError(null);
+            }
+          }}
+          onClick={(e) => e.stopPropagation()}
+          className={cn(
+            'h-8 w-20 rounded-xl border-border/70 bg-muted/15 text-center text-xs shadow-none focus-visible:ring-1',
+            error && 'border-red-500 focus-visible:ring-red-500',
+          )}
+        />
+      </div>
+      {error && (
+        <p role="alert" data-testid={`${testId}-error`} className="mt-1 text-right text-[11px] text-red-500">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+};
+
 const TextRow: React.FC<{
   label: string;
   value: string;
@@ -159,7 +224,7 @@ const SelectRow: React.FC<{
       </SelectTrigger>
       <SelectContent
         {...getQuestionSettingsPortalProps()}
-        className="rounded-[18px] border-border/70 p-1"
+        className="z-[300] rounded-[18px] border-border/70 p-1"
       >
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value} className="rounded-xl text-xs">
@@ -197,17 +262,19 @@ const SettingsSection: React.FC<{
 
       {supportsTextLimits && (
         <>
-          <OptionalNumberRow
+          <CharacterLimitRow
             label="Min characters"
+            kind="min"
             value={question.minLength}
-            min={0}
+            other={question.maxLength}
             testId="validation-min-length"
             onChange={(v) => onChange({ minLength: v })}
           />
-          <OptionalNumberRow
+          <CharacterLimitRow
             label="Max characters"
+            kind="max"
             value={question.maxLength}
-            min={1}
+            other={question.minLength}
             testId="validation-max-length"
             onChange={(v) => onChange({ maxLength: v })}
           />
@@ -311,21 +378,17 @@ const SettingsSection: React.FC<{
 
       {supportsOrderRandomization && (
         <div data-testid="randomize-order-setting">
-          <SelectRow
+          <ToggleRow
             label="Shuffle order"
-            value={question.randomizationGroup || 'off'}
-            options={[
-              { value: 'off', label: 'Off' },
-              { value: 'page', label: 'On this page' },
-              { value: 'A', label: 'Group A' },
-              { value: 'B', label: 'Group B' },
-              { value: 'C', label: 'Group C' },
-            ]}
-            onValueChange={(v) => onChange({ randomizationGroup: v === 'off' ? undefined : v })}
+            checked={Boolean(question.randomizationGroup)}
+            // Turning it on shuffles with the other shuffled questions on this page; a group chosen earlier
+            // (A / B / C) is kept as it is until the toggle is switched off.
+            onCheckedChange={(v) => onChange({ randomizationGroup: v ? (question.randomizationGroup || 'page') : undefined })}
           />
           {question.randomizationGroup && (
             <p className="px-4 pb-2 text-[11px] text-muted-foreground/70">
-              Questions on the same page with the same setting swap places. Headings and other
+              Questions on the same page with Shuffle order on swap places for each respondent
+              {question.randomizationGroup !== 'page' ? ` (group ${question.randomizationGroup})` : ''}. Headings and other
               questions stay where they are.
             </p>
           )}
@@ -432,7 +495,7 @@ const SystemSettingsSection: React.FC<{
           </SelectTrigger>
           <SelectContent
             {...getQuestionSettingsPortalProps()}
-            className="rounded-[18px] border-border/70 p-1"
+            className="z-[300] rounded-[18px] border-border/70 p-1"
           >
             <SelectItem value="number" className="rounded-xl text-sm">Number</SelectItem>
             <SelectItem value="text" className="rounded-xl text-sm">Text</SelectItem>
@@ -503,7 +566,21 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
   let left = anchorRect.left - popoverWidth - gap;
   if (left < 8) left = anchorRect.right + gap;
   if (left + popoverWidth > window.innerWidth - 8) left = window.innerWidth - popoverWidth - 8;
-  const top = Math.max(8, Math.min(anchorRect.top, window.innerHeight - 520));
+  // The panel is as tall as its settings (a text question has more rows than a divider), so measure it and keep the
+  // whole panel inside the viewport; when the viewport is shorter than the panel it scrolls instead of being cut off.
+  const [panelHeight, setPanelHeight] = useState(520);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setPanelHeight(el.offsetHeight);
+    // Block-specific settings (hidden/calculated fields, option lists, ...) change the height after mount, so keep
+    // observing it instead of relying on a fixed list of dependencies.
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setPanelHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const top = Math.max(8, Math.min(anchorRect.top, window.innerHeight - panelHeight - 8));
 
   const update = (patch: Partial<Question>) => onQuestionChange({ ...question, ...patch });
 
@@ -559,8 +636,8 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
     <div
       ref={ref}
       onClick={(e) => e.stopPropagation()}
-      style={{ position: 'fixed', top, left, width: popoverWidth, zIndex: 200 }}
-      className="overflow-hidden rounded-[22px] border border-border/60 bg-background/98 shadow-[0_20px_80px_rgba(0,0,0,0.14)] backdrop-blur-xl"
+      style={{ position: 'fixed', top, left, width: popoverWidth, zIndex: 200, maxHeight: 'calc(100vh - 16px)' }}
+      className="overflow-y-auto overflow-x-hidden rounded-[22px] border border-border/60 bg-background/98 shadow-[0_20px_80px_rgba(0,0,0,0.14)] backdrop-blur-xl"
     >
       {isContent ? (
         /* ── Compact mode ── */
@@ -592,7 +669,7 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
               <DropdownMenuContent
                 {...getQuestionSettingsPortalProps()}
                 side="right"
-                className="rounded-[18px] border-border/70 p-1.5 min-w-[220px] max-h-[70vh] overflow-y-auto"
+                className="z-[300] rounded-[18px] border-border/70 p-1.5 min-w-[220px] max-h-[70vh] overflow-y-auto"
               >
                 {turnIntoCategories.map((category, categoryIndex) => (
                   <React.Fragment key={category.id}>
@@ -692,7 +769,7 @@ export const QuestionSettingsPopover: React.FC<QuestionSettingsPopoverProps> = (
                 <DropdownMenuContent
                   {...getQuestionSettingsPortalProps()}
                   side="right"
-                  className="rounded-[18px] border-border/70 p-1.5 min-w-[220px] max-h-[70vh] overflow-y-auto"
+                  className="z-[300] rounded-[18px] border-border/70 p-1.5 min-w-[220px] max-h-[70vh] overflow-y-auto"
                 >
                   {turnIntoCategories.map((category, categoryIndex) => (
                     <React.Fragment key={category.id}>

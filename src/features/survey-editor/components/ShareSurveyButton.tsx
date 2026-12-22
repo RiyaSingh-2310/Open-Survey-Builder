@@ -1,5 +1,6 @@
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useOutsidePressDismiss } from '@/hooks/useOutsidePressDismiss';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
@@ -27,6 +28,15 @@ export const ShareSurveyButton: React.FC<ShareSurveyButtonProps> = ({
   triggerClassName,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // A press anywhere outside the Share panel closes it, even where the editor canvas swallows the click.
+  useOutsidePressDismiss({
+    open: isOpen,
+    onDismiss: () => setIsOpen(false),
+    insideRefs: [triggerRef, contentRef],
+  });
 
   // Use a fallback for the public code to avoid undefined in URLs
   const publicCode = survey.publicCode || '';
@@ -43,6 +53,7 @@ export const ShareSurveyButton: React.FC<ShareSurveyButtonProps> = ({
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button 
+          ref={triggerRef}
           variant="secondary" 
           size="sm" 
           className={cn(
@@ -54,7 +65,7 @@ export const ShareSurveyButton: React.FC<ShareSurveyButtonProps> = ({
           <span>Share</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[350px] p-0 bg-background border border-border/10 rounded-xl shadow-2xl shadow-foreground/5 mr-4">
+      <PopoverContent ref={contentRef} className="w-[350px] p-0 bg-background border border-border/10 rounded-xl shadow-2xl shadow-foreground/5 mr-4">
         <div className="p-6 pb-4">
           <h3 className="font-bold text-[11px] uppercase tracking-widest text-muted-foreground/40 mb-1">Share Survey</h3>
           <p className="text-xs text-muted-foreground/30 font-medium">

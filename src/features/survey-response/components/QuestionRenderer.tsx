@@ -50,6 +50,26 @@ interface QuestionRendererProps {
   onAnswerChange: (questionId: string, value: AnswerValue) => void;
 }
 
+/** "12 / 200" under a text answer that has a character limit; the minimum is shown until it is reached. */
+const CharacterCounter: React.FC<{ question: Question; length: number }> = ({ question, length }) => {
+  const min = typeof question.minLength === 'number' && question.minLength > 0 ? question.minLength : undefined;
+  const max = typeof question.maxLength === 'number' && question.maxLength > 0 ? question.maxLength : undefined;
+  if (min === undefined && max === undefined) {
+    return null;
+  }
+  const belowMin = min !== undefined && length > 0 && length < min;
+  return (
+    <p
+      data-testid="character-counter"
+      aria-live="polite"
+      className={`mt-2 px-2 text-right text-xs ${belowMin ? 'text-red-500' : 'text-muted-foreground'}`}
+    >
+      {max !== undefined ? `${length} / ${max}` : `${length}`}
+      {min !== undefined && length < min ? ` · at least ${min} characters` : ''}
+    </p>
+  );
+};
+
 export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
   question,
   answers,
@@ -148,14 +168,17 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
 
     if (question.inputType === 'textarea') {
       return (
-        <Textarea
-          value={value}
-          onChange={(event) => onAnswerChange(question.id, event.target.value)}
-          rows={4}
-          maxLength={question.maxLength && question.maxLength > 0 ? question.maxLength : undefined}
-          placeholder={question.placeholder || 'Type your answer here...'}
-          className="min-h-[120px] rounded-[24px] border-border/70 bg-muted/10 px-5 py-4 text-base shadow-none"
-        />
+        <div>
+          <Textarea
+            value={value}
+            onChange={(event) => onAnswerChange(question.id, event.target.value)}
+            rows={4}
+            maxLength={question.maxLength && question.maxLength > 0 ? question.maxLength : undefined}
+            placeholder={question.placeholder || 'Type your answer here...'}
+            className="min-h-[120px] rounded-[24px] border-border/70 bg-muted/10 px-5 py-4 text-base shadow-none"
+          />
+          <CharacterCounter question={question} length={value.trim().length} />
+        </div>
       );
     }
 
@@ -190,22 +213,25 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
     }
 
     return (
-      <Input
-        value={value}
-        onChange={(event) => {
-          const next = event.target.value;
-          if (inputType === 'number' && next !== '' && !/^-?\d*\.?\d*$/.test(next)) {
-            return;
-          }
-          onAnswerChange(question.id, next);
-        }}
-        type={inputType === 'number' ? 'text' : inputType}
-        inputMode={inputType === 'number' ? 'decimal' : undefined}
-        maxLength={question.maxLength && question.maxLength > 0 ? question.maxLength : undefined}
-        placeholder={question.placeholder || 'Type your answer here...'}
-        className="h-14 rounded-[24px] border-border/70 bg-muted/10 px-5 text-base shadow-none"
-        aria-label={question.text || 'Answer'}
-      />
+      <div>
+        <Input
+          value={value}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (inputType === 'number' && next !== '' && !/^-?\d*\.?\d*$/.test(next)) {
+              return;
+            }
+            onAnswerChange(question.id, next);
+          }}
+          type={inputType === 'number' ? 'text' : inputType}
+          inputMode={inputType === 'number' ? 'decimal' : undefined}
+          maxLength={question.maxLength && question.maxLength > 0 ? question.maxLength : undefined}
+          placeholder={question.placeholder || 'Type your answer here...'}
+          className="h-14 rounded-[24px] border-border/70 bg-muted/10 px-5 text-base shadow-none"
+          aria-label={question.text || 'Answer'}
+        />
+        {inputType !== 'number' && <CharacterCounter question={question} length={value.trim().length} />}
+      </div>
     );
   }
 

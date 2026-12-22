@@ -43,7 +43,10 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
             )}
             <span>{question.text}</span>
             {question.isRequired && (
-              <span className="ml-2 text-rose-500 inline-block w-1.5 h-1.5 rounded-full bg-rose-500 mb-6" />
+              <>
+                <span className="ml-1 text-red-500" aria-hidden="true" data-testid="required-indicator">*</span>
+                <span className="sr-only"> (required)</span>
+              </>
             )}
           </h3>
           

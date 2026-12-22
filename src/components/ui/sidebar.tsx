@@ -129,6 +129,9 @@ export const Sidebar = React.forwardRef<HTMLElement, React.HTMLAttributes<HTMLEl
             'fixed bottom-0 left-0 top-14 z-40 flex w-[min(18rem,85vw)] flex-col bg-background transition-transform duration-200 ease-out',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
             className,
+            // Pinned between the header (top-14) and the bottom edge: a `h-full` from the caller would make it a
+            // full viewport tall and push the profile / Log out block off the bottom of the screen.
+            'h-auto',
             // The drawer overlays content, so it must be opaque.
             'bg-background supports-[backdrop-filter]:bg-background',
           )}

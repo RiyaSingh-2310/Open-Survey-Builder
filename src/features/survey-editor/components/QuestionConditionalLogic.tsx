@@ -1,5 +1,6 @@
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { useOutsidePressDismiss } from '@/hooks/useOutsidePressDismiss';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -126,6 +127,11 @@ const MultiValuePicker: React.FC<{
   selected: string[];
   onChange: (values: string[]) => void;
 }> = ({ options, selected, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useOutsidePressDismiss({ open, onDismiss: () => setOpen(false), insideRefs: [triggerRef, contentRef] });
+
   const toggle = (id: string) =>
     onChange(selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]);
 
@@ -134,9 +140,10 @@ const MultiValuePicker: React.FC<{
     .filter(Boolean) as string[];
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           className="flex min-h-[2.25rem] flex-1 flex-wrap items-center gap-1.5 rounded-xl border border-border/70 bg-background px-3 py-1.5 text-left text-xs transition-colors hover:bg-muted/15 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
@@ -155,6 +162,7 @@ const MultiValuePicker: React.FC<{
         </button>
       </PopoverTrigger>
       <PopoverContent
+        ref={contentRef}
         {...getQuestionSettingsPortalProps()}
         className="w-72 rounded-2xl border-border/70 p-2"
         align="start"

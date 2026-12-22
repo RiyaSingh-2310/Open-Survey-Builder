@@ -77,7 +77,10 @@ export const NpsQuestionRenderer: React.FC<NpsQuestionRendererProps> = ({
           <p className="text-lg font-semibold text-foreground">
             {getNpsFollowUpPrompt(question, category)}
             {question.npsFollowUp?.required && (
-              <span className="ml-2 inline-block h-1.5 w-1.5 rounded-full bg-rose-500 align-middle" />
+              <>
+                <span className="ml-1 text-red-500" aria-hidden="true">*</span>
+                <span className="sr-only"> (required)</span>
+              </>
             )}
           </p>
           <p className="sr-only">{NPS_CATEGORY_LABELS[category]}</p>

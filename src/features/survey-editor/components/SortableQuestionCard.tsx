@@ -74,6 +74,9 @@ export const SortableQuestionCard: React.FC<SortableQuestionCardProps> = ({
         }}
         className={cn(
           'absolute -left-10 top-6 flex flex-col items-center gap-1 transition-opacity duration-200',
+          // Phones have no room for a gutter outside the card (it was clipped by the screen edge): the controls
+          // become a row above the card instead, still one tap away.
+          'max-md:static max-md:mb-1 max-md:flex-row max-md:justify-end',
           'opacity-100 pointer-events-auto md:opacity-0 md:pointer-events-none',
           'md:group-hover/sortable:opacity-100 md:group-hover/sortable:pointer-events-auto',
           'md:group-focus-within/sortable:opacity-100 md:group-focus-within/sortable:pointer-events-auto',

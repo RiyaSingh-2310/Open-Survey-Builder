@@ -1,84 +1,30 @@
-import { debugLog, debugWarn } from '@/lib/logger';
-
 import React from 'react';
-import { useAuth } from '@/providers/AuthProvider';
-import { useProfile } from '@/hooks/useProfile';
+import { LogOut, Loader2, Settings, Shield } from 'lucide-react';
+
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { LogOut, Loader2, Settings } from 'lucide-react';
-import { toast } from '@/components/ui/sonner';
-import { useNavigate, useParams } from 'react-router-dom';
-import { 
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger 
+  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Badge } from '@/components/ui/badge';
-import { apiFetch } from '@/lib/api';
-import { buildAccountSettingsPath, getLastSurveyId } from '@/lib/last-survey';
+import { useAccountActions } from '@/hooks/useAccountActions';
+import { useAccountSummary } from '@/hooks/useAccountSummary';
 
 interface UserProfileProps {
   compact?: boolean;
 }
 
+/** Sidebar profile: initials badge, name, email and a visible Log out button below them. */
 const UserProfile = ({ compact = false }: UserProfileProps) => {
-  const { user, signOut } = useAuth();
-  const { profile, loading } = useProfile();
-  const navigate = useNavigate();
-  const { id: routeSurveyId } = useParams();
-
-  debugLog('UserProfile rendering:', { user: user?.id, profileId: profile?.id, loading, compact });
+  const { user, loading, fullName, email, initials, avatarUrl, isAdmin } = useAccountSummary();
+  const { logout, openProfileSettings, navigate } = useAccountActions();
 
   if (!user) return null;
-
-  const getInitials = () => {
-    const displayName = profile?.full_name;
-    if (displayName) {
-      return displayName
-        .split(' ')
-        .map((n: string) => n[0])
-        .join('')
-        .toUpperCase()
-        .slice(0, 2);
-    }
-    return user.email?.substring(0, 2).toUpperCase() || 'U';
-  };
-
-  const handleSignOut = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      await signOut();
-      toast("You have been signed out of your account");
-      navigate('/login');
-    } catch (error) {
-      toast("There was a problem signing out. Please try again.");
-    }
-  };
-
-  const handleProfileClick = async () => {
-    const knownId = routeSurveyId || getLastSurveyId();
-    if (knownId) {
-      navigate(buildAccountSettingsPath(knownId));
-      return;
-    }
-
-    try {
-      const surveys = await apiFetch('/surveys') as Array<{ id?: string }>;
-      const firstId = Array.isArray(surveys) ? surveys.find((item) => item?.id)?.id : null;
-      if (firstId) {
-        navigate(buildAccountSettingsPath(firstId));
-        return;
-      }
-      toast('Create a survey first to open Account Settings.');
-      navigate('/dashboard');
-    } catch {
-      toast('Unable to open Account Settings right now.');
-      navigate('/dashboard');
-    }
-  };
 
   if (loading && !compact) {
     return (
@@ -88,97 +34,92 @@ const UserProfile = ({ compact = false }: UserProfileProps) => {
     );
   }
 
-  // Use avatar from profile
-  const avatarUrl = profile?.avatar_url;
-  // Prefer live profile role; fall back to auth session role (covers hydration lag).
-  const isAdmin = profile?.role === 'admin' || user?.role === 'admin';
+  const menuItems = (
+    <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuLabel>Account</DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={openProfileSettings} className="flex items-center gap-2 cursor-pointer">
+        <Settings className="h-4 w-4" />
+        <span>Profile Settings</span>
+      </DropdownMenuItem>
+      {isAdmin && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => navigate('/admin')} className="flex items-center gap-2 cursor-pointer">
+            <Shield className="h-4 w-4" />
+            <span>Admin Panel</span>
+          </DropdownMenuItem>
+        </>
+      )}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={() => void logout()} className="flex items-center gap-2 cursor-pointer text-destructive">
+        <LogOut className="h-4 w-4" />
+        <span>Log out</span>
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  );
 
   if (compact) {
     return (
-      <div className="w-full flex justify-center p-3 border-t">
+      <div className="w-full flex flex-col items-center gap-1 p-3 border-t" data-testid="sidebar-profile">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="p-0 h-auto hover:bg-transparent">
+            <Button variant="ghost" className="p-0 h-auto hover:bg-transparent" aria-label={`Account: ${fullName}`}>
               <Avatar className="h-8 w-8 border-2 border-background">
                 <AvatarImage src={avatarUrl || undefined} />
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                  {getInitials()}
-                </AvatarFallback>
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs">{initials}</AvatarFallback>
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleProfileClick} className="flex items-center gap-2 cursor-pointer">
-              <Settings className="h-4 w-4" />
-              <span>Profile Settings</span>
-            </DropdownMenuItem>
-            {isAdmin && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate('/admin')} className="flex items-center gap-2 cursor-pointer">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-shield"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /></svg>
-                  <span>Admin Panel</span>
-                </DropdownMenuItem>
-              </>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut} className="flex items-center gap-2 cursor-pointer text-destructive">
-              <LogOut className="h-4 w-4" />
-              <span>Sign Out</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
+          {menuItems}
         </DropdownMenu>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          onClick={() => void logout()}
+          aria-label="Log out"
+          title="Log out"
+          data-testid="sidebar-logout"
+        >
+          <LogOut className="h-4 w-4" />
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="w-full p-3 border-t">
+    <div className="w-full p-3 border-t" data-testid="sidebar-profile">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="w-full flex items-center justify-start gap-3 px-2 hover:bg-muted">
             <Avatar className="h-9 w-9">
               <AvatarImage src={avatarUrl || undefined} />
-              <AvatarFallback className="bg-primary text-primary-foreground">
-                {getInitials()}
-              </AvatarFallback>
+              <AvatarFallback className="bg-primary text-primary-foreground">{initials}</AvatarFallback>
             </Avatar>
             <div className="flex-1 overflow-hidden text-left">
               <div className="flex items-center gap-2">
-                <p className="text-sm font-medium truncate">
-                  {profile?.full_name || user.email?.split('@')[0] || user.email}
-                </p>
+                <p className="text-sm font-medium truncate" data-testid="sidebar-profile-name">{fullName}</p>
                 {isAdmin && <Badge variant="secondary" className="text-xs bg-green-100 text-green-800">Admin</Badge>}
               </div>
-              <p className="text-xs text-muted-foreground truncate">{profile?.email || user.email}</p>
+              <p className="text-xs text-muted-foreground truncate" data-testid="sidebar-profile-email">{email}</p>
             </div>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel>Account</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleProfileClick} className="flex items-center gap-2 cursor-pointer">
-            <Settings className="h-4 w-4" />
-            <span>Profile Settings</span>
-          </DropdownMenuItem>
-          {isAdmin && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate('/admin')} className="flex items-center gap-2 cursor-pointer">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-shield"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /></svg>
-                <span>Admin Panel</span>
-              </DropdownMenuItem>
-            </>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleSignOut} className="flex items-center gap-2 cursor-pointer text-destructive">
-            <LogOut className="h-4 w-4" />
-            <span>Sign Out</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
+        {menuItems}
       </DropdownMenu>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mt-2 w-full justify-center gap-2 text-destructive hover:text-destructive"
+        onClick={() => void logout()}
+        data-testid="sidebar-logout"
+      >
+        <LogOut className="h-4 w-4" />
+        Log out
+      </Button>
     </div>
   );
 };

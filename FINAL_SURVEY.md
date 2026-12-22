@@ -1758,6 +1758,30 @@ The 23 end-to-end workflows on the deployed stack (login, create/edit/duplicate/
 4. Decide when to move the frontend CSP from report-only to enforced.
 ---
 
+## 33. Question Builder UI/UX fixes (2026-12-22)
+
+| # | Request | Root cause | Fix | Evidence |
+|---|---|---|---|---|
+| 1 | Settings dropdown opens behind other elements | The settings panel is `z-index: 200`; the Radix select / menu lists inside it are portalled at `z-50`. | Lists opened from the panel (Badge, Turn into, calculated-field type) use `z-[300]`. The panel now measures its own height, stays inside the window and scrolls when the window is shorter than the panel (it used to assume 520 px and clipped "Turn into"). | U15, U16 PASS (panel fits a 560 px window). Note: in my run the Shuffle list was already clickable before the change, so z-order is a defensive fix there. |
+| 2 | "Success order" → ON/OFF toggle | The control is **Shuffle order** (a Off / On this page / Group A-C dropdown). | Now a switch like Required. ON = `randomizationGroup: 'page'`; OFF removes it. A group chosen earlier (A/B/C) is kept and shown in the hint until the switch is turned off; creating new A/B/C groups is no longer offered. | U1-U4 PASS (saved to DB); `rand3` PASS (shuffling still works, numbering sequential). |
+| 3 | Required indicator | Respondent view drew a 6 px red dot; the editor showed nothing. | Red `*` right after the label text in the editor, the respondent page, the NPS follow-up and the preview tab; removed when Required is off; screen readers get "(required)". | U5-U7, V1 PASS; unit test. |
+| 4 | Share dropdown outside click | Radix Popover defers outside-press handling to the following `click` and ignores a click an ancestor stops; the editor canvas stops every click (`onClick={e => e.stopPropagation()}`), so clicks on the canvas, question text and cards never closed it. | New `useOutsidePressDismiss` (capture-phase `pointerdown`, nested menus/portals count as inside). Used by Share and the multi-value picker in the logic panel. | `share1` before: canvas / text / card FAIL; after: 7/7 PASS. `share3`: nested team menu keeps it open, trigger toggles it. |
+| 5 | Character limits | Min/Max characters existed but accepted negatives, decimals, text and min > max. | Whole numbers only (min >= 0, max >= 1, <= 100000), min <= max enforced from both boxes, inline error, invalid entry reverts on blur, empty = no limit. Respondent side: live "n / max" counter, minimum hint, `maxLength` on the field. Enforcement was already present in the browser and on the server. | U8-U14 PASS; V1-V7 PASS including server rejecting too-short and too-long answers with 422; 4 + 3 new unit tests. |
+| 6 | Review | Other controls with the same click-swallowing problem and the same hard-coded height assumption were found and fixed as above. | - | - |
+
+Checks on this change set: frontend 85 files / 382 tests PASS, backend 40 / 205 PASS, `tsc` frontend and backend clean, ESLint 0 errors / 18 warnings (unchanged), `vite build` PASS; earlier suites re-run: `ord1` 14, `ord4` 14, `rand3` 4, `share1` 7 PASS. Not verified on production (needs a login and a deployment).
+
+---
+
+
+## 34. Profile menu, sidebar logout, compact save status, mobile fixes (2026-12-22) — verified locally
+
+- **Top-right account menu** (`AccountMenu`): initials/avatar, full name, email, Profile settings, Admin panel (admins only) and a working Log out; closes on outside click and Escape. Sidebar and menu read the same data (`useAccountSummary`). Roles are only `user`/`admin`; there is no "QA Tester" role in the code, so none is shown.
+- **Sidebar profile** keeps badge, name and email and has a visible **Log out** button directly beneath. Logout clears `sb_*` storage and the query cache and returns to `/login`; a protected URL then redirects back to login.
+- **Save status** shows a short "Saved" only at ≥1024 px; tablet and mobile show the icon alone. The exact age ("Saved 2 minutes ago") is only in the tooltip. Explicit Save is unchanged.
+- **Mobile fixes found by real-browser QA**: (1) the mobile sidebar drawer was a full viewport tall, pushing Log out off-screen (`h-auto`); (2) the block rail (options / add below / drag) sat at x = -20 px on a 390 px phone and could not be tapped, so below `md` it is now a row above each card; (3) the settings popover measured its height only once, so tall panels (calculated field) could run past the screen bottom: it now uses a `ResizeObserver`.
+- **Test evidence** (local, real API + MySQL): `qa1` 42/42 (desktop, tablet, mobile); `audit1` (33 blocks: create, duplicate, move, delete, reload) 8/8 at 1440, 768 and 390; `ui1` 24/24, `share1` 7/7, `ord1` 14/14, `ord4` 14/14, `rand3` 4/4 at the sizes run. Vitest 85 files / 382 tests, backend 40 / 205, both `tsc` clean, ESLint 0 errors / 18 warnings, `vite build` OK, `npm audit --omit=dev` 0 vulnerabilities (frontend).
+- **Not covered**: real touch drag on phones (drag uses the same pointer sensors but was only tested with mouse); payment and reCAPTCHA blocks stay disabled without credentials.
 
 ---
 

@@ -615,14 +615,28 @@ const QuestionInlineEditor: React.FC<QuestionInlineEditorProps> = ({
                 {serialNumber}.
               </span>
             )}
-            <Textarea
-              value={question.text}
-              onChange={(e) => handleTextChange(e.target.value)}
-              onClick={(e) => e.stopPropagation()}
-              placeholder="Untitled question"
-              rows={1}
-              className="min-h-0 w-full resize-none border-0 bg-transparent px-0 py-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/30"
-            />
+            <div className="relative min-w-0 flex-1">
+              <Textarea
+                value={question.text}
+                onChange={(e) => handleTextChange(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
+                placeholder="Untitled question"
+                rows={1}
+                className="min-h-0 w-full resize-none border-0 bg-transparent px-0 py-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/30"
+              />
+              {question.isRequired && (
+                // The asterisk sits right after the last character: an invisible copy of the text (same font and
+                // width, so it wraps identically) pushes it there. Not part of the text, never intercepts clicks.
+                <div
+                  aria-hidden="true"
+                  data-testid="required-indicator"
+                  className="pointer-events-none absolute inset-0 whitespace-pre-wrap break-words text-2xl font-semibold tracking-tight"
+                >
+                  <span className="invisible">{question.text || 'Untitled question'}</span>
+                  <span className="ml-1 text-red-500">*</span>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Description */}
