@@ -64,13 +64,13 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
   
   return (
     <div className="space-y-6">
-      <div className="bg-gray-50 p-4 rounded-md border border-ice">
+      <div className="bg-muted/[0.14] p-4 rounded-md border border-border/70">
         <div className="flex items-center mb-2">
           <AlertTriangle className="h-4 w-4 mr-2 text-amber-600" />
           <h4 className="font-medium text-sm">Outlier Detection & Removal</h4>
         </div>
         
-        <p className="text-sm text-gray-500 mb-4">
+        <p className="text-sm text-muted-foreground mb-4">
           Identify and exclude low-frequency responses that may skew your analysis.
         </p>
         
@@ -86,7 +86,7 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
             max={30}
             step={1}
           />
-          <div className="flex justify-between text-xs text-gray-500 mt-1">
+          <div className="flex justify-between text-xs text-muted-foreground mt-1">
             <span>More Selective</span>
             <span>Less Selective</span>
           </div>
@@ -95,7 +95,7 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
         <div className="mb-4">
           <div className="flex justify-between mb-2">
             <h5 className="text-sm font-medium">Potential Outliers</h5>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               {outliers.length} detected below {threshold}% threshold
             </span>
           </div>
@@ -103,7 +103,7 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
           {outliers.length > 0 ? (
             <div className="space-y-2">
               {outliers.map(outlier => (
-                <div key={outlier.answer} className="flex items-center justify-between bg-white p-2 rounded border border-gray-200">
+                <div key={outlier.answer} className="flex items-center justify-between bg-background p-2 rounded border border-border/70">
                   <div>
                     <span className="text-sm font-medium mr-2">{outlier.answer}</span>
                     <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">
@@ -114,7 +114,7 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
                     variant="ghost" 
                     size="sm" 
                     onClick={() => toggleExclusion(outlier.answer)}
-                    className={excludedResponses.includes(outlier.answer) ? "text-red-500" : "text-gray-500"}
+                    className={excludedResponses.includes(outlier.answer) ? "text-red-500" : "text-muted-foreground"}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -122,7 +122,7 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
               ))}
             </div>
           ) : (
-            <div className="text-sm text-gray-500 bg-white p-3 rounded border border-gray-200">
+            <div className="text-sm text-muted-foreground bg-background p-3 rounded border border-border/70">
               No outliers detected with current threshold
             </div>
           )}
@@ -136,7 +136,7 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
                 variant="ghost" 
                 size="sm" 
                 onClick={resetExclusions}
-                className="text-gray-500 h-6 text-xs"
+                className="text-muted-foreground h-6 text-xs"
               >
                 Reset All
               </Button>
@@ -163,17 +163,17 @@ export const OutlierDetection: React.FC<OutlierDetectionProps> = ({ responseData
         )}
         
         {excludedResponses.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-gray-100">
+          <div className="mt-4 pt-4 border-t border-border/60">
             <h5 className="text-sm font-medium mb-2">Recalculated Distribution After Exclusions</h5>
             <div className="space-y-3">
               {recalculatedResponses.map(response => (
                 <div key={response.answer} className="flex justify-between items-center">
                   <span className="text-sm">{response.answer}</span>
                   <div className="flex items-center space-x-3">
-                    <div className="text-xs text-gray-500 w-24 text-right">
+                    <div className="text-xs text-muted-foreground w-24 text-right">
                       Before: {response.percentage}%
                     </div>
-                    <Badge variant="outline" className="bg-blue-50 text-blue-800 border-blue-200">
+                    <Badge variant="outline" className="bg-muted text-foreground border-border">
                       Now: {response.adjustedPercentage}%
                     </Badge>
                   </div>

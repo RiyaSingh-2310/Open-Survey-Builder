@@ -121,7 +121,8 @@ describe('editor shell chrome', () => {
       </QueryClientProvider>,
     );
 
-    expect(html).toContain('Dashboard');
+    // Dashboard navigation and branding live in the sidebar now, not in this header.
+    expect(html).not.toContain('Dashboard');
     expect(html).toContain('Candidate Feedback');
     expect(html).toContain('Share action');
   });

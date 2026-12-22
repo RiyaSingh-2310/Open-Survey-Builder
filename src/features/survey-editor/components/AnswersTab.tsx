@@ -236,16 +236,16 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
             )}
 
             {hasDataIssues && (
-              <section className="rounded-[30px] border border-orange-200 bg-orange-50/80 px-5 py-4">
+              <section className="rounded-[30px] border border-amber-200 bg-amber-50/80 px-5 py-4">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-orange-200 bg-white/70">
-                    <Bug className="h-4 w-4 text-orange-700" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-background/70">
+                    <Bug className="h-4 w-4 text-amber-700" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-orange-900">
+                    <p className="text-sm font-medium text-amber-900">
                       Some submissions no longer match the current survey structure.
                     </p>
-                    <p className="mt-1 text-sm leading-6 text-orange-800/85">
+                    <p className="mt-1 text-sm leading-6 text-amber-800/85">
                       Question IDs or answer shapes changed after data had already been collected.
                       {stats.orphanedResponses > 0 && ` ${stats.orphanedResponses} orphaned submissions were detected.`}
                     </p>

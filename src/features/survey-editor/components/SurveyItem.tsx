@@ -69,7 +69,10 @@ export function DraggableSurveyItem({
     setNodeRef,
     transform,
     transition,
-    isDragging
+    isDragging,
+    isOver,
+    index,
+    active,
   } = useSortable({
     id: survey.id,
     data: {
@@ -82,9 +85,14 @@ export function DraggableSurveyItem({
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.5 : 1,
-    zIndex: isDragging ? 10 : undefined,
+    zIndex: isDragging ? 30 : undefined,
   };
+
+  // Drop indicator: a line on the edge where the dragged project will land (below when moving down, above otherwise).
+  const activeIndex = (active?.data.current as { sortable?: { index?: number } } | undefined)?.sortable?.index;
+  const sameList = (active?.data.current as { folderId?: string | null } | undefined)?.folderId === (folderId ?? null);
+  const showDropIndicator = Boolean(isOver && !isDragging && active);
+  const dropBelow = showDropIndicator && sameList && typeof activeIndex === 'number' && activeIndex < index;
 
   const handleEdit = async () => {
     setIsEditing(false);
@@ -151,9 +159,16 @@ export function DraggableSurveyItem({
           <div
             ref={setNodeRef}
             style={style}
+            data-testid="project-row"
+            data-survey-id={survey.id}
+            data-dragging={isDragging ? 'true' : undefined}
             className={cn(
-              "flex items-center w-full group cursor-pointer relative",
-              currentSurveyId === survey.id && "bg-accent text-accent-foreground rounded-md"
+              "flex items-center w-full group cursor-pointer relative rounded-md",
+              currentSurveyId === survey.id && "bg-accent text-accent-foreground",
+              // Lifted row while dragging: solid surface, outline and shadow instead of a faded ghost.
+              isDragging && "bg-background shadow-lg ring-1 ring-border",
+              showDropIndicator && "after:pointer-events-none after:absolute after:inset-x-1 after:h-0.5 after:rounded-full after:bg-foreground/70",
+              showDropIndicator && (dropBelow ? "after:-bottom-[3px]" : "after:-top-[3px]"),
             )}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -163,16 +178,20 @@ export function DraggableSurveyItem({
               {...attributes}
               {...listeners}
               aria-label={`Reorder ${survey.name || 'survey'}`}
+              data-testid="project-drag-handle"
               className={cn(
-                "absolute left-0 top-0 bottom-0 w-4 flex items-center justify-center cursor-grab active:cursor-grabbing z-10 transition-opacity",
-                isHovered ? "opacity-50 hover:opacity-100" : "opacity-0"
+                // touch-none keeps a finger drag on the handle from scrolling the sidebar instead; the handle is
+                // always visible on touch screens (no hover) and slightly wider there.
+                "absolute left-0 top-0 bottom-0 z-10 flex w-4 touch-none cursor-grab items-center justify-center transition-opacity active:cursor-grabbing",
+                "[@media(hover:none)]:w-6 [@media(hover:none)]:opacity-60",
+                isHovered || isDragging ? "opacity-60 hover:opacity-100" : "opacity-0 focus-visible:opacity-100"
               )}
               onClick={(e) => e.stopPropagation()}
             >
               <GripVertical className="h-3 w-3" />
             </div>
 
-            <SidebarMenuItem className="ml-4 flex-1 min-w-0">
+            <SidebarMenuItem className="ml-4 flex-1 min-w-0 [@media(hover:none)]:ml-6">
               <SidebarMenuButton
                 className="w-full min-w-0"
                 onClick={handleSurveyClick}

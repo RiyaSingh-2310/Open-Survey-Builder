@@ -1,15 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   closestCenter,
   DndContext,
   DragEndEvent,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { Sidebar, SidebarContent, SidebarGroup, useSidebar } from '@/components/ui/sidebar';
+import { restrictToBounds } from '@/features/survey-editor/lib/dnd-bounds';
+import { SidebarBrand } from '@/components/navigation/SidebarBrand';
+import { SidebarNav } from '@/components/navigation/SidebarNav';
+import { APP_SIDEBAR_WIDTH, Sidebar, SidebarContent, SidebarGroup, useSidebar } from '@/components/ui/sidebar';
 import { SurveyFolders } from './SurveyFolders';
 import { UnorganizedSurveys } from './UnorganizedSurveys';
 import { useSurveyData } from '@/hooks/useSurveyData';
@@ -18,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import UserProfile from '@/components/UserProfile';
-import { Sparkles, Search, Plus } from 'lucide-react';
+import { Search, Plus } from 'lucide-react';
 import {
   filterSurveyOrganization,
   hasSurveyOrganizationMatches,
@@ -38,10 +43,26 @@ export function SurveySidebar() {
         distance: 6,
       },
     }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  // Dragging is confined to the real project list (folders + projects), never the empty space below it.
+  const listBoundsRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const scrollAtDragStartRef = useRef(0);
+  const dragModifiers = useMemo(() => [
+    restrictToVerticalAxis,
+    restrictToBounds(
+      () => listBoundsRef.current,
+      () => (scrollerRef.current?.scrollTop ?? 0) - scrollAtDragStartRef.current,
+    ),
+  ], []);
+  const handleDragStart = useCallback(() => {
+    scrollAtDragStartRef.current = scrollerRef.current?.scrollTop ?? 0;
+  }, []);
+
   const sidebarStyle = {
-    '--sidebar-width': '15.5rem',
+    '--sidebar-width': APP_SIDEBAR_WIDTH,
     '--sidebar-width-icon': '4rem',
   } as React.CSSProperties;
   const isSearchActive = searchTerm.trim().length > 0;
@@ -130,12 +151,8 @@ export function SurveySidebar() {
         className="flex h-full flex-col border-r border-border/60 bg-background/95 supports-[backdrop-filter]:bg-background/88"
         collapsible="icon"
       >
-        <div className={cn("flex h-14 items-center border-b border-border/60 px-4", collapsed && "justify-center px-0")}>
-          <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-border/70 bg-muted/[0.14]">
-            <Sparkles size={16} className="text-foreground/80" />
-          </div>
-          {!collapsed && <Skeleton className="ml-3 h-4 w-24" />}
-        </div>
+        <SidebarBrand collapsed={collapsed} />
+        <SidebarNav />
 
         <div className="flex-1 overflow-hidden">
           <div className="flex h-full flex-col gap-4 overflow-y-auto overflow-x-hidden px-4 py-4">
@@ -163,8 +180,10 @@ export function SurveySidebar() {
   return (
     <DndContext
       sensors={sensors}
-      modifiers={[restrictToVerticalAxis]}
+      modifiers={dragModifiers}
       collisionDetection={closestCenter}
+      autoScroll={{ threshold: { x: 0, y: 0.15 } }}
+      onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
       <Sidebar
@@ -172,24 +191,8 @@ export function SurveySidebar() {
         className="flex h-full flex-col border-r border-border/60 bg-background/95 supports-[backdrop-filter]:bg-background/88"
         collapsible="icon"
       >
-        <div className={cn(
-          "flex h-14 items-center gap-3 border-b border-border/60 px-4",
-          collapsed && "justify-center px-0"
-        )}>
-          <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-border/70 bg-muted/[0.14]">
-            <Sparkles size={16} className="text-foreground/80" />
-          </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <p className="text-sm font-semibold tracking-tight text-foreground">
-                Surveys
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Workspace
-              </p>
-            </div>
-          )}
-        </div>
+        <SidebarBrand collapsed={collapsed} />
+        <SidebarNav />
 
         {!collapsed && (
           <div className="space-y-3 border-b border-border/60 px-4 py-4">
@@ -218,13 +221,14 @@ export function SurveySidebar() {
         <div className="flex-1 overflow-hidden">
           <SidebarContent>
             <SidebarGroup className="p-0">
-              <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden py-3">
+              <div ref={scrollerRef} className="flex h-full flex-col overflow-y-auto overflow-x-hidden py-3" data-testid="sidebar-scroll">
                 {!collapsed && isSearchActive && !hasMatches && (
                   <div className="px-5 py-4 text-sm text-muted-foreground">
                     No surveys found for "{searchTerm.trim()}".
                   </div>
                 )}
 
+                <div ref={listBoundsRef} className="flex flex-col" data-testid="sidebar-project-list">
                 {(!isSearchActive || visibleSurveyData.folders.length > 0) && (
                   <SurveyFolders
                     folders={visibleSurveyData.folders}
@@ -250,6 +254,7 @@ export function SurveySidebar() {
                     folders={foldersList}
                   />
                 )}
+                </div>
               </div>
             </SidebarGroup>
           </SidebarContent>

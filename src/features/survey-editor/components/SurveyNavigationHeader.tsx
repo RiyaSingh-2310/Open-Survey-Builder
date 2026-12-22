@@ -1,9 +1,8 @@
 import { debugLog, debugWarn } from '@/lib/logger';
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Home, FileText, Check, RotateCw, WifiOff, Save } from 'lucide-react';
+import { FileText, Check, RotateCw, WifiOff, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useSurveyData } from '@/hooks/useSurveyData';
 import {
   Tooltip,
@@ -12,7 +11,7 @@ import {
   TooltipProvider
 } from '@/components/ui/tooltip';
 import { useAuth } from '@/providers/AuthProvider';
-import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
+import { APP_SIDEBAR_WIDTH, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { ShareSurveyButton } from '@/features/survey-editor/components/ShareSurveyButton';
 import { AccountMenu } from '@/components/AccountMenu';
 import { Survey } from '@/types/survey';
@@ -26,7 +25,7 @@ interface SurveyNavigationHeaderProps {
   onPublishToggle?: () => void;
   onSave?: () => void | Promise<void>;
   statusText?: string | null;
-  /** Return false to cancel leaving the editor (e.g. unsaved changes). */
+  /** Kept for callers; leaving the editor is guarded centrally by the editor's link-click guard. */
   onNavigateAway?: () => boolean;
 }
 
@@ -44,13 +43,12 @@ export function SurveyNavigationHeader({
   onPublishToggle,
   onSave,
   statusText,
-  onNavigateAway,
 }: SurveyNavigationHeaderProps) {
   const navigate = useNavigate();
   const { id: surveyId } = useParams();
   const { surveyData } = useSurveyData();
   const { user: currentUser } = useAuth();
-  const { isMobile } = useSidebar();
+  const { isMobile, collapsed, collapsedWidth } = useSidebar();
 
   // Tick every 30s to refresh relative time display
   const [, setTick] = React.useState(0);
@@ -188,29 +186,17 @@ export function SurveyNavigationHeader({
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 h-14 border-b bg-background px-2 sm:px-4 flex items-center justify-between gap-2">
-      {/* Left: Navigation path */}
+    <header
+      className="fixed right-0 top-0 z-50 flex h-14 items-center justify-between gap-2 border-b bg-background px-2 transition-[left] duration-200 ease-out sm:px-4"
+      // On desktop the sidebar owns the top-left corner (application name); the header starts where it ends.
+      style={{ left: isMobile ? 0 : collapsed ? collapsedWidth : APP_SIDEBAR_WIDTH }}
+    >
+      {/* Left: where you are */}
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
         {isMobile && <SidebarTrigger />}
-        <div className="md:w-56 flex-shrink-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (onNavigateAway && !onNavigateAway()) return;
-              navigate('/dashboard');
-            }}
-            aria-label="Dashboard"
-            className="w-full flex items-center gap-2 justify-start"
-          >
-            <Home className="h-4 w-4" />
-            <span className="hidden sm:inline">Dashboard</span>
-          </Button>
-        </div>
         {(current || survey) && (
           <>
-            <Separator orientation="vertical" className="hidden h-4 sm:block" />
-            <div className="hidden min-w-0 items-center gap-1 text-sm text-muted-foreground sm:flex">
+            <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground" data-testid="header-breadcrumb">
               {current?.folder && (
                 <>
                   <span>{current.folder}</span>

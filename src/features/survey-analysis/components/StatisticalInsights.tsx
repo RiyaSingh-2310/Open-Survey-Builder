@@ -154,14 +154,14 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
   
   return (
     <div className="space-y-6" role="region" aria-label="Statistical analysis">
-      <div className="bg-gray-50 p-4 rounded-md border border-ice">
+      <div className="bg-muted/[0.14] p-4 rounded-md border border-border/70">
         <div className="flex items-center mb-2">
-          <Filter className="h-4 w-4 mr-2 text-blue-600" aria-hidden="true" />
+          <Filter className="h-4 w-4 mr-2 text-muted-foreground" aria-hidden="true" />
           <h4 className="font-medium text-sm">Statistical Summary</h4>
         </div>
         <div className="space-y-3 text-sm" role="list" aria-label="Basic statistics">
           <p className="flex justify-between" role="listitem">
-            <span className="text-gray-500">Total responses:</span>
+            <span className="text-muted-foreground">Total responses:</span>
             <span 
               className="font-medium" 
               aria-label={`Total responses: ${totalResponses}`}
@@ -170,7 +170,7 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
             </span>
           </p>
           <p className="flex justify-between" role="listitem">
-            <span className="text-gray-500">Unique answers:</span>
+            <span className="text-muted-foreground">Unique answers:</span>
             <span 
               className="font-medium"
               aria-label={`Unique answers: ${uniqueAnswers}`}
@@ -182,7 +182,7 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
           {responseData.likert && (
             <>
               <p className="flex justify-between" role="listitem">
-                <span className="text-gray-500">Mode (most common):</span>
+                <span className="text-muted-foreground">Mode (most common):</span>
                 <span 
                   className="font-medium"
                   aria-label={`Most common response: ${mode || 'Not available'}`}
@@ -192,7 +192,7 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
               </p>
               {median && (
                 <p className="flex justify-between" role="listitem">
-                  <span className="text-gray-500">Median:</span>
+                  <span className="text-muted-foreground">Median:</span>
                   <span 
                     className="font-medium"
                     aria-label={`Median response: ${median}`}
@@ -203,7 +203,7 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
               )}
               {weightedAverage && (
                 <p className="flex justify-between" role="listitem">
-                  <span className="text-gray-500">Weighted average:</span>
+                  <span className="text-muted-foreground">Weighted average:</span>
                   <span 
                     className="font-medium"
                     aria-label={`Weighted average score: ${weightedAverage}`}
@@ -218,12 +218,12 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
       </div>
       
       {responseData.likert && scaleValues && (
-        <div className="bg-gray-50 p-4 rounded-md border border-ice">
+        <div className="bg-muted/[0.14] p-4 rounded-md border border-border/70">
           <h4 className="font-medium mb-3">Distribution Analysis</h4>
           
           <div className="space-y-2" role="list" aria-label="Distribution analysis">
             <p className="text-sm" role="listitem">
-              <span className="text-gray-500">Response trend:</span>{' '}
+              <span className="text-muted-foreground">Response trend:</span>{' '}
               <span 
                 className="font-medium"
                 aria-label={`Response trend: ${analyzeTrend()}`}
@@ -232,7 +232,7 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
               </span>
             </p>
             <p className="text-sm" role="listitem">
-              <span className="text-gray-500">Data spread:</span>{' '}
+              <span className="text-muted-foreground">Data spread:</span>{' '}
               <span 
                 className="font-medium"
                 aria-label={`Data spread: ${analyzeVariance()}`}
@@ -242,11 +242,11 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
             </p>
           </div>
           
-          <div className="mt-4 pt-4 border-t border-gray-100">
+          <div className="mt-4 pt-4 border-t border-border/60">
             <h5 className="font-medium text-sm mb-2">Scale Information</h5>
             <div className="space-y-1 text-sm" role="list" aria-label="Scale configuration">
               <p role="listitem">
-                <span className="text-gray-500">Scale range:</span>{' '}
+                <span className="text-muted-foreground">Scale range:</span>{' '}
                 <span 
                   aria-label={`Scale range from ${Math.min(...Object.values(scaleValues))} to ${Math.max(...Object.values(scaleValues))}`}
                 >
@@ -254,7 +254,7 @@ export const StatisticalInsights: React.FC<StatisticalInsightsProps> = ({
                 </span>
               </p>
               <p role="listitem">
-                <span className="text-gray-500">Custom mapping:</span>{' '}
+                <span className="text-muted-foreground">Custom mapping:</span>{' '}
                 <span 
                   aria-label={`${Object.keys(scaleValues).length} levels configured in custom mapping`}
                 >

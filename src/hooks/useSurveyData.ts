@@ -5,8 +5,11 @@ import { useMutateFolder } from './survey/useMutateFolder';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers/AuthProvider';
 import { Survey } from '@/types/survey';
-import { Survey as OrganizationSurvey } from '@/types/survey-organization';
+import { Survey as OrganizationSurvey, SurveyOrganization } from '@/types/survey-organization';
 import { dbSurveyToOrganizationSurvey, surveyToOrganizationSurvey } from '@/utils/type-mappers';
+import { moveSurveyInOrganization } from '@/features/survey-editor/lib/sidebar-organization';
+import { saveProjectOrder } from '@/features/survey-editor/lib/project-order';
+import { toast } from '@/components/ui/sonner';
 
 export function useSurveyData() {
   const queryClient = useQueryClient();
@@ -22,8 +25,9 @@ export function useSurveyData() {
   ) => {
     debugLog(`Moving survey ${activeId} to position of ${overId ?? 'folder target'}`);
 
+    const current = queryClient.getQueryData<SurveyOrganization>(['surveys']) ?? surveyData;
     const activeSurvey = findSurveyById(activeId);
-    if (!activeSurvey) return;
+    if (!current || !activeSurvey) return;
 
     const overSurvey = overId ? findSurveyById(overId) : null;
     const nextFolderId =
@@ -35,6 +39,13 @@ export function useSurveyData() {
       queryClient.invalidateQueries({ queryKey: ['surveys'] });
       return;
     }
+
+    const next = moveSurveyInOrganization(current, { activeId, overId, targetFolderId: nextFolderId });
+    if (next === current) return;
+
+    // Show the new order immediately and remember it, then sync a folder change with the server.
+    queryClient.setQueryData(['surveys'], next);
+    saveProjectOrder(user?.id, next);
 
     if ((activeSurvey.folderId ?? null) !== (nextFolderId ?? null)) {
       try {
@@ -50,9 +61,11 @@ export function useSurveyData() {
         queryClient.invalidateQueries({ queryKey: ['surveys'] });
       } catch (error) {
         console.error("Error moving survey between folders:", error);
+        // Put the list (and the remembered order) back the way it was.
+        queryClient.setQueryData(['surveys'], current);
+        saveProjectOrder(user?.id, current);
+        toast.error('Could not move the project', { description: 'Please try again.' });
       }
-    } else {
-      queryClient.invalidateQueries({ queryKey: ['surveys'] });
     }
   };
 

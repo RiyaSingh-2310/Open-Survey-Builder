@@ -5,6 +5,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { SurveyOrganization, Survey } from '@/types/survey-organization';
 import { dbSurveyToOrganizationSurvey } from '@/utils/type-mappers';
 import { DbSurvey } from '@/types/database';
+import { applyProjectOrder, loadProjectOrder } from '@/features/survey-editor/lib/project-order';
 
 type ApiFolder = {
   id: string;
@@ -43,7 +44,8 @@ export function useQuerySurveys() {
         }
       });
 
-      return {
+      // The order the user dragged the projects into (kept per account in this browser).
+      return applyProjectOrder({
         folders: (folders || []).map((folder) => ({
           id: folder.id,
           name: folder.name,
@@ -51,7 +53,7 @@ export function useQuerySurveys() {
           surveys: folderSurveys[folder.id] || [],
         })),
         unorganizedSurveys,
-      };
+      }, loadProjectOrder(user.id));
     },
     enabled: Boolean(user),
   });

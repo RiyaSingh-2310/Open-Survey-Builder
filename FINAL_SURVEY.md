@@ -1822,6 +1822,14 @@ Checks on this change set: frontend 85 files / 382 tests PASS, backend 40 / 205 
 
 ---
 
+## 38. Sidebar reordering, chart theme, branding and navigation (2026-12-22)
+
+- **Project drag-and-drop:** dragging is clamped to the real project list (`dnd-bounds.ts`), so a project can never be dropped into the empty area below the last one. Same-list reordering now works (it used to be a no-op) and the order is remembered per account **in the browser** (`project-order.ts`, `localStorage`). The API has no position field for surveys, so no server or schema change was made. Consequence: the order is not shared between browsers or devices. A nullable `Survey.order` column would fix that, but it needs a migration and was deliberately not added without approval. Moving a project into or out of a folder is still saved on the server.
+- **Charts:** one theme (`src/lib/chart-theme.ts`) maps all charts to the design tokens (`--chart-1..5` monochrome ramp, `--chart-success|warning|negative`, light and dark). Applied to the dashboard, the answers overview and the per-question charts. Tooltips, axes, grids and legends share it. Analysis panels lost their hard-coded grey/blue/orange classes.
+- **Branding and navigation:** "Open Survey Builder" with the existing Sparkles mark sits at the top of the sidebar. Dashboard is a sidebar item (`/dashboard`), next to Admin (administrators) and Settings. The header no longer carries the Dashboard link.
+- **Admin:** the Admin page has the same sidebar. Settings opens the existing account settings (profile, password, 2FA) in a dialog because an admin has no survey to open the editor's Account section from. The sidebar's accessible name is "Account settings".
+- **Headings:** page title (h1) and subtitle per page, section headings below; the document title is "Open Survey Builder".
+
 ## Documentation history
 
 This file replaced ~70 phase reports, plans, specifications and guides. To keep it readable, the verbatim copies of the older material (Phase 0–5 working documents, earlier-program reports, working-session snapshots, per-phase test matrices, specifications, the code-base architecture write-up and the long deployment guides) were removed from this file. **They are not lost:** the complete previous version of this document (≈8,500 lines) is in git history — `git show 92d632d:FINAL_SURVEY.md` — and the evidence files (screenshots, JSON/SQL/Python probes, `live_api_verify.sh`) remain under `docs/FINAL_PROJECT_RELEASE/`.

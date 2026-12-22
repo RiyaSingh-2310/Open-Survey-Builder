@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, X, Settings, Search, LogOut, Users, UserCheck, Clock, ShieldCheck, FileText, ClipboardList } from 'lucide-react';
+import { Check, X, Search, LogOut, Users, UserCheck, Clock, ShieldCheck, FileText, ClipboardList } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
@@ -34,6 +34,10 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAccountActions } from '@/hooks/useAccountActions';
 import { AdminUsersCard, ADMIN_USERS_QUERY_KEY, type AdminUser, type AdminUsersResponse } from '../components/AdminUsersCard';
 import { getErrorMessage } from '@/lib/error-utils';
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { AdminSidebar } from '../components/AdminSidebar';
+import { AccountSecurityCard } from '@/features/survey-editor/components/AccountSecurityCard';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface ProfileRequest {
   id: string;
@@ -62,6 +66,7 @@ const AdminPanel = () => {
   const { logout } = useAccountActions();
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const [search, setSearch] = useState('');
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
 
   // Authoritative role check from the API (covers stale localStorage / missing role).
   const {
@@ -221,12 +226,15 @@ const AdminPanel = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <SidebarProvider>
+    <div className="flex min-h-screen w-full bg-background">
+    <AdminSidebar onOpenSettings={() => setAccountSettingsOpen(true)} />
+    <div className="flex min-w-0 flex-1 flex-col">
       <header className="border-b bg-background/95 backdrop-blur sticky top-0 z-50">
-        <div className="container flex h-14 items-center gap-3">
+        <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-2">
-            <Settings className="h-4 w-4" />
-            <span className="font-bold">Admin Panel</span>
+            <SidebarTrigger className="md:hidden" />
+            <span className="text-sm font-medium text-muted-foreground">Administration</span>
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-3">
             <span
@@ -250,10 +258,10 @@ const AdminPanel = () => {
         </div>
       </header>
 
-      <div className="container mx-auto p-6 space-y-8">
+      <div className="mx-auto w-full max-w-7xl space-y-8 p-4 sm:p-6">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">System Administration</h1>
-          <p className="text-muted-foreground">Manage user access requests and system permissions.</p>
+          <h1 className="text-3xl font-bold tracking-tight">Administration</h1>
+          <p className="text-muted-foreground">Review access requests, manage user accounts and see system-wide totals.</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="admin-kpis">
@@ -353,7 +361,7 @@ const AdminPanel = () => {
                               <TableCell>
                                 <Badge
                                   variant="secondary"
-                                  className="font-bold bg-yellow-100 text-yellow-700 hover:bg-yellow-200"
+                                  className="font-bold bg-amber-100 text-amber-700 hover:bg-amber-200"
                                 >
                                   {request.status}
                                 </Badge>
@@ -443,6 +451,17 @@ const AdminPanel = () => {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </div>
+    <Dialog open={accountSettingsOpen} onOpenChange={setAccountSettingsOpen}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto" data-testid="admin-account-settings">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Account settings</DialogTitle>
+          <DialogDescription>Your profile, password and two-factor authentication.</DialogDescription>
+        </DialogHeader>
+        <AccountSecurityCard />
+      </DialogContent>
+    </Dialog>
+    </SidebarProvider>
   );
 };
 

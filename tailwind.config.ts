@@ -34,6 +34,9 @@ export default {
 					DEFAULT: 'hsl(var(--secondary))',
 					foreground: 'hsl(var(--secondary-foreground))'
 				},
+				success: 'hsl(var(--chart-success))',
+				warning: 'hsl(var(--chart-warning))',
+				negative: 'hsl(var(--chart-negative))',
 				destructive: {
 					DEFAULT: 'hsl(var(--destructive))',
 					foreground: 'hsl(var(--destructive-foreground))'

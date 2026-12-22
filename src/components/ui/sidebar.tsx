@@ -5,6 +5,9 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 
+/** Width of the permanent sidebar column; the fixed app header starts where it ends. */
+export const APP_SIDEBAR_WIDTH = '15.5rem';
+
 type SidebarState = 'expanded' | 'collapsed';
 
 type SidebarContextValue = {

@@ -83,10 +83,10 @@ export const ScaleMapping: React.FC<ScaleMappingProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-gray-50 p-4 rounded-md border border-ice">
+      <div className="bg-muted/[0.14] p-4 rounded-md border border-border/70">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
-            <Scale className="h-4 w-4 mr-2 text-blue-600" />
+            <Scale className="h-4 w-4 mr-2 text-muted-foreground" />
             <h4 className="font-medium text-sm">Scale Value Mapping</h4>
           </div>
           <div className="flex space-x-2">
@@ -99,7 +99,7 @@ export const ScaleMapping: React.FC<ScaleMappingProps> = ({
           </div>
         </div>
         
-        <p className="text-sm text-gray-500 mb-4">
+        <p className="text-sm text-muted-foreground mb-4">
           Assign numeric values to each answer option to calculate statistics.
           {initializing && " Default values are assigned based on position."}
         </p>
@@ -132,15 +132,15 @@ export const ScaleMapping: React.FC<ScaleMappingProps> = ({
           </TableBody>
         </Table>
         
-        <div className="mt-4 pt-4 border-t border-gray-100">
+        <div className="mt-4 pt-4 border-t border-border/60">
           <div className="font-medium mb-2">Calculated Statistics</div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="bg-white p-3 rounded border border-gray-200">
-              <div className="text-sm text-gray-500">Weighted Average</div>
+            <div className="bg-background p-3 rounded border border-border/70">
+              <div className="text-sm text-muted-foreground">Weighted Average</div>
               <div className="text-lg font-semibold">{calculateWeightedAverage()}</div>
             </div>
-            <div className="bg-white p-3 rounded border border-gray-200">
-              <div className="text-sm text-gray-500">Scale Range</div>
+            <div className="bg-background p-3 rounded border border-border/70">
+              <div className="text-sm text-muted-foreground">Scale Range</div>
               <div className="text-lg font-semibold">
                 {Math.min(...Object.values(scaleValues))} - {Math.max(...Object.values(scaleValues))}
               </div>

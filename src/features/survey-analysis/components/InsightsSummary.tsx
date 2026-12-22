@@ -201,7 +201,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center">
-          <FileText className="h-4 w-4 mr-2 text-blue-600" aria-hidden="true" />
+          <FileText className="h-4 w-4 mr-2 text-muted-foreground" aria-hidden="true" />
           <h4 className="font-medium text-sm">Summary Insights</h4>
         </div>
         <Button 
@@ -222,7 +222,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
         </CardHeader>
         <CardContent className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-gray-500">Total responses:</span>
+            <span className="text-muted-foreground">Total responses:</span>
             <span 
               className="font-medium"
               aria-label={`Total responses: ${totalResponses}`}
@@ -231,7 +231,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
             </span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-gray-500">Unique answers:</span>
+            <span className="text-muted-foreground">Unique answers:</span>
             <span 
               className="font-medium"
               aria-label={`Unique answers: ${uniqueAnswers}`}
@@ -250,7 +250,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Mode (most common):</span>
+              <span className="text-muted-foreground">Mode (most common):</span>
               <span 
                 className="font-medium"
                 aria-label={`Most common response: ${mode}`}
@@ -260,7 +260,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
             </div>
             {median && (
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Median:</span>
+                <span className="text-muted-foreground">Median:</span>
                 <span 
                   className="font-medium"
                   aria-label={`Median response: ${median}`}
@@ -271,7 +271,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
             )}
             {weightedAvg && (
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Weighted average:</span>
+                <span className="text-muted-foreground">Weighted average:</span>
                 <span 
                   className="font-medium"
                   aria-label={`Weighted average score: ${weightedAvg}`}
@@ -281,7 +281,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
               </div>
             )}
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Trend:</span>
+              <span className="text-muted-foreground">Trend:</span>
               <span 
                 className="font-medium"
                 aria-label={`Response trend: ${trend}`}
@@ -302,7 +302,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
           <CardContent className="space-y-2">
             {Object.entries(tagSummary).map(([tag, count]) => (
               <div key={tag} className="flex justify-between text-sm">
-                <span className="text-gray-500">{tag}:</span>
+                <span className="text-muted-foreground">{tag}:</span>
                 <span 
                   className="font-medium"
                   aria-label={`Tag ${tag}: ${count} occurrences`}
@@ -346,7 +346,7 @@ export const InsightsSummary: React.FC<InsightsSummaryProps> = ({
         <CardContent className="space-y-2">
           {responseData.responses.map(response => (
             <div key={response.answer} className="flex justify-between text-sm">
-              <span className="text-gray-500 truncate flex-1 mr-2">{response.answer}:</span>
+              <span className="text-muted-foreground truncate flex-1 mr-2">{response.answer}:</span>
               <span 
                 className="font-medium"
                 aria-label={`${response.answer}: ${response.count} responses, ${response.percentage} percent`}

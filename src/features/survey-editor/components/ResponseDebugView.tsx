@@ -51,20 +51,20 @@ export const ResponseDebugView: React.FC<ResponseDebugViewProps> = ({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">{stats.totalResponses}</div>
-              <div className="text-sm text-gray-600">Total Responses</div>
+              <div className="text-2xl font-bold text-muted-foreground">{stats.totalResponses}</div>
+              <div className="text-sm text-muted-foreground">Total Responses</div>
             </div>
             <div className="text-center">
               <div className="text-2xl font-bold text-green-600">{stats.matchedQuestions}</div>
-              <div className="text-sm text-gray-600">Matched Questions</div>
+              <div className="text-sm text-muted-foreground">Matched Questions</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-orange-600">{orphanedQuestionIds.length}</div>
-              <div className="text-sm text-gray-600">Orphaned Questions</div>
+              <div className="text-2xl font-bold text-amber-600">{orphanedQuestionIds.length}</div>
+              <div className="text-sm text-muted-foreground">Orphaned Questions</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-gray-600">{stats.questionsWithoutResponses}</div>
-              <div className="text-sm text-gray-600">No Responses</div>
+              <div className="text-2xl font-bold text-muted-foreground">{stats.questionsWithoutResponses}</div>
+              <div className="text-sm text-muted-foreground">No Responses</div>
             </div>
           </div>
         </CardContent>
@@ -96,7 +96,7 @@ export const ResponseDebugView: React.FC<ResponseDebugViewProps> = ({
       {questionsWithoutResponses.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-gray-600">
+            <CardTitle className="flex items-center gap-2 text-muted-foreground">
               <XCircle size={20} />
               Questions without Responses ({questionsWithoutResponses.length})
             </CardTitle>
@@ -105,7 +105,7 @@ export const ResponseDebugView: React.FC<ResponseDebugViewProps> = ({
             <div className="space-y-2">
               {questionsWithoutResponses.map(question => (
                 <div key={question.id} className="flex items-center gap-2">
-                  <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">
+                  <Badge variant="outline" className="bg-muted/[0.14] text-foreground border-border/70">
                     {question.id}
                   </Badge>
                   <span className="text-sm">{question.text}</span>
@@ -119,23 +119,23 @@ export const ResponseDebugView: React.FC<ResponseDebugViewProps> = ({
       {orphanedQuestionIds.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-orange-600">
+            <CardTitle className="flex items-center gap-2 text-amber-600">
               <AlertTriangle size={20} />
               Orphaned Question IDs ({orphanedQuestionIds.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-gray-600 mb-3">
+            <p className="text-sm text-muted-foreground mb-3">
               These question IDs exist in responses but not in the current survey. 
               This usually happens when questions are deleted or their IDs change.
             </p>
             <div className="space-y-2">
               {orphanedQuestionIds.map(questionId => (
                 <div key={questionId} className="flex items-center gap-2">
-                  <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                  <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
                     {questionId}
                   </Badge>
-                  <span className="text-sm text-gray-500">Archived question data</span>
+                  <span className="text-sm text-muted-foreground">Archived question data</span>
                 </div>
               ))}
             </div>

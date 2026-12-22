@@ -63,8 +63,8 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
       onClick={onClick}
       className={cn(
         'overflow-hidden rounded-[32px] border border-border/70 bg-background shadow-[0_14px_36px_rgba(15,15,15,0.04)] cursor-pointer transition-all duration-200',
-        isSelected && 'ring-2 ring-blue-500 border-blue-200',
-        isOrphaned && 'border-orange-200 bg-orange-50/50',
+        isSelected && 'ring-2 ring-ring border-border',
+        isOrphaned && 'border-amber-200 bg-amber-50/50',
       )}
     >
       <CardHeader className="border-b border-border/60 px-5 py-5 sm:px-6">
@@ -75,7 +75,7 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
                 variant="outline"
                 className={cn(
                   'rounded-full border-border/70 bg-muted/[0.18] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground',
-                  isOrphaned && 'border-orange-200 bg-orange-100 text-orange-700',
+                  isOrphaned && 'border-amber-200 bg-amber-100 text-amber-700',
                 )}
               >
                 {getQuestionTypeLabel(item.questionType, Boolean(isOrphaned))}
@@ -88,14 +88,14 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
             <div className="flex items-start gap-3">
               <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-muted/[0.18]">
                 {isOrphaned ? (
-                  <Archive className="h-4 w-4 text-orange-600" />
+                  <Archive className="h-4 w-4 text-amber-600" />
                 ) : item.questionType === 'text' ? (
                   <FileText className="h-4 w-4 text-foreground/70" />
                 ) : (
                   <BarChart3 className="h-4 w-4 text-foreground/70" />
                 )}
               </div>
-              <CardTitle className={cn('pt-0.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl', isOrphaned && 'text-orange-700')}>
+              <CardTitle className={cn('pt-0.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl', isOrphaned && 'text-amber-700')}>
                 {item.question}
               </CardTitle>
             </div>
@@ -176,12 +176,12 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
           <div className="rounded-[26px] border border-dashed border-border/70 bg-muted/[0.14] px-6 py-10 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-3xl border border-border/70 bg-background">
               {isOrphaned ? (
-                <Archive className="h-5 w-5 text-orange-600" />
+                <Archive className="h-5 w-5 text-amber-600" />
               ) : (
                 <FileText className="h-5 w-5 text-muted-foreground/70" />
               )}
             </div>
-            <p className={cn('mt-4 text-sm leading-6 text-muted-foreground', isOrphaned && 'text-orange-700')}>
+            <p className={cn('mt-4 text-sm leading-6 text-muted-foreground', isOrphaned && 'text-amber-700')}>
               {isOrphaned
                 ? 'These answers belong to a question that is no longer part of the current survey.'
                 : 'Text answers are listed below in the form they were submitted.'}
@@ -219,7 +219,7 @@ export const ResponseCardItem: React.FC<ResponseCardItemProps> = ({
                     <span
                       className={cn(
                         'inline-flex items-center rounded-full border border-border/70 bg-muted/[0.18] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground',
-                        isOrphaned && 'border-orange-200 bg-orange-100 text-orange-700',
+                        isOrphaned && 'border-amber-200 bg-amber-100 text-amber-700',
                       )}
                     >
                       {response.percentage}%

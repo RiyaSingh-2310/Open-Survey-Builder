@@ -61,11 +61,11 @@ export const TaggingTab: React.FC<TaggingTabProps> = ({ responseData, tags, setT
 
   return (
     <div className="space-y-6">
-      <div className="bg-gray-50 p-4 rounded-md border border-ice">
+      <div className="bg-muted/[0.14] p-4 rounded-md border border-border/70">
         <h4 className="font-medium mb-3 flex items-center">
-          <Tag className="h-4 w-4 mr-2 text-blue-600" /> Response Tagging
+          <Tag className="h-4 w-4 mr-2 text-muted-foreground" /> Response Tagging
         </h4>
-        <p className="text-sm text-gray-500 mb-4">
+        <p className="text-sm text-muted-foreground mb-4">
           Add tags to categorize and group similar responses for easier analysis.
         </p>
         

@@ -72,7 +72,7 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
     }
 
     if (status === 'draft') {
-      return 'border-slate-200 bg-slate-50 text-slate-600';
+      return 'border-border bg-muted text-muted-foreground';
     }
 
     return 'border-emerald-200 bg-emerald-50 text-emerald-700';

@@ -45,7 +45,7 @@ const PAGE_SIZE = 25;
 
 const STATUS_STYLES: Record<AdminUserStatus, string> = {
   approved: 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100',
-  pending: 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100',
+  pending: 'bg-amber-100 text-amber-700 hover:bg-amber-100',
   rejected: 'bg-rose-100 text-rose-700 hover:bg-rose-100',
 };
 

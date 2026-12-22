@@ -85,7 +85,7 @@ const Dashboard = () => {
           <SurveyNavigationHeader activeUsers={activeUsers} />
           <main className="flex-1 p-6 pt-20 overflow-y-auto" tabIndex={0} aria-label="Dashboard">
             <div className="max-w-7xl mx-auto">
-              <h1 className="text-3xl font-bold mb-2">Dashboard</h1>
+              <h1 className="mb-2 text-3xl font-bold tracking-tight">Dashboard</h1>
               <p className="text-muted-foreground mb-6">
                 Your surveys, response activity and key performance indicators in one place.
               </p>

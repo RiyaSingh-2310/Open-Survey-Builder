@@ -30,14 +30,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { downloadFile } from '@/features/survey-editor/lib/export/download';
 import { toFileName } from '@/features/survey-editor/lib/export/report-exports';
+import { axisProps, chartColor, gridProps, legendProps, lineCursor, statusColor, tooltipProps } from '@/lib/chart-theme';
 import { cn } from '@/lib/utils';
 import type { DashboardAnalytics as DashboardAnalyticsData } from '../hooks/useDashboardAnalytics';
 import { buildOverviewCsv } from '../lib/overview-csv';
 
-const STATUS_META: Record<string, { label: string; color: string }> = {
-  submitted: { label: 'Completed', color: '#16a34a' },
-  partial: { label: 'Partial', color: '#f59e0b' },
-  terminated: { label: 'Screened out', color: '#e11d48' },
+const STATUS_META: Record<string, { label: string }> = {
+  submitted: { label: 'Completed' },
+  partial: { label: 'Partial' },
+  terminated: { label: 'Screened out' },
 };
 
 const cardClass = 'rounded-xl border border-border/70 bg-card';
@@ -86,8 +87,8 @@ const Trend: React.FC<{ percent: number | null; current: number }> = ({ percent,
   const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight;
   return (
     <span className="inline-flex items-center gap-1">
-      <Icon className={cn('h-3.5 w-3.5', flat ? '' : up ? 'text-emerald-600' : 'text-rose-600')} aria-hidden />
-      <span className={cn('font-medium', flat ? '' : up ? 'text-emerald-600' : 'text-rose-600')}>
+      <Icon className={cn('h-3.5 w-3.5', flat ? '' : up ? 'text-success' : 'text-negative')} aria-hidden />
+      <span className={cn('font-medium', flat ? '' : up ? 'text-success' : 'text-negative')}>
         {up ? '+' : ''}{percent}%
       </span>
       <span>vs previous 7 days</span>
@@ -121,7 +122,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
   const statusData = statusBreakdown.map((entry) => ({
     name: STATUS_META[entry.status]?.label ?? entry.status,
     value: entry.count,
-    color: STATUS_META[entry.status]?.color ?? '#64748b',
+    color: statusColor(entry.status),
   }));
   const statusSummary = statusData.map((entry) => `${entry.value} ${entry.name.toLowerCase()}`).join(', ');
 
@@ -194,15 +195,15 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
                 <AreaChart data={responsesPerDay} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                   <defs>
                     <linearGradient id="dashTrend" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#2563eb" stopOpacity={0.02} />
+                      <stop offset="0%" style={{ stopColor: chartColor.primary, stopOpacity: 0.22 }} />
+                      <stop offset="100%" style={{ stopColor: chartColor.primary, stopOpacity: 0.02 }} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis dataKey="day" tick={{ fontSize: 11 }} tickFormatter={(value: string) => value.slice(5)} interval="preserveStartEnd" minTickGap={24} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(value: number) => [`${value} response${value === 1 ? '' : 's'}`, 'Completed']} labelFormatter={(label: string) => label} />
-                  <Area type="monotone" dataKey="count" stroke="#2563eb" strokeWidth={2} fill="url(#dashTrend)" isAnimationActive={false} />
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="day" {...axisProps} tickFormatter={(value: string) => value.slice(5)} interval="preserveStartEnd" minTickGap={24} />
+                  <YAxis allowDecimals={false} {...axisProps} axisLine={false} />
+                  <Tooltip {...tooltipProps} cursor={lineCursor} formatter={(value: number) => [`${value} response${value === 1 ? '' : 's'}`, 'Completed']} labelFormatter={(label: string) => label} />
+                  <Area type="monotone" dataKey="count" stroke={chartColor.primary} strokeWidth={2} fill="url(#dashTrend)" activeDot={{ r: 4, strokeWidth: 2, stroke: chartColor.surface, fill: chartColor.primary }} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -220,11 +221,11 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
             {statusData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={statusData} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2} isAnimationActive={false}>
+                  <Pie data={statusData} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2} stroke={chartColor.surface} strokeWidth={2} isAnimationActive={false}>
                     {statusData.map((entry) => <Cell key={entry.name} fill={entry.color} />)}
                   </Pie>
-                  <Tooltip formatter={(value: number, name: string) => [formatNumber(value), name]} />
-                  <Legend verticalAlign="bottom" height={28} />
+                  <Tooltip {...tooltipProps} formatter={(value: number, name: string) => [formatNumber(value), name]} />
+                  <Legend {...legendProps} verticalAlign="bottom" height={28} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
@@ -249,7 +250,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
                       <span className="min-w-0 truncate font-medium group-hover:underline">{survey.name}</span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">
                         {formatNumber(survey.responses)}
-                        {survey.responsesLast7Days > 0 ? <span className="ml-2 text-xs text-emerald-600">+{formatNumber(survey.responsesLast7Days)} this week</span> : null}
+                        {survey.responsesLast7Days > 0 ? <span className="ml-2 text-xs text-success">+{formatNumber(survey.responsesLast7Days)} this week</span> : null}
                       </span>
                     </div>
                     <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">

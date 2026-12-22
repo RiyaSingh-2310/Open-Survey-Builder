@@ -32,12 +32,12 @@ export const ResponseTagItem: React.FC<ResponseTagItemProps> = ({
   };
 
   return (
-    <div className="border-b border-gray-100 pb-3">
+    <div className="border-b border-border/60 pb-3">
       <div className="flex justify-between items-start mb-2">
         <span className="font-medium break-words pr-2" style={{ maxWidth: '70%', overflowWrap: 'break-word' }}>
           {response.answer}
         </span>
-        <span className="text-sm text-gray-500 whitespace-nowrap">{response.count} responses</span>
+        <span className="text-sm text-muted-foreground whitespace-nowrap">{response.count} responses</span>
       </div>
       
       <div className="flex flex-wrap gap-2 mb-2">
@@ -45,11 +45,11 @@ export const ResponseTagItem: React.FC<ResponseTagItemProps> = ({
           <Badge 
             key={tag} 
             variant="secondary" 
-            className="flex items-center gap-1 bg-blue-50"
+            className="flex items-center gap-1 bg-muted"
           >
             <span className="break-all max-w-[150px]">{tag}</span>
             <button 
-              className="ml-1 text-gray-500 hover:text-red-500"
+              className="ml-1 text-muted-foreground hover:text-destructive"
               onClick={() => onRemoveTag(tag)}
             >
               ×
