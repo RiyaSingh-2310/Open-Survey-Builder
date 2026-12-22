@@ -15,6 +15,7 @@ import {
   exportAccountData,
   deleteAccount,
   getPendingProfiles,
+  listUsers,
   updateProfileStatus,
   requestPasswordReset,
   resetPasswordWithToken,
@@ -23,6 +24,7 @@ import {
   trackSurveyInsightEvent,
   getSurveyInsights,
 } from './controllers/survey-insights.js';
+import { getDashboardAnalytics } from './controllers/dashboard-analytics.js';
 import {
   listSurveyRevisions,
   restoreSurveyRevision,
@@ -256,6 +258,7 @@ app.post('/api/auth/request-reset', passwordResetRateLimit, requestPasswordReset
 app.post('/api/auth/reset-password', passwordResetRateLimit, resetPasswordWithToken);
 
 app.get('/api/auth/admin/pending', auth, getPendingProfiles);
+app.get('/api/auth/admin/users', auth, listUsers);
 app.put('/api/auth/admin/profiles/:id', auth, updateProfileStatus);
 
 app.get('/api/surveys/folders', auth, getFolders);
@@ -303,6 +306,7 @@ app.delete('/api/surveys/recordings/:id', auth, deleteRecording);
 app.get('/api/surveys/recordings/:id/file', auth, getRecordingFile);
 
 app.get('/api/surveys', auth, getSurveys);
+app.get('/api/surveys/analytics/overview', auth, getDashboardAnalytics);
 app.post('/api/surveys/public/:publicCode/access', publicLimits.access, unlockPublicForm);
 app.post('/api/surveys/public/:publicCode/insights', publicLimits.insights, publicLimits.insightsPerSession, trackSurveyInsightEvent);
 app.get('/api/surveys/public/:publicCode', publicLimits.read, getSurveyByPublicCode);

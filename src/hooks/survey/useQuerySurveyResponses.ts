@@ -6,7 +6,7 @@ import { DbSurveyResponse } from '@/types/database';
 
 export function useQuerySurveyResponses(
   surveyId: string | undefined,
-  options: { includeTerminated?: boolean } = {},
+  options: { includeTerminated?: boolean; enabled?: boolean } = {},
 ) {
   const includeTerminated = options.includeTerminated === true;
   return useQuery({
@@ -19,6 +19,6 @@ export function useQuerySurveyResponses(
       const data = await apiFetch(`/surveys/${surveyId}/responses${includeTerminated ? '?includeTerminated=true' : ''}`) as DbSurveyResponse[];
       return (data || []).map((item) => dbSurveyResponseToSurveyResponse(item));
     },
-    enabled: Boolean(surveyId),
+    enabled: Boolean(surveyId) && options.enabled !== false,
   });
 }

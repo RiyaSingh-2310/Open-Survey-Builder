@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Trash2, X } from 'lucide-react';
+import { Eye, Search, Trash2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -247,7 +247,7 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
           </div>
         ) : (
           <>
-            <div className="space-y-3 p-4 md:hidden">
+            <div className="space-y-3 p-4 xl:hidden">
               {bulkEnabled && (
                 <label className="flex items-center gap-3 px-1 text-sm text-muted-foreground">
                   <Checkbox
@@ -270,9 +270,10 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
                     data-testid="select-row-mobile"
                   />
                 )}
+                <div className="min-w-0 flex-1 rounded-[24px] border border-border/70 bg-background px-4 py-4 text-left shadow-[0_10px_24px_rgba(15,15,15,0.04)]">
                 <button
                   type="button"
-                  className="min-w-0 flex-1 rounded-[24px] border border-border/70 bg-background px-4 py-4 text-left shadow-[0_10px_24px_rgba(15,15,15,0.04)]"
+                  className="block w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => setSelectedSubmissionId(row.id)}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -313,12 +314,25 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
                     )}
                   </div>
                 </button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-4 w-full rounded-full border-foreground/30 font-semibold shadow-sm"
+                  onClick={() => setSelectedSubmissionId(row.id)}
+                  aria-label={`Preview response from ${row.participantLabel}`}
+                  data-testid="preview-response-mobile"
+                >
+                  <Eye className="mr-2 h-4 w-4" />
+                  Preview
+                </Button>
+                </div>
                 </div>
               ))}
             </div>
 
-            <div className="hidden md:block">
-              <Table className="min-w-[760px]">
+            <div className="hidden xl:block">
+              <Table className="min-w-[860px]">
                 <TableHeader className="bg-muted/[0.18]">
                   <TableRow className="hover:bg-transparent">
                     {bulkEnabled && (
@@ -344,7 +358,10 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
                       Answers
                     </TableHead>
                     <TableHead className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      Preview
+                      Answers preview
+                    </TableHead>
+                    <TableHead className="px-5 py-4 text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <span className="sr-only">Open</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -399,6 +416,23 @@ export const SubmissionsTableView: React.FC<SubmissionsTableViewProps> = ({
                             </p>
                           )}
                         </div>
+                      </TableCell>
+                      <TableCell className="w-px whitespace-nowrap px-5 py-4 text-right">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="rounded-full border-foreground/30 font-semibold shadow-sm"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedSubmissionId(row.id);
+                          }}
+                          aria-label={`Preview response from ${row.participantLabel}`}
+                          data-testid="preview-response"
+                        >
+                          <Eye className="mr-2 h-4 w-4" />
+                          Preview
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}

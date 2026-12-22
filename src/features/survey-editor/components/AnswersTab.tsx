@@ -311,6 +311,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
                 await deleteResponsesByIds(survey.id, responseIds, softDelete);
                 await queryClient.invalidateQueries({ queryKey: ['surveyResponses', survey.id] });
                 await queryClient.invalidateQueries({ queryKey: ['surveyInsights', survey.id] });
+                await queryClient.invalidateQueries({ queryKey: ['dashboardAnalytics'] });
               }}
             />
           )

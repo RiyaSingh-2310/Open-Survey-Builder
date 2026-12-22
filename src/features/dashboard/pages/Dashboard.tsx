@@ -9,6 +9,8 @@ import { useActiveUsers } from '@/hooks/useActiveUsers';
 import { useAuth } from '@/providers/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
+import { DashboardAnalytics, DashboardAnalyticsSkeleton } from '../components/DashboardAnalytics';
+import { useDashboardAnalytics } from '../hooks/useDashboardAnalytics';
 import { SidebarProvider } from '@/components/ui/sidebar';
 
 const Dashboard = () => {
@@ -17,6 +19,7 @@ const Dashboard = () => {
   const isAdmin = user?.role === 'admin';
   const { surveyData, isLoading, error } = useSurveyData();
   const { activeUsers } = useActiveUsers(undefined);
+  const analyticsQuery = useDashboardAnalytics();
 
   useEffect(() => {
     // Admins operate the Admin Portal by default; avoid survey-owner error states.
@@ -84,34 +87,33 @@ const Dashboard = () => {
             <div className="max-w-7xl mx-auto">
               <h1 className="text-3xl font-bold mb-2">Dashboard</h1>
               <p className="text-muted-foreground mb-6">
-                Manage your surveys and keep track of publishing status.
+                Your surveys, response activity and key performance indicators in one place.
               </p>
 
               {(() => {
                 const folderSurveys = surveyData?.folders.flatMap((folder) => folder.surveys) ?? [];
                 const unorganized = surveyData?.unorganizedSurveys ?? [];
-                const allSurveys = [...folderSurveys, ...unorganized];
-                const published = allSurveys.filter((survey) => survey.isPublished).length;
-                const drafts = allSurveys.length - published;
+                const surveyNames = new Map([...folderSurveys, ...unorganized].map((survey) => [survey.id, survey.name]));
 
-                return (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-                    <div className="rounded-xl border border-border/70 bg-card px-5 py-4">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">Total surveys</p>
-                      <p className="mt-1 text-2xl font-semibold">{allSurveys.length}</p>
+                if (analyticsQuery.data) {
+                  return <DashboardAnalytics analytics={analyticsQuery.data} surveyNames={surveyNames} />;
+                }
+                if (analyticsQuery.isError) {
+                  return (
+                    <div
+                      className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-5 py-4 text-sm"
+                      role="alert"
+                      data-testid="dashboard-analytics-error"
+                    >
+                      <span className="text-muted-foreground">Analytics are unavailable right now. Your surveys below are not affected.</span>
+                      <Button variant="outline" size="sm" onClick={() => void analyticsQuery.refetch()}>Retry</Button>
                     </div>
-                    <div className="rounded-xl border border-border/70 bg-card px-5 py-4">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">Published</p>
-                      <p className="mt-1 text-2xl font-semibold">{published}</p>
-                    </div>
-                    <div className="rounded-xl border border-border/70 bg-card px-5 py-4">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">Drafts</p>
-                      <p className="mt-1 text-2xl font-semibold">{drafts}</p>
-                    </div>
-                  </div>
-                );
+                  );
+                }
+                return <DashboardAnalyticsSkeleton />;
               })()}
-              
+
+              <h2 className="mb-4 text-lg font-semibold">Your surveys</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {/* Folder Cards */}
                 {surveyData?.folders.map((folder) => (
@@ -120,7 +122,7 @@ const Dashboard = () => {
                 
                 {/* Unorganized Survey Cards */}
                 {surveyData?.unorganizedSurveys.map((survey) => (
-                  <SurveyCard key={survey.id} survey={survey} />
+                  <SurveyCard key={survey.id} survey={survey} responseCount={analyticsQuery.data ? (analyticsQuery.data.responseCounts[survey.id] ?? 0) : analyticsQuery.isError ? undefined : null} />
                 ))}
               </div>
 

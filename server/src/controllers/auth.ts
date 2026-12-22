@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { config } from '../config.js';
 import { sendTransactionalEmail } from '../mailer.js';
@@ -497,22 +498,111 @@ export const updateProfile = async (req: Request, res: Response) => {
 };
 
 // Admin Endpoints
-export const getPendingProfiles = async (req: Request, res: Response) => {
+const ADMIN_USER_STATUSES = ['pending', 'approved', 'rejected'] as const;
+const ADMIN_USER_ROLES = ['user', 'admin'] as const;
+const ADMIN_USERS_MAX_PAGE_SIZE = 100;
+
+/** Only these columns ever leave the server for the admin user list: never password hashes or 2FA material. */
+const adminUserSelect = {
+    id: true,
+    email: true,
+    name: true,
+    role: true,
+    status: true,
+    twoFactorEnabled: true,
+    createdAt: true,
+    updatedAt: true,
+    _count: { select: { surveys: true } },
+} as const;
+
+const requireAdmin = async (req: Request, res: Response): Promise<boolean> => {
     const userId = req.user?.id;
+    if (!userId) {
+        res.status(401).json({ message: 'Unauthorized' });
+        return false;
+    }
+    const adminUser = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, status: true } });
+    if (adminUser?.role !== 'admin' || adminUser.status !== 'approved') {
+        res.status(403).json({ message: 'Forbidden' });
+        return false;
+    }
+    return true;
+};
+
+export const getPendingProfiles = async (req: Request, res: Response) => {
     try {
-        const adminUser = await prisma.user.findUnique({ where: { id: userId } });
-        if (adminUser?.role !== 'admin') {
-            return res.status(403).json({ message: 'Forbidden' });
-        }
+        if (!(await requireAdmin(req, res))) return;
 
         const pendingUsers = await prisma.user.findMany({
             where: { status: 'pending' },
-            select: { id: true, email: true, name: true, role: true, status: true, updatedAt: true }
+            select: { id: true, email: true, name: true, role: true, status: true, updatedAt: true, createdAt: true },
+            orderBy: { createdAt: 'desc' },
         });
         res.json(pendingUsers);
     } catch (error) {
         logControllerError('auth.getPendingProfiles', error);
         res.status(500).json({ message: 'Error fetching pending profiles' });
+    }
+};
+
+/** Complete, searchable, paginated user directory for administrators. */
+export const listUsers = async (req: Request, res: Response) => {
+    try {
+        if (!(await requireAdmin(req, res))) return;
+
+        const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+        const status = typeof req.query.status === 'string' ? req.query.status : '';
+        const role = typeof req.query.role === 'string' ? req.query.role : '';
+        const page = Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1);
+        const pageSize = Math.min(
+            ADMIN_USERS_MAX_PAGE_SIZE,
+            Math.max(1, Number.parseInt(String(req.query.pageSize ?? '25'), 10) || 25),
+        );
+
+        const where: Prisma.UserWhereInput = {
+            ...((ADMIN_USER_STATUSES as readonly string[]).includes(status) ? { status } : {}),
+            ...((ADMIN_USER_ROLES as readonly string[]).includes(role) ? { role } : {}),
+            ...(search
+                ? { OR: [{ email: { contains: search } }, { name: { contains: search } }] }
+                : {}),
+        };
+
+        const [users, total, statusCounts, roleCounts, surveyTotal, publishedTotal, responseTotal] = await Promise.all([
+            prisma.user.findMany({
+                where,
+                select: adminUserSelect,
+                orderBy: [{ createdAt: 'desc' }, { email: 'asc' }],
+                skip: (page - 1) * pageSize,
+                take: pageSize,
+            }),
+            prisma.user.count({ where }),
+            prisma.user.groupBy({ by: ['status'], _count: { _all: true } }),
+            prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
+            prisma.survey.count(),
+            prisma.survey.count({ where: { isPublished: true } }),
+            prisma.surveyResponse.count({ where: { status: 'submitted', deletedAt: null } }),
+        ]);
+
+        const countFor = <K extends string>(rows: Array<Record<K, string> & { _count: { _all: number } }>, key: K, value: string) =>
+            rows.find((row) => row[key] === value)?._count._all ?? 0;
+
+        res.json({
+            users: users.map(({ _count, ...user }) => ({ ...user, surveyCount: _count.surveys })),
+            total,
+            page,
+            pageSize,
+            counts: {
+                total: statusCounts.reduce((sum, row) => sum + row._count._all, 0),
+                pending: countFor(statusCounts, 'status', 'pending'),
+                approved: countFor(statusCounts, 'status', 'approved'),
+                rejected: countFor(statusCounts, 'status', 'rejected'),
+                admins: countFor(roleCounts, 'role', 'admin'),
+            },
+            system: { surveys: surveyTotal, publishedSurveys: publishedTotal, responses: responseTotal },
+        });
+    } catch (error) {
+        logControllerError('auth.listUsers', error);
+        res.status(500).json({ message: 'Error fetching users' });
     }
 };
 
@@ -527,9 +617,15 @@ export const updateProfileStatus = async (req: Request, res: Response) => {
     const { status } = parsed.data;
 
     try {
-        const adminUser = await prisma.user.findUnique({ where: { id: userId } });
-        if (adminUser?.role !== 'admin') {
-            return res.status(403).json({ message: 'Forbidden' });
+        if (!(await requireAdmin(req, res))) return;
+
+        if (id === userId && status !== 'approved') {
+            return res.status(400).json({ message: 'You cannot revoke your own access' });
+        }
+
+        const target = await prisma.user.findUnique({ where: { id: id as string }, select: { id: true } });
+        if (!target) {
+            return res.status(404).json({ message: 'User not found' });
         }
 
         const user = await prisma.user.update({

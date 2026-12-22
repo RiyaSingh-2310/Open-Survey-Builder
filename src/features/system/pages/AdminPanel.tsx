@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, X, Settings, Search, LogOut } from 'lucide-react';
+import { Check, X, Settings, Search, LogOut, Users, UserCheck, Clock, ShieldCheck, FileText, ClipboardList } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
@@ -31,7 +31,8 @@ import { Separator } from '@/components/ui/separator';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { BackButton } from '@/components/ui/BackButton';
+import { useAccountActions } from '@/hooks/useAccountActions';
+import { AdminUsersCard, ADMIN_USERS_QUERY_KEY, type AdminUser, type AdminUsersResponse } from '../components/AdminUsersCard';
 import { getErrorMessage } from '@/lib/error-utils';
 
 interface ProfileRequest {
@@ -43,7 +44,7 @@ interface ProfileRequest {
   updatedAt: string | null;
 }
 
-type PendingAction = { id: string; name: string | null; action: 'approved' | 'rejected' } | null;
+type PendingAction = { id: string; name: string | null; email?: string | null; action: 'approved' | 'rejected' } | null;
 
 type AuthProfile = {
   id: string;
@@ -58,6 +59,7 @@ const AdminPanel = () => {
   const { profile, loading: profileLoading } = useProfile();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { logout } = useAccountActions();
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const [search, setSearch] = useState('');
 
@@ -121,6 +123,12 @@ const AdminPanel = () => {
     enabled: isAdmin,
   });
 
+  const { data: overview } = useQuery({
+    queryKey: [ADMIN_USERS_QUERY_KEY, 'overview'],
+    queryFn: async () => (await apiFetch('/auth/admin/users?pageSize=1')) as AdminUsersResponse,
+    enabled: isAdmin,
+  });
+
   const updateProfileStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: 'approved' | 'rejected' }) => {
       return apiFetch(`/auth/admin/profiles/${id}`, {
@@ -130,6 +138,7 @@ const AdminPanel = () => {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['pendingRequests'] });
+      queryClient.invalidateQueries({ queryKey: [ADMIN_USERS_QUERY_KEY] });
       toast.success(`User ${variables.status === 'approved' ? 'approved' : 'rejected'} successfully`);
     },
     onError: (error: unknown) => {
@@ -143,6 +152,10 @@ const AdminPanel = () => {
 
   const handleReject = (id: string, name: string | null) => {
     setPendingAction({ id, name, action: 'rejected' });
+  };
+
+  const handleChangeUserStatus = (target: AdminUser, action: 'approved' | 'rejected') => {
+    setPendingAction({ id: target.id, name: target.name || target.email, email: target.email, action });
   };
 
   const handleConfirmAction = () => {
@@ -210,12 +223,29 @@ const AdminPanel = () => {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-background/95 backdrop-blur sticky top-0 z-50">
-        <div className="container flex h-14 items-center gap-4">
-          <BackButton to="/dashboard" label="Back" />
-          <Separator orientation="vertical" className="h-4" />
+        <div className="container flex h-14 items-center gap-3">
           <div className="flex items-center gap-2">
             <Settings className="h-4 w-4" />
             <span className="font-bold">Admin Panel</span>
+          </div>
+          <div className="ml-auto flex min-w-0 items-center gap-3">
+            <span
+              className="hidden min-w-0 truncate text-sm text-muted-foreground sm:block"
+              data-testid="admin-signed-in-as"
+              title={authProfile?.email || user?.email || undefined}
+            >
+              {authProfile?.email || user?.email}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={() => void logout()}
+              data-testid="admin-logout"
+            >
+              <LogOut className="h-4 w-4" />
+              Log out
+            </Button>
           </div>
         </div>
       </header>
@@ -224,6 +254,25 @@ const AdminPanel = () => {
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">System Administration</h1>
           <p className="text-muted-foreground">Manage user access requests and system permissions.</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="admin-kpis">
+          {[
+            { label: 'Total users', value: overview?.counts.total, icon: Users },
+            { label: 'Approved', value: overview?.counts.approved, icon: UserCheck },
+            { label: 'Pending', value: overview?.counts.pending, icon: Clock },
+            { label: 'Admins', value: overview?.counts.admins, icon: ShieldCheck },
+            { label: 'Surveys', value: overview?.system.surveys, icon: FileText },
+            { label: 'Responses', value: overview?.system.responses, icon: ClipboardList },
+          ].map(({ label, value, icon: Icon }) => (
+            <div key={label} className="rounded-xl border border-border/70 bg-card px-4 py-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+                <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
+              </div>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{value === undefined ? '–' : value.toLocaleString()}</p>
+            </div>
+          ))}
         </div>
 
         <Card className="shadow-sm">
@@ -259,7 +308,29 @@ const AdminPanel = () => {
                         <p>No pending access requests.</p>
                       </div>
                     ) : (
-                      <Table>
+                      <>
+                      <ul className="divide-y md:hidden" data-testid="pending-cards">
+                        {displayedRequests.map((request: ProfileRequest) => (
+                          <li key={request.id} className="space-y-3 p-4">
+                            <div>
+                              <p className="font-bold text-foreground">{request.name || 'Anonymous'}</p>
+                              <p className="break-all text-sm text-muted-foreground">{request.email}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Requested {request.updatedAt ? new Date(request.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A'}
+                              </p>
+                            </div>
+                            <div className="flex items-center justify-end gap-2">
+                              <Button size="sm" variant="destructive" onClick={() => handleReject(request.id, request.name)} disabled={updateProfileStatus.isPending} className="font-bold">
+                                <X className="h-4 w-4 mr-1" /> Deny
+                              </Button>
+                              <Button size="sm" onClick={() => handleApprove(request.id, request.name)} disabled={updateProfileStatus.isPending} className="font-bold">
+                                <Check className="h-4 w-4 mr-1" /> Approve
+                              </Button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <Table className="hidden md:table">
                         <TableHeader>
                           <TableRow className="bg-muted/50">
                             <TableHead className="font-bold">User Information</TableHead>
@@ -322,6 +393,7 @@ const AdminPanel = () => {
                           ))}
                         </TableBody>
                       </Table>
+                      </>
                     );
                   })()}
                 </div>
@@ -329,6 +401,12 @@ const AdminPanel = () => {
             )}
           </CardContent>
         </Card>
+
+        <AdminUsersCard
+          currentUserId={user?.id}
+          disabled={updateProfileStatus.isPending}
+          onChangeStatus={handleChangeUserStatus}
+        />
       </div>
 
       <AlertDialog
@@ -341,7 +419,7 @@ const AdminPanel = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pendingAction?.action === 'approved' ? 'Approve' : 'Deny'} access for{' '}
-              {pendingAction?.name || 'this user'}?
+              {pendingAction?.name || pendingAction?.email || 'this user'}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingAction?.action === 'approved'

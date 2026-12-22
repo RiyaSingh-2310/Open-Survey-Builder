@@ -10,6 +10,13 @@ interface SurveyTitleProps {
   onDescriptionChange: (description: string) => void;
 }
 
+/**
+ * A complete, always-visible border on all four sides (also while focused) so the fields read as inputs instead of
+ * floating text. `ring-offset-0` avoids the clipped corner arcs that the shared field styles paint on focus.
+ */
+const FIELD_FRAME_CLASS =
+  'rounded-2xl border border-border bg-background shadow-none transition-colors hover:border-foreground/30 focus-visible:border-foreground/50 focus-visible:ring-2 focus-visible:ring-foreground/10 focus-visible:ring-offset-0';
+
 const SurveyTitle: React.FC<SurveyTitleProps> = ({
   title,
   description,
@@ -37,14 +44,18 @@ const SurveyTitle: React.FC<SurveyTitleProps> = ({
         value={title}
         onChange={(e) => handleTitleChange(e.target.value)}
         placeholder="Survey Title"
-        className="h-auto min-h-[44px] border-none bg-transparent px-0 text-3xl font-semibold tracking-tight shadow-none focus-visible:ring-0"
+        aria-label="Survey title"
+        data-testid="survey-title-input"
+        className={FIELD_FRAME_CLASS + ' h-auto min-h-[56px] px-4 py-2 text-3xl font-semibold tracking-tight'}
       />
       <Textarea
         value={description}
         onChange={(e) => onDescriptionChange(e.target.value)}
         placeholder="Add a description or instructions for respondents..."
-        className="mt-3 min-h-[56px] resize-none border-none bg-transparent px-0 text-base leading-7 text-muted-foreground shadow-none focus-visible:ring-0"
-        rows={2}
+        aria-label="Survey description and instructions for respondents"
+        data-testid="survey-description-input"
+        className={FIELD_FRAME_CLASS + ' mt-4 min-h-[96px] resize-none px-4 py-3 text-base leading-7 text-muted-foreground'}
+        rows={3}
       />
     </div>
   );

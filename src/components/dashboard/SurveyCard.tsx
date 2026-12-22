@@ -9,11 +9,17 @@ import { useQuerySurveyResponses } from '@/hooks/survey/useQuerySurveyResponses'
 
 interface SurveyCardProps {
   survey: Survey;
+  /**
+   * Completed responses when the dashboard already knows them (avoids one request per card).
+   * `null` means "still loading, do not fetch"; leave it undefined to let the card fetch its own count.
+   */
+  responseCount?: number | null;
 }
 
-export function SurveyCard({ survey }: SurveyCardProps) {
+export function SurveyCard({ survey, responseCount }: SurveyCardProps) {
   const navigate = useNavigate();
-  const { data: responses = [] } = useQuerySurveyResponses(survey.id);
+  const { data: responses = [] } = useQuerySurveyResponses(survey.id, { enabled: responseCount === undefined });
+  const shownCount = responseCount === undefined ? responses.length : responseCount;
 
   const handleCardClick = () => {
     navigate(`/survey/${survey.id}`);
@@ -27,7 +33,7 @@ export function SurveyCard({ survey }: SurveyCardProps) {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-lg">
           <FileText className="h-5 w-5 text-muted-foreground" />
-          {survey.name} [{responses.length}]
+          {survey.name}{shownCount === null ? '' : ` [${shownCount}]`}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

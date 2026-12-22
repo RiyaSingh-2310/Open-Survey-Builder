@@ -161,6 +161,14 @@
   }
 }
 
+/*
+ * Fields that switch their focus ring off (`focus-visible:ring-0`) still inherited `ring-offset-2` from the shared
+ * Input/Textarea styles, which painted a white offset ring clipped to a few corner arcs. No ring means no offset.
+ */
+.focus-visible\:ring-0:focus-visible {
+  --tw-ring-offset-width: 0px !important;
+}
+
 /* Custom scrollbar utilities */
 @layer utilities {
   /* index.css */

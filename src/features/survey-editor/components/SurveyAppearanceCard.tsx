@@ -96,15 +96,19 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
   const progressEnabled = Boolean(mergedAppearance.progressBar?.enabled);
 
   return (
-    <section className="rounded-[34px] border border-border/70 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)]">
+    <section
+      className="rounded-[34px] border border-foreground/25 bg-background shadow-[0_14px_50px_rgba(15,15,15,0.05)] ring-1 ring-foreground/10"
+      data-testid="settings-highlight-theme"
+      data-highlighted="true"
+    >
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-t-[34px] border-b border-border/60 bg-muted/[0.18] px-6 py-4 sm:px-8">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border/70 bg-background">
             <Palette className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Form Theme
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-foreground">
+              <mark className="rounded-md bg-amber-200/80 px-1.5 py-0.5 text-foreground">Form Theme</mark>
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               Colors, typography, layout width, and progress behavior for the public shell.
@@ -170,12 +174,18 @@ export const SurveyAppearanceCard: React.FC<SurveyAppearanceCardProps> = ({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <FontSelect
-              id="survey-heading-font"
-              label="Heading Font"
-              value={mergedAppearance.fonts?.heading}
-              onChange={(heading) => updateFonts({ heading })}
-            />
+            <div
+              className="-m-3 rounded-2xl border border-foreground/25 bg-amber-50/60 p-3 ring-1 ring-foreground/10"
+              data-testid="settings-highlight-headings"
+              data-highlighted="true"
+            >
+              <FontSelect
+                id="survey-heading-font"
+                label="Heading Font"
+                value={mergedAppearance.fonts?.heading}
+                onChange={(heading) => updateFonts({ heading })}
+              />
+            </div>
             <FontSelect
               id="survey-body-font"
               label="Body Font"
