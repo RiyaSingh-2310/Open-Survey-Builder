@@ -11,6 +11,8 @@ interface LoadingSpinnerProps {
     fill?: boolean;
     /** Centre in the nearest positioned ancestor (`relative`) regardless of its content. */
     overlay?: boolean;
+    /** Centre in the viewport itself even inside an app shell with a sidebar / header (non-blocking overlay). */
+    viewport?: boolean;
 }
 
 export function LoadingSpinner({
@@ -19,6 +21,7 @@ export function LoadingSpinner({
     fullScreen = false,
     fill = false,
     overlay = false,
+    viewport = false,
 }: LoadingSpinnerProps) {
     const content = (
         <div
@@ -26,6 +29,7 @@ export function LoadingSpinner({
                 'flex flex-col items-center justify-center gap-3',
                 fill && 'h-full min-h-[12rem] w-full',
                 overlay && 'absolute inset-0',
+                viewport && 'pointer-events-none fixed inset-0 z-10',
                 className,
             )}
             role="status"

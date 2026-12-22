@@ -20,7 +20,7 @@ export const RecordingsTab: React.FC<RecordingsTabProps> = ({ surveyId }) => {
   } = useRecordingManagement(surveyId);
 
   if (isLoading) {
-    return <LoadingSpinner overlay text="" />;
+    return <LoadingSpinner viewport />;
   }
 
   return (

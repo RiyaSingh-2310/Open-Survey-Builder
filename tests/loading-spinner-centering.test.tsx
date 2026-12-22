@@ -25,8 +25,14 @@ describe('LoadingSpinner positioning', () => {
     expect(html).not.toMatch(/<p[ >]/);
   });
 
+  it('viewport pins to the viewport without blocking clicks', () => {
+    const html = renderToStaticMarkup(<LoadingSpinner viewport />);
+    expect(html).toContain('fixed inset-0');
+    expect(html).toContain('pointer-events-none');
+  });
+
   it('keeps the same spinner design in every variant', () => {
-    for (const props of [{}, { fullScreen: true }, { fill: true }, { overlay: true }]) {
+    for (const props of [{}, { fullScreen: true }, { fill: true }, { overlay: true }, { viewport: true }]) {
       expect(renderToStaticMarkup(<LoadingSpinner {...props} />)).toContain('h-8 w-8 animate-spin text-primary');
     }
   });

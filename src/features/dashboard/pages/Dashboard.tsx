@@ -9,6 +9,7 @@ import { useActiveUsers } from '@/hooks/useActiveUsers';
 import { useAuth } from '@/providers/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { DashboardAnalytics, DashboardAnalyticsSkeleton } from '../components/DashboardAnalytics';
 import { useDashboardAnalytics } from '../hooks/useDashboardAnalytics';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -61,9 +62,7 @@ const Dashboard = () => {
           <SurveySidebar />
           <div className="flex-1 flex flex-col">
             <SurveyNavigationHeader activeUsers={activeUsers} />
-            <div className="flex-1 flex items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
+            <LoadingSpinner viewport />
           </div>
         </div>
       </SidebarProvider>

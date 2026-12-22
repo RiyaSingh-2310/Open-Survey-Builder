@@ -91,7 +91,19 @@ export function useMutateSurvey() {
       const survey = await apiFetch(`/surveys/${surveyId}`) as DbSurvey & Record<string, unknown>;
       const duplicatedName = survey.name ? `${survey.name} Copy` : 'Untitled Survey Copy';
 
-      const { id, createdAt, updatedAt, publicCode, ...rest } = survey;
+      // The create endpoint only accepts survey content fields, so drop identifiers, ownership, ordering and the
+      // joined folder / team objects that the read endpoint adds.
+      const {
+        id: _id,
+        createdAt: _createdAt,
+        updatedAt: _updatedAt,
+        publicCode: _publicCode,
+        userId: _userId,
+        order: _order,
+        folder: _folder,
+        team: _team,
+        ...rest
+      } = survey;
 
       return apiFetch('/surveys', {
         method: 'POST',

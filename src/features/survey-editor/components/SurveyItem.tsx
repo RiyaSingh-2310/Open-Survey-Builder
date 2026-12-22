@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Trash2, FileText, Pencil, FolderClosed, GripVertical, Copy } from 'lucide-react';
+import { Trash2, FileText, Pencil, FolderClosed, GripVertical, Copy, MoreHorizontal } from 'lucide-react';
 import { Survey } from '@/types/survey-organization';
 import { SidebarMenuItem, SidebarMenuButton, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
@@ -19,6 +19,13 @@ import {
   ContextMenuTrigger,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,6 +61,8 @@ export function DraggableSurveyItem({
   const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const renameInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { updateSurvey, duplicateSurvey } = useMutateSurvey();
   const queryClient = useQueryClient();
@@ -147,6 +156,12 @@ export function DraggableSurveyItem({
 
   const handleRename = () => {
     setIsEditing(true);
+    // The menu hands focus back to its trigger as it closes, which would blur (and so commit) the field at once.
+    // Re-focus it after that has happened.
+    window.setTimeout(() => {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    }, 0);
   };
 
   const handleMoveSurvey = () => {
@@ -215,17 +230,68 @@ export function DraggableSurveyItem({
                         }
                       }}
                       className="h-8"
+                      ref={renameInputRef}
                       autoFocus
                     />
                   ) : (
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <FileText className="h-4 w-4 flex-shrink-0" />
-                      {!isCollapsed && <span className="min-w-0 flex-1 truncate">{name}</span>}
+                      {!isCollapsed && <span className={cn("min-w-0 flex-1 truncate", (isHovered || isMenuOpen) && "pr-6", "[@media(hover:none)]:pr-8")}>{name}</span>}
                     </div>
                   )}
                 </div>
               </SidebarMenuButton>
             </SidebarMenuItem>
+
+            {/* More menu: shown on hover / keyboard focus / while open, and always on touch screens. It renders in a
+                portal, so the sidebar's overflow never clips it. */}
+            {!isEditing && !isCollapsed && (
+              <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`More actions for ${survey.name || 'survey'}`}
+                    data-testid="project-more-button"
+                    className={cn(
+                      "absolute right-1 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "[@media(hover:none)]:h-8 [@media(hover:none)]:w-8 [@media(hover:none)]:opacity-70",
+                      isHovered || isMenuOpen ? "opacity-100" : "opacity-0",
+                    )}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  side="right"
+                  sideOffset={6}
+                  collisionPadding={8}
+                  className="w-48"
+                  data-testid="project-more-menu"
+                  onCloseAutoFocus={(e) => e.preventDefault()}
+                >
+                  <DropdownMenuItem onSelect={handleRename}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={handleMoveSurvey}>
+                    <FolderClosed className="mr-2 h-4 w-4" />
+                    Move to...
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => duplicateSurvey(survey.id)}>
+                    <Copy className="mr-2 h-4 w-4" />
+                    Duplicate
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setIsDeleteDialogOpen(true)} className="text-red-600 focus:text-red-600">
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="w-48">
