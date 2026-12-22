@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { createElement, type CSSProperties } from 'react';
 
 /**
  * One place that maps every chart (dashboard, analytics, per-question results) onto the app's design tokens, so
@@ -10,6 +10,8 @@ const token = (name: string, alpha?: number) =>
 
 export const chartColor = {
   primary: token('chart-1'),
+  /** Mid-dark grey for line / area series, softer than the near-black primary. */
+  series: token('chart-2'),
   success: token('chart-success'),
   warning: token('chart-warning'),
   negative: token('chart-negative'),
@@ -68,6 +70,8 @@ export const tooltipProps = {
 export const legendProps = {
   iconType: 'circle' as const,
   iconSize: 8,
+  // Keep the label in the muted text colour; the swatch carries the series colour (light greys are unreadable as text).
+  formatter: (value: string) => createElement('span', { style: { color: chartColor.axis } }, value),
   wrapperStyle: { fontSize: 12, color: chartColor.axis } satisfies CSSProperties,
 };
 

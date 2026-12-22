@@ -23,15 +23,15 @@
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
     --ring: 0 0% 3.9%;
-    /* Charts follow the app's monochrome palette; success / warning / negative match the status badges. */
+    /* Charts follow the app's monochrome palette; success / warning / negative are black / mid-grey / light-grey so status charts stay black-and-white. */
     --chart-1: 0 0% 9%;
     --chart-2: 0 0% 32%;
     --chart-3: 0 0% 50%;
     --chart-4: 0 0% 68%;
     --chart-5: 0 0% 82%;
-    --chart-success: 160 84% 39%;
-    --chart-warning: 38 92% 50%;
-    --chart-negative: 347 77% 50%;
+    --chart-success: 0 0% 14%;
+    --chart-warning: 0 0% 52%;
+    --chart-negative: 0 0% 78%;
     --radius: 0.5rem;
 
     --pebble: 0 0% 96%;
@@ -69,9 +69,9 @@
     --chart-3: 0 0% 58%;
     --chart-4: 0 0% 40%;
     --chart-5: 0 0% 27%;
-    --chart-success: 158 64% 52%;
-    --chart-warning: 38 92% 56%;
-    --chart-negative: 0 84% 65%;
+    --chart-success: 0 0% 94%;
+    --chart-warning: 0 0% 62%;
+    --chart-negative: 0 0% 38%;
   }
 }
 

@@ -195,15 +195,15 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
                 <AreaChart data={responsesPerDay} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                   <defs>
                     <linearGradient id="dashTrend" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" style={{ stopColor: chartColor.primary, stopOpacity: 0.22 }} />
-                      <stop offset="100%" style={{ stopColor: chartColor.primary, stopOpacity: 0.02 }} />
+                      <stop offset="0%" style={{ stopColor: chartColor.series, stopOpacity: 0.35 }} />
+                      <stop offset="100%" style={{ stopColor: chartColor.series, stopOpacity: 0.04 }} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid {...gridProps} />
                   <XAxis dataKey="day" {...axisProps} tickFormatter={(value: string) => value.slice(5)} interval="preserveStartEnd" minTickGap={24} />
                   <YAxis allowDecimals={false} {...axisProps} axisLine={false} />
                   <Tooltip {...tooltipProps} cursor={lineCursor} formatter={(value: number) => [`${value} response${value === 1 ? '' : 's'}`, 'Completed']} labelFormatter={(label: string) => label} />
-                  <Area type="monotone" dataKey="count" stroke={chartColor.primary} strokeWidth={2} fill="url(#dashTrend)" activeDot={{ r: 4, strokeWidth: 2, stroke: chartColor.surface, fill: chartColor.primary }} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="count" stroke={chartColor.series} strokeWidth={2} fill="url(#dashTrend)" activeDot={{ r: 4, strokeWidth: 2, stroke: chartColor.surface, fill: chartColor.series }} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
