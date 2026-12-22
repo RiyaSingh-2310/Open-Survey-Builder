@@ -21,7 +21,7 @@ export const EditorTabCanvas: React.FC<EditorTabCanvasProps> = ({
     <div
       data-editor-scroll
       className={cn(
-        'h-full min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#f6f5f3]',
+        'relative h-full min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#f6f5f3]',
         className,
       )}
       onClick={onCanvasClick}

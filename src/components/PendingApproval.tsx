@@ -116,7 +116,7 @@ const PendingApproval = () => {
   // If still loading or waiting for session to stabilize, show loading state
   if (isLoading || !sessionStabilized) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-dvh flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
           <p className="text-sm text-muted-foreground">

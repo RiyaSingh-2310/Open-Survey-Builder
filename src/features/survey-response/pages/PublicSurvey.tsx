@@ -683,7 +683,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   if (isLoading) {
     return (
       <PublicSurveyLayout surveyTitle="Loading..." isPreviewMode={isPreviewMode}>
-        <div className="flex items-center justify-center min-h-screen">
+        <div className="fixed inset-0 flex items-center justify-center" role="status" aria-label="Loading survey">
           <Loader className="h-8 w-8 animate-spin text-primary" />
         </div>
       </PublicSurveyLayout>

@@ -27,7 +27,7 @@ const Landing = lazy(() => import('@/features/marketing/pages/Landing'));
 
 export default function AppRoutes() {
   return (
-    <Suspense fallback={<LoadingSpinner />}>
+    <Suspense fallback={<LoadingSpinner fullScreen />}>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />

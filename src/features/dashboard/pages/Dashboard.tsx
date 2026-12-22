@@ -42,7 +42,7 @@ const Dashboard = () => {
 
   if (isAdmin) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-6">
+      <div className="flex min-h-dvh items-center justify-center p-6">
         <div className="max-w-md space-y-4 text-center">
           <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
           <p className="text-sm text-muted-foreground">Opening Admin Portal…</p>
@@ -57,7 +57,7 @@ const Dashboard = () => {
   if (isLoading) {
     return (
       <SidebarProvider defaultOpen={true}>
-        <div className="flex h-screen w-full">
+        <div className="flex h-dvh w-full">
           <SurveySidebar />
           <div className="flex-1 flex flex-col">
             <SurveyNavigationHeader activeUsers={activeUsers} />
@@ -73,7 +73,7 @@ const Dashboard = () => {
   if (error) {
     return (
       <SidebarProvider defaultOpen={true}>
-        <div className="flex h-screen w-full">
+        <div className="flex h-dvh w-full">
           <SurveySidebar />
           <div className="flex-1 flex flex-col">
             <SurveyNavigationHeader activeUsers={activeUsers} />
@@ -91,7 +91,7 @@ const Dashboard = () => {
 
   return (
     <SidebarProvider defaultOpen={true}>
-      <div className="flex h-screen w-full">
+      <div className="flex h-dvh w-full">
         <SurveySidebar />
         <div className="flex-1 flex flex-col bg-background">
           <SurveyNavigationHeader activeUsers={activeUsers} />

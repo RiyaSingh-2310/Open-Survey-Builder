@@ -92,7 +92,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
   const queryClient = useQueryClient();
 
   if (isLoading) {
-    return <LoadingSpinner />;
+    return <LoadingSpinner fill />;
   }
 
   if (error) {
