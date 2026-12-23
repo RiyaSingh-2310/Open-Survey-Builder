@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ComputedFieldDefinition } from '@/types/survey';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface ComputedFieldsCardProps {
   computedFields?: ComputedFieldDefinition[];
@@ -44,9 +45,7 @@ export const ComputedFieldsCard: React.FC<ComputedFieldsCardProps> = ({
             <Calculator className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Computed Fields
-            </p>
+            <SettingsSectionTitle>Computed Fields</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Keep derived numeric or text values available to logic, redirects, and piped copy.
             </p>

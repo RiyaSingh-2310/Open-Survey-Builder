@@ -18,6 +18,7 @@ import {
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/hooks/useProfile';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 import { apiFetch } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error-utils';
 import {
@@ -232,9 +233,7 @@ export const AccountSecurityCard: React.FC = () => {
           <Shield className="h-4 w-4 text-foreground/70" />
         </div>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-            Account Settings
-          </p>
+          <SettingsSectionTitle>Account Settings</SettingsSectionTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             Update your profile, change your password, manage 2FA, and sign out.
           </p>

@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import type { HiddenFieldDefinition } from '@/types/survey';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface HiddenFieldsCardProps {
   hiddenFields?: HiddenFieldDefinition[];
@@ -45,9 +46,7 @@ export const HiddenFieldsCard: React.FC<HiddenFieldsCardProps> = ({
             <EyeOff className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Hidden Fields
-            </p>
+            <SettingsSectionTitle>Hidden Fields</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Capture URL-driven values like campaign IDs, source, or respondent context.
             </p>

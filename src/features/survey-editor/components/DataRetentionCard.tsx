@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import type { SurveyRetention } from '@/types/survey';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface DataRetentionCardProps {
   retention?: SurveyRetention;
@@ -42,9 +43,7 @@ export const DataRetentionCard: React.FC<DataRetentionCardProps> = ({
             <ArchiveRestore className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Data Retention
-            </p>
+            <SettingsSectionTitle>Data Retention</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Move expired responses to trash first, then purge them after a grace window.
             </p>

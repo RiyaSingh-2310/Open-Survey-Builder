@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import type { SurveyNotifications, EmailNotificationConfig } from '@/types/survey';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface EmailNotificationsCardProps {
   notifications?: SurveyNotifications;
@@ -167,9 +168,7 @@ export const EmailNotificationsCard: React.FC<EmailNotificationsCardProps> = ({
             <Mail className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Email Notifications
-            </p>
+            <SettingsSectionTitle>Email Notifications</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Send owner and respondent emails using answer, hidden, and computed field placeholders.
             </p>

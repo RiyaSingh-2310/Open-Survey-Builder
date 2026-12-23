@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/sonner';
 import { buildEmbedSnippet } from '@/lib/embed-snippet';
 import type { SurveyDelivery } from '@/types/survey';
 import { normalizePopupDelivery } from '@/features/survey-response/lib/popup-runtime';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface DeliveryModesCardProps {
   publicCode?: string;
@@ -74,9 +75,7 @@ export const DeliveryModesCard: React.FC<DeliveryModesCardProps> = ({
             <LayoutTemplate className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Delivery Modes
-            </p>
+            <SettingsSectionTitle>Delivery Modes</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Configure popup launch behavior and copy a deterministic embed snippet for external sites.
             </p>

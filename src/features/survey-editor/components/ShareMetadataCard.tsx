@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import type { SurveySeo, SurveyShareMeta } from '@/types/survey';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface ShareMetadataCardProps {
   shareMeta?: SurveyShareMeta;
@@ -47,9 +48,7 @@ export const ShareMetadataCard: React.FC<ShareMetadataCardProps> = ({
             <Link2 className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Share Metadata
-            </p>
+            <SettingsSectionTitle>Share Metadata</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Configure title, description, preview image, and indexing preferences.
             </p>

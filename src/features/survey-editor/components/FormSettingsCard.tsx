@@ -16,6 +16,7 @@ import { SUPPORTED_RESULT_LOCALES, resolveResultLocale } from '@/features/survey
 import { DateTimePicker } from '@/components/ui/datetime-picker';
 import { getSafeHttpUrl } from '@/lib/safe-url';
 import type { SurveySettings } from '@/types/survey';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface FormSettingsCardProps {
   settings?: SurveySettings;
@@ -176,9 +177,7 @@ export const FormSettingsCard: React.FC<FormSettingsCardProps> = ({
           <HeaderIcon className="h-4 w-4 text-foreground/70" />
         </div>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-            {title}
-          </p>
+          <SettingsSectionTitle>{title}</SettingsSectionTitle>
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
       </div>

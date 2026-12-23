@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { AutomationAction, AutomationCondition, AutomationRule } from '@/types/survey';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface AutomationRulesCardProps {
   automationRules?: AutomationRule[];
@@ -127,9 +128,7 @@ export const AutomationRulesCard: React.FC<AutomationRulesCardProps> = ({
             <Split className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Automation Rules
-            </p>
+            <SettingsSectionTitle>Automation Rules</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Trigger visibility, required state, jumps, completion behavior, and calculated values from respondent input.
             </p>

@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/api';
 import { resolveApiUrl } from '@/lib/api-url';
 import type { SurveyBranding, SurveyBrandingAsset } from '@/types/survey';
 import { mergeSurveyBranding, normalizeBrandingAsset } from '../lib/survey-appearance';
+import { SettingsSectionTitle } from './SettingsSectionTitle';
 
 interface SurveyBrandingCardProps {
   branding?: SurveyBranding;
@@ -101,9 +102,7 @@ export const SurveyBrandingCard: React.FC<SurveyBrandingCardProps> = ({
             <ImagePlus className="h-4 w-4 text-foreground/70" />
           </div>
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-              Branding
-            </p>
+            <SettingsSectionTitle>Branding</SettingsSectionTitle>
             <p className="mt-1 text-sm text-muted-foreground">
               Upload from your device or paste a URL for logo and cover image.
             </p>
