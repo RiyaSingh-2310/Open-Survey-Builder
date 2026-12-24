@@ -51,6 +51,9 @@ const normalizeOption = (
       ...option,
       id,
       text,
+      ...(typeof option.jumpToQuestionId === 'string' && option.jumpToQuestionId.trim()
+        ? { jumpToQuestionId: option.jumpToQuestionId.trim() }
+        : {}),
     };
   }
 

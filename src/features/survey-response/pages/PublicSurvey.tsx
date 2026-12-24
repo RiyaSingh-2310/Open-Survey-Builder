@@ -9,7 +9,7 @@ import { useSubmitResponse } from '@/hooks/survey/useSubmitResponse';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
 import { Loader } from 'lucide-react';
-import { Answer } from '@/types/survey';
+import { Answer, AnswerValue } from '@/types/survey';
 import { getFirstValidationError } from '@/lib/answer-values';
 import { PublicSurveyLayout } from '@/features/survey-editor/components/PublicSurveyLayout';
 import { WelcomePage } from '../../survey-editor/components/WelcomePage';
@@ -301,18 +301,103 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     });
   }, [flowState, isPreviewMode, pageIndex, publicCode]);
 
+  const submitCompletedSurvey = async (
+    nextAnswers: Record<string, AnswerValue> = answers,
+    nextSkippedIds: string[] = skippedQuestionIds,
+  ) => {
+    if (!survey) return;
+
+    if (completionDisabled) {
+      toast.error('This survey cannot be submitted', {
+        description: 'Based on your answers, you are not able to complete this survey.',
+      });
+      return;
+    }
+
+    const visibleQuestions = getActiveQuestions(allQuestions, {
+      ...navigation,
+      questionPath,
+    }).filter((question) => !nextSkippedIds.includes(question.id) || question.isRequired);
+    const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, allQuestions, nextAnswers), nextAnswers);
+    if (validationError) {
+      setCurrentQuestionId(validationError.questionId);
+      setFieldError(validationError.message);
+      return;
+    }
+
+    if (isPreviewMode) {
+      showResult({ outcome: 'completed' });
+      toast("Preview Submission", {
+        description: "This is a preview. Your response has not been recorded.",
+      });
+      return;
+    }
+
+    const submittableAnswers = getSubmittableAnswers(allQuestions, nextAnswers, {
+      ...navigation,
+      questionPath,
+    });
+    nextSkippedIds.forEach((questionId) => {
+      delete submittableAnswers[questionId];
+    });
+    const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
+      questionId,
+      value
+    }));
+
+    const npsMetadata = allQuestions.reduce<Record<string, { score: number; category: string }>>((acc, question) => {
+      if (question.type !== 'nps') return acc;
+      const score = parseNpsScore(submittableAnswers[question.id]);
+      if (score !== null) {
+        acc[question.id] = { score, category: getNpsCategory(score) };
+      }
+      return acc;
+    }, {});
+
+    await submitResponse({
+      surveyId: survey.id,
+      answers: formattedAnswers,
+      responseId: responseId || undefined,
+      sessionToken: sessionToken || undefined,
+      publicCode,
+      participantEmail: respondentEmail.trim() || undefined,
+      metadata: {
+        submitTime: new Date().toISOString(),
+        userAgent: navigator.userAgent,
+        respondentName: respondentName.trim() || undefined,
+        respondentEmail: respondentEmail.trim() || undefined,
+        deviceToken: getOrCreateDeviceToken(),
+        skippedQuestionIds: nextSkippedIds,
+        ...(Object.keys(npsMetadata).length > 0 ? { nps: npsMetadata } : {}),
+        ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+        ...buildHiddenFieldMetadata(
+          resolveHiddenFieldBlockValues(survey.questions || [], new URLSearchParams(window.location.search)),
+        ),
+      },
+    });
+
+    // The response is final: drop the local draft so a reload does not resume a submitted response.
+    markSubmitted();
+
+    if (publicCode) {
+      void trackSurveyInsight(publicCode, {
+        sessionId: getOrCreateInsightsSessionId(publicCode),
+        eventType: 'form_submit',
+      });
+    }
+
+    showResult({ outcome: 'completed' });
+
+    toast("Response submitted", {
+      description: "Thank you for completing the survey",
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     try {
       if (!survey) return;
-
-      if (completionDisabled) {
-        toast.error('This survey cannot be submitted', {
-          description: 'Based on your answers, you are not able to complete this survey.',
-        });
-        return;
-      }
 
       if (!isLastPage) {
         await handleNext();
@@ -328,86 +413,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         return;
       }
 
-      const visibleQuestions = getActiveQuestions(allQuestions, {
-        ...navigation,
-        questionPath,
-      }).filter((question) => !skippedQuestionIds.includes(question.id) || question.isRequired);
-      const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, allQuestions, answers), answers);
-      if (validationError) {
-        setCurrentQuestionId(validationError.questionId);
-        setFieldError(validationError.message);
-        return;
-      }
-      
-      // In preview mode, don't actually submit the response
-      if (isPreviewMode) {
-        showResult({ outcome: 'completed' });
-        toast("Preview Submission", {
-          description: "This is a preview. Your response has not been recorded.",
-        });
-        return;
-      }
-
-      // Transform answers from Record to Answer[] format
-      const submittableAnswers = getSubmittableAnswers(allQuestions, answers, {
-        ...navigation,
-        questionPath,
-      });
-      skippedQuestionIds.forEach((questionId) => {
-        delete submittableAnswers[questionId];
-      });
-      const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
-        questionId,
-        value
-      }));
-
-      const npsMetadata = allQuestions.reduce<Record<string, { score: number; category: string }>>((acc, question) => {
-        if (question.type !== 'nps') return acc;
-        const score = parseNpsScore(submittableAnswers[question.id]);
-        if (score !== null) {
-          acc[question.id] = { score, category: getNpsCategory(score) };
-        }
-        return acc;
-      }, {});
-
-      await submitResponse({
-        surveyId: survey.id,
-        answers: formattedAnswers,
-        responseId: responseId || undefined,
-        sessionToken: sessionToken || undefined,
-        publicCode,
-        participantEmail: respondentEmail.trim() || undefined,
-        metadata: {
-          submitTime: new Date().toISOString(),
-          userAgent: navigator.userAgent,
-          respondentName: respondentName.trim() || undefined,
-          respondentEmail: respondentEmail.trim() || undefined,
-          deviceToken: getOrCreateDeviceToken(),
-          skippedQuestionIds,
-          ...(Object.keys(npsMetadata).length > 0 ? { nps: npsMetadata } : {}),
-          ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
-          ...buildHiddenFieldMetadata(
-            resolveHiddenFieldBlockValues(survey.questions || [], new URLSearchParams(window.location.search)),
-          ),
-        },
-      });
-
-      // The response is final: drop the local draft so a reload does not resume a submitted response.
-      markSubmitted();
-
-      if (publicCode) {
-        void trackSurveyInsight(publicCode, {
-          sessionId: getOrCreateInsightsSessionId(publicCode),
-          eventType: 'form_submit',
-        });
-      }
-
-      // Completed: show the result page (and remember it, so a refresh does not restart the survey).
-      showResult({ outcome: 'completed' });
-
-      toast("Response submitted", {
-        description: "Thank you for completing the survey",
-      });
+      await submitCompletedSurvey();
     } catch (error) {
       console.error("Error submitting response:", error);
       if (showResultForError(error)) {
@@ -596,10 +602,9 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    const hasProgress = Boolean(restoredDraft.currentQuestionId)
+    const hasQuestionProgress = Boolean(restoredDraft.currentQuestionId)
       || (typeof restoredDraft.pageIndex === 'number' && restoredDraft.pageIndex > 0)
-      || Object.keys(restoredDraft.answers || {}).length > 0
-      || Boolean(restoredDraft.respondentName || restoredDraft.respondentEmail);
+      || Object.keys(restoredDraft.answers || {}).length > 0;
     if (typeof restoredDraft.pageIndex === 'number') {
       setPageIndex(restoredDraft.pageIndex);
     }
@@ -611,17 +616,29 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     if (Array.isArray(restoredDraft.skippedQuestionIds)) {
       setSkippedQuestionIds(restoredDraft.skippedQuestionIds);
     }
-    if (hasProgress && !(recordingEnabled && !permissions)) {
-      setFlowState('questions');
+    if (!(recordingEnabled && !permissions)) {
+      if (hasQuestionProgress || restoredDraft.flowState === 'questions') {
+        setFlowState('questions');
+      } else if (restoredDraft.flowState === 'identityEmail' || (restoredDraft.respondentName && !restoredDraft.respondentEmail && identityConfig.enabled)) {
+        setFlowState('identityEmail');
+      } else if (restoredDraft.flowState === 'identityName' || restoredDraft.respondentName || restoredDraft.respondentEmail) {
+        setFlowState(identityConfig.enabled ? 'identityName' : 'questions');
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPreviewMode, restoredDraft, survey]);
 
   // Remember the current page. Skipped until the restore above has run so it cannot overwrite the saved page with 0.
   useEffect(() => {
-    if (flowState === 'questions' && !isPreviewMode && responseId && (restoredRef.current || !restoredDraft)) {
+    if (
+      (flowState === 'questions' || flowState === 'identityName' || flowState === 'identityEmail')
+      && !isPreviewMode
+      && responseId
+      && (restoredRef.current || !restoredDraft)
+    ) {
       updateStoredDraft({
         pageIndex,
+        flowState,
         currentQuestionId: activeQuestionId || undefined,
         respondentName,
         respondentEmail,
@@ -744,14 +761,16 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     if (!currentQuestion || currentQuestion.isRequired) {
       return;
     }
+    const nextAnswers = { ...answers, [currentQuestion.id]: '' };
+    const nextSkippedIds = skippedQuestionIds.includes(currentQuestion.id)
+      ? skippedQuestionIds
+      : [...skippedQuestionIds, currentQuestion.id];
     handleAnswerChange(currentQuestion.id, '');
-    setSkippedQuestionIds((current) => (
-      current.includes(currentQuestion.id) ? current : [...current, currentQuestion.id]
-    ));
+    setSkippedQuestionIds(nextSkippedIds);
     setFieldError(null);
     const next = resolveNextQuestion(
       allQuestions,
-      { ...answers, [currentQuestion.id]: '' },
+      nextAnswers,
       currentQuestion.id,
     );
     if (next.type === 'terminate') {
@@ -761,6 +780,18 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     if (next.type === 'question') {
       setCurrentQuestionId(next.questionId);
       window.scrollTo?.({ top: 0 });
+      return;
+    }
+    try {
+      await submitCompletedSurvey(nextAnswers, nextSkippedIds);
+    } catch (error) {
+      console.error("Error submitting response:", error);
+      if (showResultForError(error)) {
+        return;
+      }
+      toast("Submission failed", {
+        description: error instanceof Error ? error.message : "There was an error submitting your response",
+      });
     }
   };
 

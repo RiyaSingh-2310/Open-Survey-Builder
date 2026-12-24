@@ -8,6 +8,7 @@ export interface StoredResponseDraft {
   /** Last page the respondent was on (structural page index), restored after a refresh. */
   pageIndex?: number;
   currentQuestionId?: string;
+  flowState?: 'welcome' | 'permissions' | 'identityName' | 'identityEmail' | 'questions' | 'thankYou' | 'terminated';
   respondentName?: string;
   respondentEmail?: string;
   skippedQuestionIds?: string[];
