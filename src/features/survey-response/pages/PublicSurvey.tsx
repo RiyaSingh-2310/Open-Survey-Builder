@@ -40,19 +40,27 @@ import {
 import { getProgressState } from '@/features/survey-response/lib/public-survey-theme';
 import { applyLogicRequirements, isCompletionDisabledForAnswers } from '@/features/survey-response/lib/question-visibility';
 import {
-  buildSurveyPages,
-  clampToPath,
   computeNavigationPath,
+  computeQuestionPath,
   getActiveQuestions,
   getPathAnswers,
-  getPathProgress,
-  getPreviousPage,
+  getPreviousQuestion,
+  getQuestionProgress,
   getSubmittableAnswers,
-  resolveNextPage,
+  resolveNextQuestion,
   DEFAULT_TERMINATION_MESSAGE,
   DEFAULT_TERMINATION_TITLE,
   type TerminationInfo,
 } from '@/features/survey-response/lib/survey-flow';
+import { RespondentIdentityStep } from '@/features/survey-response/components/RespondentIdentityStep';
+import {
+  getRespondentIdentityConfig,
+  validateRespondentEmail,
+  validateRespondentName,
+} from '@/features/survey-response/lib/respondent-identity';
+import { getOrCreateDeviceToken } from '@/features/survey-response/lib/device-token';
+import { getSafeHttpUrl } from '@/lib/safe-url';
+import { validateRequiredAnswer } from '@/lib/answer-values';
 import { applyRandomization, usesRandomization } from '@/features/survey-response/lib/randomization';
 import { SurveyResultPage } from '@/features/survey-response/components/SurveyResultPage';
 import {
@@ -76,7 +84,7 @@ interface PublicSurveyProps {
 }
 
 // Define enum for survey flow states
-type SurveyFlowState = 'welcome' | 'permissions' | 'questions' | 'thankYou' | 'terminated';
+type SurveyFlowState = 'welcome' | 'permissions' | 'identityName' | 'identityEmail' | 'questions' | 'thankYou' | 'terminated';
 
 const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const { code: publicCode } = useParams<{ code: string }>();
@@ -124,6 +132,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const [passwordError, setPasswordError] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
+  const [currentQuestionId, setCurrentQuestionId] = useState<string | null>(null);
+  const [respondentName, setRespondentName] = useState('');
+  const [respondentEmail, setRespondentEmail] = useState('');
+  const [identityError, setIdentityError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [skippedQuestionIds, setSkippedQuestionIds] = useState<string[]>([]);
   const restoredRef = useRef(false);
   const formStartSentRef = useRef(false);
   // Preview has no response session; use a per-load seed so randomization can still be previewed.
@@ -180,6 +194,11 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       case 'RESPONSE_LIMIT_REACHED':
         showResult({ outcome: 'over_quota' });
         return true;
+      case 'DUPLICATE_SUBMISSION':
+        toast.error('Already submitted', {
+          description: details.message || 'A response from this device or email has already been recorded.',
+        });
+        return true;
       case 'FORM_CLOSED':
         showResult({ outcome: 'closed', title: details.title, message: details.description });
         return true;
@@ -195,17 +214,31 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     }
   };
 
-  const handleStartSurvey = () => {
+  const identityConfig = getRespondentIdentityConfig(survey?.settings);
+
+  const continueAfterWelcome = () => {
     if (recordingEnabled && !permissions) {
       setFlowState('permissions');
-    } else {
-      setFlowState('questions');
+      return;
     }
+    if (identityConfig.enabled) {
+      setFlowState('identityName');
+      return;
+    }
+    setFlowState('questions');
+  };
+
+  const handleStartSurvey = () => {
+    continueAfterWelcome();
   };
 
   const handlePermissionGranted = (grantedPermissions: { audio: boolean; video: boolean }) => {
     debugLog('Recording permissions granted:', grantedPermissions);
-    setFlowState('questions');
+    if (identityConfig.enabled) {
+      setFlowState('identityName');
+    } else {
+      setFlowState('questions');
+    }
   };
 
   const handlePermissionDeclined = () => {
@@ -219,8 +252,9 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         title: 'Recording required',
         message: 'This survey requires recording permissions to participate. Thank you for your understanding.',
       });
+    } else if (identityConfig.enabled) {
+      setFlowState('identityName');
     } else {
-      // If recording is optional, continue to survey
       setFlowState('questions');
     }
   };
@@ -280,7 +314,6 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         return;
       }
 
-      // Enter-key submits on a page that is not the last one behave like "Next".
       if (!isLastPage) {
         await handleNext();
         return;
@@ -291,29 +324,18 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         return;
       }
 
-      // Only questions the respondent actually went through (visible, on the path) can block submission.
-      const visibleQuestions = getActiveQuestions(allQuestions, navigation);
+      if (!validateCurrentQuestion()) {
+        return;
+      }
+
+      const visibleQuestions = getActiveQuestions(allQuestions, {
+        ...navigation,
+        questionPath,
+      }).filter((question) => !skippedQuestionIds.includes(question.id) || question.isRequired);
       const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, allQuestions, answers), answers);
       if (validationError) {
-        const invalidQuestion = visibleQuestions.find((question) => question.id === validationError.questionId);
-        const questionLabel = invalidQuestion?.text?.trim();
-        toast.error('Please complete required questions', {
-          description: questionLabel
-            ? `${questionLabel} — ${validationError.message}`
-            : validationError.message,
-        });
-
-        // The invalid question may sit on an earlier page; jump there so the respondent can fix it.
-        const invalidPageIndex = pages.findIndex((page) => (
-          page.questionIds.includes(validationError.questionId)
-        ));
-        if (invalidPageIndex >= 0 && invalidPageIndex !== activePage) {
-          setPageIndex(invalidPageIndex);
-        }
-        window.setTimeout(() => {
-          const target = document.getElementById(`question-${validationError.questionId}`);
-          target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 50);
+        setCurrentQuestionId(validationError.questionId);
+        setFieldError(validationError.message);
         return;
       }
       
@@ -327,7 +349,13 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       }
 
       // Transform answers from Record to Answer[] format
-      const submittableAnswers = getSubmittableAnswers(allQuestions, answers, navigation);
+      const submittableAnswers = getSubmittableAnswers(allQuestions, answers, {
+        ...navigation,
+        questionPath,
+      });
+      skippedQuestionIds.forEach((questionId) => {
+        delete submittableAnswers[questionId];
+      });
       const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
         questionId,
         value
@@ -348,9 +376,14 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         responseId: responseId || undefined,
         sessionToken: sessionToken || undefined,
         publicCode,
+        participantEmail: respondentEmail.trim() || undefined,
         metadata: {
           submitTime: new Date().toISOString(),
           userAgent: navigator.userAgent,
+          respondentName: respondentName.trim() || undefined,
+          respondentEmail: respondentEmail.trim() || undefined,
+          deviceToken: getOrCreateDeviceToken(),
+          skippedQuestionIds,
           ...(Object.keys(npsMetadata).length > 0 ? { nps: npsMetadata } : {}),
           ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
           ...buildHiddenFieldMetadata(
@@ -406,24 +439,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     }
   };
 
-  // Check if welcome page should be shown - show if ANY welcome field has content
-  const hasWelcomeContent = survey && (
-    survey.welcomeTitle?.trim() || 
-    survey.welcomeMessage?.trim() || 
-    survey.welcomeInstructions?.trim() || 
-    survey.welcomeButtonText?.trim()
-  );
-
-  // If there's no welcome content, skip directly to permissions or questions
-  React.useEffect(() => {
-    if (survey && !hasWelcomeContent && flowState === 'welcome') {
-      if (recordingEnabled && !permissions) {
-        setFlowState('permissions');
-      } else {
-        setFlowState('questions');
-      }
-    }
-  }, [survey, hasWelcomeContent, flowState, recordingEnabled, permissions]);
+  // Always show a welcome screen so the respondent journey starts with Welcome → Name → Email.
+  const hasWelcomeContent = Boolean(survey);
 
   const allQuestions = useMemo(() => survey?.questions || [], [survey?.questions]);
 
@@ -432,8 +449,15 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     () => computeNavigationPath(allQuestions, answers),
     [allQuestions, answers],
   );
-  const { path, pages, visibility } = navigation;
-  const activePage = clampToPath(path, pageIndex);
+  const questionNavigation = useMemo(
+    () => computeQuestionPath(allQuestions, answers),
+    [allQuestions, answers],
+  );
+  const { visibility } = navigation;
+  const questionPath = questionNavigation.path;
+  const activeQuestionId = currentQuestionId && questionPath.includes(currentQuestionId)
+    ? currentQuestionId
+    : (questionPath[0] ?? null);
 
   // Seeded, per-respondent randomization of option / question order.
   const randomizationSeed = responseId || (isPreviewMode || sessionError ? previewSeedRef.current : null);
@@ -442,7 +466,6 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     () => applyRandomization(allQuestions, randomizationSeed),
     [allQuestions, randomizationSeed],
   );
-  const displayPages = useMemo(() => buildSurveyPages(displayQuestions), [displayQuestions]);
 
   const isRenderableQuestion = (question: (typeof allQuestions)[number]) => (
     !isSystemFieldBlock(question)
@@ -451,15 +474,17 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   );
 
   const currentPageQuestions = useMemo(() => {
+    if (!activeQuestionId) return [];
     const byId = new Map(displayQuestions.map((question) => [question.id, question]));
-    return (displayPages[activePage]?.questionIds || [])
+    const accompanying = questionNavigation.accompanying.get(activeQuestionId) || [];
+    return [...accompanying, activeQuestionId]
       .map((id) => byId.get(id))
       .filter((question): question is (typeof allQuestions)[number] => Boolean(question))
       .filter((question) => (
         !isSystemFieldBlock(question)
         && visibility.get(question.id) !== false
       ));
-  }, [activePage, displayPages, displayQuestions, visibility]);
+  }, [activeQuestionId, displayQuestions, questionNavigation.accompanying, visibility]);
 
   // "Reached by N respondents" in the analytics needs a question id per event, so report every
   // block the respondent is actually shown (once per session), including blocks revealed by logic.
@@ -479,10 +504,10 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         sessionId,
         eventType: 'question_reached',
         questionId: question.id,
-        pageIndex: activePage,
+        pageIndex: navigation.pages.findIndex((page) => page.questionIds.includes(question.id)),
       });
     }
-  }, [activePage, currentPageQuestions, flowState, isPreviewMode, publicCode]);
+  }, [activeQuestionId, currentPageQuestions, flowState, isPreviewMode, navigation.pages, publicCode]);
 
   // Answers that count for rules: visible questions on pages the respondent has been through.
   const pathAnswers = useMemo(
@@ -491,32 +516,26 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   );
 
   const nextStep = useMemo(
-    () => resolveNextPage(allQuestions, answers, activePage),
-    [activePage, allQuestions, answers],
+    () => (activeQuestionId
+      ? resolveNextQuestion(allQuestions, answers, activeQuestionId)
+      : { type: 'end' as const }),
+    [activeQuestionId, allQuestions, answers],
   );
-  const hasLaterRenderablePage = useMemo(
-    () => pages.some((page) => page.index > activePage && page.questionIds.some((id) => {
-      const question = allQuestions.find((candidate) => candidate.id === id);
-      return Boolean(question) && !isSystemFieldBlock(question!) && visibility.get(id) !== false;
-    })),
-    [activePage, allQuestions, pages, visibility],
-  );
-  // Final page of the path: Submit. A termination rule on the last page also reads "Submit".
-  const isLastPage = nextStep.type === 'end' || (nextStep.type === 'terminate' && !hasLaterRenderablePage);
+  const isLastPage = nextStep.type === 'end' || nextStep.type === 'terminate';
+  const currentQuestion = currentPageQuestions.find((question) => question.id === activeQuestionId) ?? null;
+  const canSkipCurrent = Boolean(currentQuestion && !currentQuestion.isRequired);
 
-  // Global serials across the pages the respondent goes through, in display order.
   const questionSerialMap = useMemo(() => {
     const byId = new Map(displayQuestions.map((question) => [question.id, question]));
-    const ordered = path.flatMap((index) => (displayPages[index]?.questionIds || [])
+    const ordered = questionPath
       .map((id) => byId.get(id))
       .filter((question): question is (typeof allQuestions)[number] => Boolean(question))
-      .filter(isRenderableQuestion));
+      .filter(isRenderableQuestion);
     return buildQuestionSerialMap(ordered);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayPages, displayQuestions, path, visibility]);
+  }, [displayQuestions, questionPath, visibility]);
 
-  const pathProgress = getPathProgress(path, activePage);
-  // True when the page opens with a title / heading block, which then sits directly under the progress bar.
+  const pathProgress = getQuestionProgress(questionPath, activeQuestionId || '');
   const startsWithSectionTitle = useMemo(() => {
     const first = currentPageQuestions.find((question) => question.isVisible !== false);
     return Boolean(first && first.type === 'content'
@@ -527,6 +546,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     () => getProgressState(survey?.appearance, {
       currentPage: pathProgress.currentStep,
       totalPages: pathProgress.totalSteps,
+      unit: 'question',
     }),
     [pathProgress.currentStep, pathProgress.totalSteps, survey?.appearance],
   );
@@ -576,10 +596,20 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    const hasProgress = (typeof restoredDraft.pageIndex === 'number' && restoredDraft.pageIndex > 0)
-      || Object.keys(restoredDraft.answers || {}).length > 0;
+    const hasProgress = Boolean(restoredDraft.currentQuestionId)
+      || (typeof restoredDraft.pageIndex === 'number' && restoredDraft.pageIndex > 0)
+      || Object.keys(restoredDraft.answers || {}).length > 0
+      || Boolean(restoredDraft.respondentName || restoredDraft.respondentEmail);
     if (typeof restoredDraft.pageIndex === 'number') {
       setPageIndex(restoredDraft.pageIndex);
+    }
+    if (restoredDraft.currentQuestionId) {
+      setCurrentQuestionId(restoredDraft.currentQuestionId);
+    }
+    if (restoredDraft.respondentName) setRespondentName(restoredDraft.respondentName);
+    if (restoredDraft.respondentEmail) setRespondentEmail(restoredDraft.respondentEmail);
+    if (Array.isArray(restoredDraft.skippedQuestionIds)) {
+      setSkippedQuestionIds(restoredDraft.skippedQuestionIds);
     }
     if (hasProgress && !(recordingEnabled && !permissions)) {
       setFlowState('questions');
@@ -590,10 +620,16 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   // Remember the current page. Skipped until the restore above has run so it cannot overwrite the saved page with 0.
   useEffect(() => {
     if (flowState === 'questions' && !isPreviewMode && responseId && (restoredRef.current || !restoredDraft)) {
-      updateStoredDraft({ pageIndex: activePage });
+      updateStoredDraft({
+        pageIndex,
+        currentQuestionId: activeQuestionId || undefined,
+        respondentName,
+        respondentEmail,
+        skippedQuestionIds,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePage, flowState, responseId]);
+  }, [activeQuestionId, flowState, pageIndex, respondentEmail, respondentName, responseId, skippedQuestionIds]);
 
   const goToTermination = async (info: Pick<TerminationInfo, 'title' | 'message' | 'outcome' | 'questionId' | 'actionId' | 'pageIndex'>) => {
     if (!survey) return;
@@ -611,10 +647,15 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         responseId: responseId || undefined,
         sessionToken: sessionToken || undefined,
         publicCode,
+        participantEmail: respondentEmail.trim() || undefined,
         submissionMode: 'terminated',
         metadata: {
           submitTime: new Date().toISOString(),
           userAgent: navigator.userAgent,
+          respondentName: respondentName.trim() || undefined,
+          respondentEmail: respondentEmail.trim() || undefined,
+          deviceToken: getOrCreateDeviceToken(),
+          skippedQuestionIds,
           termination: {
             questionId: info.questionId,
             actionId: info.actionId,
@@ -646,24 +687,34 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       });
     }
 
-    showResult({ outcome: info.outcome, title: info.title, message: info.message });
+    const terminationRedirect = getSafeHttpUrl(survey.settings?.completion?.terminationRedirectUrl);
+    if (terminationRedirect && !isPreviewMode) {
+      window.location.assign(terminationRedirect);
+      return;
+    }
+
+    showResult({
+      outcome: info.outcome,
+      title: info.title || survey.settings?.completion?.terminationTitle,
+      message: info.message || survey.settings?.completion?.terminationMessage,
+    });
+  };
+
+  const validateCurrentQuestion = (): boolean => {
+    if (!currentQuestion) return true;
+    const requiredQuestions = applyLogicRequirements([currentQuestion], allQuestions, answers);
+    const message = getFirstValidationError(requiredQuestions, answers)?.message
+      || validateRequiredAnswer(requiredQuestions[0], answers[currentQuestion.id]);
+    if (message) {
+      setFieldError(message);
+      return false;
+    }
+    setFieldError(null);
+    return true;
   };
 
   const handleNext = async () => {
-    // Validate only what the respondent can currently see before moving on.
-    const validationError = getFirstValidationError(applyLogicRequirements(currentPageQuestions, allQuestions, answers), answers);
-    if (validationError) {
-      const invalidQuestion = currentPageQuestions.find((question) => question.id === validationError.questionId);
-      const questionLabel = invalidQuestion?.text?.trim();
-      toast.error('Please fix this page before continuing', {
-        description: questionLabel
-          ? `${questionLabel} — ${validationError.message}`
-          : validationError.message,
-      });
-      window.setTimeout(() => {
-        document.getElementById(`question-${validationError.questionId}`)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 50);
+    if (!validateCurrentQuestion()) {
       return;
     }
 
@@ -682,24 +733,47 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    if (nextStep.type === 'page') {
-      if (publicCode) {
-        void trackSurveyInsight(publicCode, {
-          sessionId: getOrCreateInsightsSessionId(publicCode),
-          eventType: 'question_reached',
-          pageIndex: nextStep.pageIndex,
-        });
-      }
-      setPageIndex(nextStep.pageIndex);
+    if (nextStep.type === 'question') {
+      setCurrentQuestionId(nextStep.questionId);
+      setFieldError(null);
+      window.scrollTo?.({ top: 0 });
+    }
+  };
+
+  const handleSkip = async () => {
+    if (!currentQuestion || currentQuestion.isRequired) {
+      return;
+    }
+    handleAnswerChange(currentQuestion.id, '');
+    setSkippedQuestionIds((current) => (
+      current.includes(currentQuestion.id) ? current : [...current, currentQuestion.id]
+    ));
+    setFieldError(null);
+    const next = resolveNextQuestion(
+      allQuestions,
+      { ...answers, [currentQuestion.id]: '' },
+      currentQuestion.id,
+    );
+    if (next.type === 'terminate') {
+      await goToTermination(next.termination);
+      return;
+    }
+    if (next.type === 'question') {
+      setCurrentQuestionId(next.questionId);
       window.scrollTo?.({ top: 0 });
     }
   };
 
   const handlePrevious = () => {
-    const previous = getPreviousPage(path, activePage);
-    if (previous !== null) {
-      setPageIndex(previous);
+    const previous = activeQuestionId ? getPreviousQuestion(questionPath, activeQuestionId) : null;
+    if (previous) {
+      setCurrentQuestionId(previous);
+      setFieldError(null);
       window.scrollTo?.({ top: 0 });
+      return;
+    }
+    if (identityConfig.enabled) {
+      setFlowState('identityEmail');
     }
   };
 
@@ -848,12 +922,65 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         {/* Welcome page - only show if there's welcome content */}
         {flowState === 'welcome' && hasWelcomeContent && (
           <WelcomePage
-            welcomeTitle={survey.welcomeTitle || ''}
-            welcomeMessage={survey.welcomeMessage || ''}
+            welcomeTitle={survey.welcomeTitle || survey.title || 'Welcome'}
+            welcomeMessage={survey.welcomeMessage || survey.description || ''}
             welcomeInstructions={survey.welcomeInstructions || ''}
-            welcomeButtonText={survey.welcomeButtonText || ''}
+            welcomeButtonText={survey.welcomeButtonText || 'Start'}
             onStart={handleStartSurvey}
           />
+        )}
+
+        {(flowState === 'identityName' || flowState === 'identityEmail') && (
+          <>
+            {progressState && progressState.position !== 'bottom' ? (
+              <PublicSurveyProgressBar
+                progressState={{
+                  ...progressState,
+                  summaryLabel: flowState === 'identityName' ? 'Your details' : 'Your details',
+                }}
+                className="mb-8"
+              />
+            ) : null}
+            <RespondentIdentityStep
+              field={flowState === 'identityName' ? 'name' : 'email'}
+              value={flowState === 'identityName' ? respondentName : respondentEmail}
+              error={identityError}
+              required={flowState === 'identityName' ? identityConfig.nameRequired : identityConfig.emailRequired}
+              onChange={(value) => {
+                setIdentityError(null);
+                if (flowState === 'identityName') setRespondentName(value);
+                else setRespondentEmail(value);
+              }}
+              onPrevious={flowState === 'identityEmail'
+                ? () => {
+                  setIdentityError(null);
+                  setFlowState('identityName');
+                }
+                : () => {
+                  setIdentityError(null);
+                  setFlowState('welcome');
+                }}
+              onNext={() => {
+                if (flowState === 'identityName') {
+                  const error = validateRespondentName(respondentName, identityConfig.nameRequired);
+                  if (error) {
+                    setIdentityError(error);
+                    return;
+                  }
+                  setIdentityError(null);
+                  setFlowState('identityEmail');
+                  return;
+                }
+                const error = validateRespondentEmail(respondentEmail, identityConfig.emailRequired);
+                if (error) {
+                  setIdentityError(error);
+                  return;
+                }
+                setIdentityError(null);
+                setFlowState('questions');
+              }}
+            />
+          </>
         )}
 
         {/* Recording Permission Dialog */}
@@ -921,7 +1048,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-8">
+            <form onSubmit={handleSubmit} className="space-y-8" noValidate>
               {sessionError && (
                 <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
                   {sessionError.message}
@@ -940,15 +1067,22 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                   question={question}
                   index={questionSerialMap.get(question.id) ?? null}
                   answers={answers}
-                  onAnswerChange={handleAnswerChange}
+                  onAnswerChange={(questionId, value) => {
+                    handleAnswerChange(questionId, value);
+                    if (questionId === activeQuestionId) {
+                      setFieldError(null);
+                      setSkippedQuestionIds((current) => current.filter((id) => id !== questionId));
+                    }
+                  }}
                   responseId={responseId}
+                  error={question.id === activeQuestionId ? fieldError : null}
                 />
               ))}
 
               <div className="space-y-4 pt-4">
                 {/* Navigation: Previous on the left, Next / Submit on the right. */}
                 <div className="flex items-center justify-between gap-3" data-testid="survey-navigation">
-                  {getPreviousPage(path, activePage) !== null ? (
+                  {(activeQuestionId && getPreviousQuestion(questionPath, activeQuestionId)) || identityConfig.enabled ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -960,6 +1094,12 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                     <span aria-hidden="true" />
                   )}
 
+                  <div className="flex items-center gap-2">
+                  {canSkipCurrent ? (
+                    <Button key="skip-question" type="button" variant="ghost" onClick={() => { void handleSkip(); }}>
+                      Skip
+                    </Button>
+                  ) : null}
                   {!isLastPage ? (
                     <Button key="next-page" type="button" onClick={handleNext}>
                       Next
@@ -992,6 +1132,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                       )}
                     </Button>
                   )}
+                  </div>
                 </div>
 
                 {progressState?.position === 'bottom' ? (

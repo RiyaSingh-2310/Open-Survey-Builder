@@ -80,6 +80,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
 }) => {
   const tableResponses = submissionResponses || responses;
   const terminatedCount = tableResponses.filter((response) => response.status === 'terminated').length;
+  const incompleteCount = tableResponses.filter((response) => response.status === 'partial').length;
   const [filteredParticipant, setFilteredParticipant] = useState<{ id: string; email: string } | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingDeletion, setPendingDeletion] = useState<{ id: string; email: string } | null>(null);
@@ -226,6 +227,7 @@ const AnswersTab: React.FC<AnswersTabProps> = ({
             <SummaryCard
               responses={responses}
               terminatedCount={terminatedCount}
+              incompleteCount={incompleteCount}
               onExportCSV={exportToCSV}
               onExport={onExport ? (format) => { void onExport(format); } : undefined}
               isExporting={isExporting}

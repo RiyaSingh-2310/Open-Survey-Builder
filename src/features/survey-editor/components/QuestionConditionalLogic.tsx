@@ -663,9 +663,67 @@ const QuestionConditionalLogic: React.FC<QuestionConditionalLogicProps> = ({
   const hasFlowAction = (logic?.actions ?? []).some((a) => (
     a.type === 'jump_to_page' || a.type === 'jump_to_block' || a.type === 'terminate_survey'
   ));
+  const supportsOptionJumps = question.type === 'multipleChoice';
+  const currentIndex = questions.findIndex((candidate) => candidate.id === question.id);
+  const laterQuestions = questions.filter((candidate, index) => (
+    index > currentIndex
+    && candidate.type !== 'content'
+    && !isPageBreakBlock(candidate)
+  ));
+
+  const updateOptionJump = (optionId: string, targetId: string) => {
+    onQuestionChange({
+      ...question,
+      options: (question.options || []).map((option) => (
+        option.id === optionId
+          ? { ...option, jumpToQuestionId: targetId || undefined }
+          : option
+      )),
+    });
+  };
 
   return (
     <div className="space-y-8">
+      {supportsOptionJumps && (question.options || []).length > 0 && (
+        <div className="space-y-2.5" data-testid="option-jump-settings">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+            Jump by answer
+          </div>
+          <p className="px-1 text-[11px] text-muted-foreground">
+            Send each answer to a later question. Other branches stay hidden until the paths meet again.
+          </p>
+          {(question.options || []).map((option) => (
+            <div key={option.id} className="grid gap-2 rounded-2xl border border-border/60 bg-muted/10 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center">
+              <span className="truncate text-sm text-foreground/80">{option.text || option.id}</span>
+              <Select
+                value={option.jumpToQuestionId || '__next__'}
+                onValueChange={(value) => updateOptionJump(option.id, value === '__next__' ? '' : value)}
+              >
+                <SelectTrigger
+                  aria-label={`Jump destination for ${option.text || option.id}`}
+                  className="h-9 rounded-xl border-border/70 bg-background text-xs shadow-none"
+                >
+                  <SelectValue placeholder="Continue to next question" />
+                </SelectTrigger>
+                <SelectContent
+                  {...getQuestionSettingsPortalProps()}
+                  className="rounded-2xl border-border/70 p-1.5 max-h-64"
+                >
+                  <SelectItem value="__next__" className="rounded-xl text-xs">
+                    Continue to next question
+                  </SelectItem>
+                  {laterQuestions.map((candidate) => (
+                    <SelectItem key={candidate.id} value={candidate.id} className="rounded-xl text-xs">
+                      {candidate.text || candidate.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* ── Conditions ── */}
       <div className="space-y-2.5">
         <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
@@ -836,8 +894,8 @@ const QuestionConditionalLogic: React.FC<QuestionConditionalLogicProps> = ({
 
         {hasFlowAction && (
           <p className="px-1 text-[11px] text-muted-foreground" data-testid="logic-trigger-hint">
-            Skip and terminate rules are checked when the respondent leaves page {triggerPage + 1}
-            {' '}(the page of the latest question used in the conditions).
+            Skip and terminate rules are checked when the respondent leaves this question
+            {hasConditions ? ', using the latest question referenced in the conditions' : ''}.
           </p>
         )}
       </div>

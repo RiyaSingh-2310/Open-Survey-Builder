@@ -112,6 +112,11 @@ export function dbSurveyResponseToSurveyResponse(dbResponse: DbSurveyResponse): 
     })) : [],
     submittedAt: getValue<string | null>(responseRecord, 'submittedAt', 'submitted_at') || "",
     participantId: getValue<string | null>(responseRecord, 'participantId', 'participant_id') || undefined,
+    participantEmail: getValue<string | null>(responseRecord, 'participantEmail', 'participant_email') || null,
+    respondentName: getValue<string | null>(responseRecord, 'respondentName', 'respondent_name')
+      || (isRecord(dbResponse.metadata) && typeof (dbResponse.metadata as Record<string, unknown>).respondentName === 'string'
+        ? (dbResponse.metadata as Record<string, unknown>).respondentName as string
+        : null),
     metadata: (dbResponse.metadata as Record<string, unknown> | null) || undefined,
     status: normalizeResponseStatus(dbResponse.status),
   };

@@ -12,13 +12,14 @@ interface SummaryCardProps {
   responses: SurveyResponse[] | undefined;
   /** Screened-out (terminated) respondents. They are never part of `responses`. */
   terminatedCount?: number;
+  incompleteCount?: number;
   onExportCSV: () => void;
   /** When provided the CSV button becomes a menu with Excel / SPSS / respondent CSV as well. */
   onExport?: (format: ExportFormat) => void;
   isExporting?: boolean;
 }
 
-export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedCount = 0, onExportCSV, onExport, isExporting }) => {
+export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedCount = 0, incompleteCount = 0, onExportCSV, onExport, isExporting }) => {
   const totalResponses = responses?.length || 0;
   const lastResponseDate = getLastReceivedDate(responses) ?? 'No responses yet';
 
@@ -33,6 +34,11 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({ responses, terminatedC
           {terminatedCount > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="summary-terminated-count">
               <span className="font-semibold text-foreground">{terminatedCount}</span> screened out (terminated) &mdash; not included in the summary, NPS or CSV
+            </p>
+          )}
+          {incompleteCount > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="summary-incomplete-count">
+              <span className="font-semibold text-foreground">{incompleteCount}</span> incomplete
             </p>
           )}
         </div>

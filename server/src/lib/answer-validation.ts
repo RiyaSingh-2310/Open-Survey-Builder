@@ -184,12 +184,12 @@ const validateText = (question: Question, value: unknown): string | null => {
 
   switch (question.inputType) {
     case 'email':
-      return EMAIL_PATTERN.test(text) ? null : 'Enter a valid email address.';
+      return EMAIL_PATTERN.test(text) ? null : 'Please enter a valid email address.';
     case 'tel': {
       const digits = text.replace(/\D/g, '');
       return PHONE_ALLOWED_PATTERN.test(text) && digits.length >= 7 && digits.length <= 15
         ? null
-        : 'Enter a valid phone number (7–15 digits, optional +).';
+        : 'Please enter a valid phone number.';
     }
     case 'url':
       try {
@@ -295,10 +295,10 @@ export const checkFinalSubmission = (
   const walk = walkSurvey(survey, [...byQuestion.entries()].map(([questionId, value]) => ({ questionId, value })));
   const byId = new Map(walk.questions.map((question) => [asString(question.id), question]));
   const activeIds = new Set<string>();
-  walk.pageByQuestion.forEach((page, id) => {
+  walk.activeQuestionIds.forEach((id) => {
     const question = byId.get(id);
     if (!question || isPageBreak(question) || isSystemField(question) || question.type === 'content') return;
-    if (walk.activePages.has(page) && walk.visibility.get(id) !== false) activeIds.add(id);
+    if (walk.visibility.get(id) !== false) activeIds.add(id);
   });
 
   // 4. Keep only answers that belong to the walked path (system fields are kept as before).

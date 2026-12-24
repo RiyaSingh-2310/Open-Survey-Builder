@@ -179,11 +179,14 @@ export const buildResponseDataset = (
   }));
   add(newColumn(reserve('Respondent'), 'Respondent (email or participant id)', 'string', rowCount, {
     values: rows.map((response) => {
+      const name = response.respondentName
+        || (typeof response.metadata?.respondentName === 'string' ? response.metadata.respondentName : '');
       const email = response.participantEmail
+        || (typeof response.metadata?.respondentEmail === 'string' ? response.metadata.respondentEmail : '')
         || (typeof response.metadata?.email === 'string' ? response.metadata.email : '')
         || response.participantId
         || '';
-      return cleanText(email);
+      return cleanText([name, email].filter(Boolean).join(' · '));
     }),
   }));
 

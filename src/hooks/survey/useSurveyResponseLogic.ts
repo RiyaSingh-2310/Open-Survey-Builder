@@ -91,7 +91,13 @@ export const useSurveyResponseLogic = (
           headers: buildPublicFormAccessHeaders(
             publicCode ? getStoredPublicFormAccessToken(publicCode) : undefined,
           ),
-          body: JSON.stringify({}),
+          body: JSON.stringify({
+            metadata: {
+              deviceToken: typeof window !== 'undefined'
+                ? (window.localStorage.getItem('osb-device-token') || undefined)
+                : undefined,
+            },
+          }),
         }) as ResponseSessionPayload;
 
         if (!active) {

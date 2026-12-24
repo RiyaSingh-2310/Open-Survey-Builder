@@ -36,6 +36,17 @@ import {
 import { normalizeSurveyQuestions } from '../lib/question-normalization.js';
 import { findServerTermination } from '../lib/survey-flow.js';
 import { checkFinalSubmission, getAnswerValidationMode } from '../lib/answer-validation.js';
+import { validateSurveyLogicForPublish } from '../lib/logic-publish-validation.js';
+import {
+  getSubmissionRestriction,
+  hashDeviceToken,
+  hashEmailKey,
+  readDeviceToken,
+  readRespondentEmail,
+  readRespondentName,
+  validateRespondentIdentity,
+  validateSurveyRuntimeSettings,
+} from '../lib/respondent-runtime.js';
 import { assertFormAcceptsResponses, getFormClosedState } from '../lib/form-access.js';
 import { sendSurveyNotifications } from '../lib/survey-notifications.js';
 
@@ -455,6 +466,12 @@ export const createSurvey = async (req: Request, res: Response) => {
     const preparedSettings = Object.prototype.hasOwnProperty.call(parsed.data, 'settings')
       ? await prepareSurveySettingsForStorage(undefined, settings)
       : settings;
+    if (preparedSettings) {
+      const settingsError = validateSurveyRuntimeSettings(preparedSettings);
+      if (settingsError) {
+        return res.status(400).json({ message: settingsError, code: 'INVALID_SETTINGS' });
+      }
+    }
 
     const normalizedQuestions = normalizeSurveyQuestions(questions || []);
 
@@ -551,6 +568,26 @@ export const updateSurvey = async (req: Request, res: Response) => {
     const preparedSettings = Object.prototype.hasOwnProperty.call(parsed.data, 'settings')
       ? await prepareSurveySettingsForStorage(survey.settings, settings)
       : undefined;
+    if (preparedSettings) {
+      const settingsError = validateSurveyRuntimeSettings(preparedSettings);
+      if (settingsError) {
+        return res.status(400).json({ message: settingsError, code: 'INVALID_SETTINGS' });
+      }
+    }
+    const publishing = parsed.data.isPublished === true || (parsed.data.isPublished !== false && survey.isPublished);
+    if (publishing) {
+      const questionsForPublish = Object.prototype.hasOwnProperty.call(parsed.data, 'questions')
+        ? normalizeSurveyQuestions(questions || [])
+        : survey.questions;
+      const logicIssues = validateSurveyLogicForPublish(questionsForPublish);
+      if (logicIssues.length > 0) {
+        return res.status(400).json({
+          message: logicIssues[0],
+          code: 'INVALID_LOGIC',
+          issues: logicIssues,
+        });
+      }
+    }
     const updates: Prisma.SurveyUncheckedUpdateInput = {
       ...restUpdates,
       ...(Object.prototype.hasOwnProperty.call(parsed.data, 'questions')
@@ -781,6 +818,97 @@ const sendAnswerRejection = (res: Response, check: ReturnType<typeof checkFinalS
   })
 );
 
+const duplicateMessage = (mode: 'device' | 'email') => (
+  mode === 'email'
+    ? 'A response from this email address has already been recorded for this survey.'
+    : 'A response from this device has already been recorded for this survey. Clearing browser storage may reset this check; it does not prove a unique person.'
+);
+
+const claimSubmissionRestriction = async (input: {
+  survey: { id: string; settings?: unknown };
+  responseId: string;
+  email: string | null;
+  deviceToken: string | null;
+}): Promise<{ ok: true } | { ok: false; message: string }> => {
+  const mode = getSubmissionRestriction(input.survey);
+  if (mode === 'multiple') return { ok: true };
+
+  const kind = mode;
+  const keyHash = mode === 'email'
+    ? (input.email ? hashEmailKey(input.email) : null)
+    : (input.deviceToken ? hashDeviceToken(input.survey.id, input.deviceToken) : null);
+
+  if (!keyHash) {
+    return {
+      ok: false,
+      message: mode === 'email'
+        ? 'An email address is required to submit this survey.'
+        : 'This survey could not verify the device token. Refresh and try again.',
+    };
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.surveyDuplicateKey.findUnique({
+        where: {
+          surveyId_kind_keyHash: {
+            surveyId: input.survey.id,
+            kind,
+            keyHash,
+          },
+        },
+      });
+      if (existing && existing.responseId !== input.responseId) {
+        throw Object.assign(new Error('duplicate'), { code: 'DUPLICATE_SUBMISSION' });
+      }
+
+      // Also catch responses recorded before this restriction was enabled.
+      const prior = mode === 'email'
+        ? await tx.surveyResponse.findFirst({
+          where: {
+            surveyId: input.survey.id,
+            deletedAt: null,
+            status: { in: ['submitted', 'terminated'] },
+            participantEmail: input.email,
+            id: { not: input.responseId },
+          },
+          select: { id: true },
+        })
+        : await tx.surveyResponse.findFirst({
+          where: {
+            surveyId: input.survey.id,
+            deletedAt: null,
+            status: { in: ['submitted', 'terminated'] },
+            deviceTokenHash: keyHash,
+            id: { not: input.responseId },
+          },
+          select: { id: true },
+        });
+      if (prior) {
+        throw Object.assign(new Error('duplicate'), { code: 'DUPLICATE_SUBMISSION' });
+      }
+
+      if (!existing) {
+        await tx.surveyDuplicateKey.create({
+          data: {
+            surveyId: input.survey.id,
+            kind,
+            keyHash,
+            responseId: input.responseId,
+          },
+        });
+      }
+    });
+    return { ok: true };
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === 'DUPLICATE_SUBMISSION' || code === 'P2002') {
+      return { ok: false, message: duplicateMessage(mode) };
+    }
+    throw error;
+  }
+};
+
 // Response Submission
 export const submitResponse = async (req: Request, res: Response) => {
   const {
@@ -789,8 +917,15 @@ export const submitResponse = async (req: Request, res: Response) => {
     answers,
     metadata,
     participantEmail,
+    respondentName,
     submissionMode,
   } = req.body;
+  const respondentNameValue = readRespondentName({ respondentName, participantEmail }, metadata);
+  const respondentEmailValue = readRespondentEmail({ respondentName, participantEmail }, metadata);
+  const deviceTokenValue = readDeviceToken(metadata);
+  const deviceTokenHash = typeof surveyId === 'string' && deviceTokenValue
+    ? hashDeviceToken(surveyId, deviceTokenValue)
+    : null;
   const participantId = req.user?.id;
   const effectiveResponseToken = getResponseSessionTokenFromRequest(req);
 
@@ -862,6 +997,19 @@ export const submitResponse = async (req: Request, res: Response) => {
           code: accessDenial.code,
           title: accessDenial.title,
           description: accessDenial.description,
+        });
+      }
+    }
+
+    if (!isPartialSubmission) {
+      const identityError = validateRespondentIdentity(survey, respondentNameValue, respondentEmailValue);
+      if (identityError) {
+        return res.status(422).json({ message: identityError, code: 'VALIDATION_FAILED' });
+      }
+      if (getSubmissionRestriction(survey) === 'email' && !respondentEmailValue) {
+        return res.status(422).json({
+          message: 'Please enter your email address.',
+          code: 'VALIDATION_FAILED',
         });
       }
     }
@@ -938,12 +1086,23 @@ export const submitResponse = async (req: Request, res: Response) => {
       }
 
       if (matchedTermination && terminatedMetadata) {
+        const restriction = await claimSubmissionRestriction({
+          survey,
+          responseId: responseId as string,
+          email: respondentEmailValue,
+          deviceToken: deviceTokenValue,
+        });
+        if (!restriction.ok) {
+          return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
+        }
         const terminatedResponse = await prisma.surveyResponse.update({
           where: { id: responseId as string },
           data: {
             answers: toInputJsonValue(answers || []),
             metadata: toInputJsonValue(terminatedMetadata),
-            participantEmail,
+            participantEmail: respondentEmailValue,
+            respondentName: respondentNameValue,
+            deviceTokenHash,
             participantId: existingResponse.participantId ?? participantId,
             status: 'terminated',
           },
@@ -967,7 +1126,9 @@ export const submitResponse = async (req: Request, res: Response) => {
           data: {
             answers: toInputJsonValue(sanitizePartialSubmissionAnswers(survey, answers)),
             metadata: toInputJsonValue(metadata || {}),
-            participantEmail,
+            participantEmail: respondentEmailValue,
+            respondentName: respondentNameValue,
+            deviceTokenHash,
             participantId: existingResponse.participantId ?? participantId,
             status: 'partial',
           },
@@ -981,12 +1142,24 @@ export const submitResponse = async (req: Request, res: Response) => {
         return sendAnswerRejection(res, finalOutcome.rejection);
       }
 
+      const restriction = await claimSubmissionRestriction({
+        survey,
+        responseId: responseId as string,
+        email: respondentEmailValue,
+        deviceToken: deviceTokenValue,
+      });
+      if (!restriction.ok) {
+        return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
+      }
+
       const updatedResponse = await prisma.surveyResponse.update({
         where: { id: responseId as string },
         data: {
           answers: toInputJsonValue(finalOutcome.answers),
           metadata: toInputJsonValue(metadata || {}),
-          participantEmail,
+          participantEmail: respondentEmailValue,
+          respondentName: respondentNameValue,
+          deviceTokenHash,
           participantId: existingResponse.participantId ?? participantId,
           status: 'submitted',
           submittedAt: new Date(),
@@ -1010,7 +1183,9 @@ export const submitResponse = async (req: Request, res: Response) => {
           answers: toInputJsonValue(sanitizePartialSubmissionAnswers(survey, answers)),
           metadata: toInputJsonValue(metadata || {}),
           participantId,
-          participantEmail,
+          participantEmail: respondentEmailValue,
+          respondentName: respondentNameValue,
+          deviceTokenHash,
           status: 'partial',
         },
       });
@@ -1019,13 +1194,26 @@ export const submitResponse = async (req: Request, res: Response) => {
     }
 
     if (matchedTermination && terminatedMetadata) {
+      const createdId = randomBytes(16).toString('hex');
+      const restriction = await claimSubmissionRestriction({
+        survey,
+        responseId: createdId,
+        email: respondentEmailValue,
+        deviceToken: deviceTokenValue,
+      });
+      if (!restriction.ok) {
+        return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
+      }
       const terminatedResponse = await prisma.surveyResponse.create({
         data: {
+          id: createdId,
           surveyId,
           answers: toInputJsonValue(answers || []),
           metadata: toInputJsonValue(terminatedMetadata),
           participantId,
-          participantEmail,
+          participantEmail: respondentEmailValue,
+          respondentName: respondentNameValue,
+          deviceTokenHash,
           status: 'terminated',
         },
       });
@@ -1046,13 +1234,27 @@ export const submitResponse = async (req: Request, res: Response) => {
       return sendAnswerRejection(res, finalOutcome.rejection);
     }
 
+    const createdId = randomBytes(16).toString('hex');
+    const restriction = await claimSubmissionRestriction({
+      survey,
+      responseId: createdId,
+      email: respondentEmailValue,
+      deviceToken: deviceTokenValue,
+    });
+    if (!restriction.ok) {
+      return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
+    }
+
     const response = await prisma.surveyResponse.create({
       data: {
+        id: createdId,
         surveyId,
         answers: toInputJsonValue(finalOutcome.answers),
         metadata: toInputJsonValue(metadata || {}),
         participantId,
-        participantEmail,
+        participantEmail: respondentEmailValue,
+        respondentName: respondentNameValue,
+        deviceTokenHash,
         status: 'submitted',
       },
     });
@@ -1095,9 +1297,13 @@ export const getSurveyResponses = async (req: Request, res: Response) => {
         deletedAt: null,
         // Terminated respondents (ended by a termination rule) are opt-in so existing consumers
         // such as response counts keep seeing completed submissions only.
-        status: req.query.includeTerminated === 'true'
-          ? { in: ['submitted', 'terminated'] }
-          : 'submitted',
+        status: req.query.includePartial === 'true' && req.query.includeTerminated === 'true'
+          ? { in: ['submitted', 'terminated', 'partial'] }
+          : req.query.includeTerminated === 'true'
+            ? { in: ['submitted', 'terminated'] }
+            : req.query.includePartial === 'true'
+              ? { in: ['submitted', 'partial'] }
+              : 'submitted',
       },
       orderBy: { submittedAt: 'desc' },
     });

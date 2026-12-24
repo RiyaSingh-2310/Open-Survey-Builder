@@ -10,7 +10,9 @@ import type { SurveyResponse } from '@/types/survey';
  *                 and flagged with a badge)
  */
 export const getCompletedResponses = (responses: SurveyResponse[] | undefined): SurveyResponse[] =>
-  (responses || []).filter((response) => response.status !== 'draft' && response.status !== 'terminated');
+  (responses || []).filter((response) => (
+    response.status !== 'draft' && response.status !== 'terminated' && response.status !== 'partial'
+  ));
 
 export const getSubmissionRows = (responses: SurveyResponse[] | undefined): SurveyResponse[] =>
   (responses || []).filter((response) => response.status !== 'draft');

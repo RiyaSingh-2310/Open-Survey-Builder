@@ -17,6 +17,7 @@ type SubmitResponseInput = {
   sessionToken?: string;
   publicCode?: string;
   submissionMode?: 'partial' | 'final' | 'terminated';
+  respondentName?: string;
 };
 
 export function useSubmitResponse() {
@@ -32,6 +33,7 @@ export function useSubmitResponse() {
       sessionToken,
       publicCode,
       submissionMode,
+      respondentName,
     }: SubmitResponseInput) => {
       try {
         return await apiFetch('/surveys/respond', {
@@ -49,6 +51,7 @@ export function useSubmitResponse() {
             answers,
             metadata: metadata || {},
             participantEmail,
+            respondentName,
             submissionMode,
           }),
         });

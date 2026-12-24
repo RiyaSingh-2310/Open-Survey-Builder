@@ -23,6 +23,15 @@ describe('question-normalization', () => {
     expect(question.options[4].text).toBe('Strongly agree');
   });
 
+  it('keeps answer-option jump destinations when normalizing', () => {
+    const options = normalizeQuestionOptions([
+      { id: 'python', text: 'Python', jumpToQuestionId: 'py1' },
+      { id: 'java', text: 'Java' },
+    ], 'option');
+    expect(options[0]).toMatchObject({ id: 'python', text: 'Python', jumpToQuestionId: 'py1' });
+    expect(options[1].jumpToQuestionId).toBeUndefined();
+  });
+
   it('normalizes string checkbox options into id/text objects', () => {
     const options = normalizeQuestionOptions(['X', 'Y', 'Z'], 'option');
     expect(options).toEqual([

@@ -27,9 +27,18 @@ export const SubmissionDetailSheet: React.FC<SubmissionDetailSheetProps> = ({
   }
 
   const email =
-    typeof submission.response.metadata?.email === 'string'
+    submission.response.participantEmail
+    || (typeof submission.response.metadata?.respondentEmail === 'string'
+      ? submission.response.metadata.respondentEmail
+      : null)
+    || (typeof submission.response.metadata?.email === 'string'
       ? submission.response.metadata.email
-      : null;
+      : null);
+  const respondentName =
+    submission.response.respondentName
+    || (typeof submission.response.metadata?.respondentName === 'string'
+      ? submission.response.metadata.respondentName
+      : null);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -86,7 +95,7 @@ export const SubmissionDetailSheet: React.FC<SubmissionDetailSheetProps> = ({
                       Respondent
                     </p>
                     <p className="mt-1 text-sm font-medium text-foreground">
-                      {email || submission.response.participantId || 'Anonymous'}
+                      {[respondentName, email].filter(Boolean).join(' · ') || submission.response.participantId || 'Anonymous'}
                     </p>
                   </div>
                 </div>

@@ -32,7 +32,7 @@ describe('text and number validation limits', () => {
   });
 
   it('validates email, phone and URL formats', () => {
-    expect(validateRequiredAnswer(textQuestion({ inputType: 'email' }), 'not-an-email')).toBe('Enter a valid email address.');
+    expect(validateRequiredAnswer(textQuestion({ inputType: 'email' }), 'not-an-email')).toBe('Please enter a valid email address.');
     expect(validateRequiredAnswer(textQuestion({ inputType: 'email' }), 'a@b.co')).toBeNull();
     expect(validateRequiredAnswer(textQuestion({ inputType: 'tel' }), 'abc')).toMatch(/valid phone/);
     expect(validateRequiredAnswer(textQuestion({ inputType: 'tel' }), '+1 (555) 010-9999')).toBeNull();

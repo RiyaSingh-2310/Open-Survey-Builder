@@ -78,6 +78,8 @@ export interface QuestionOption {
   value?: string;
   /** When the question randomizes its options this option keeps its position (e.g. "None of the above"). */
   fixed?: boolean;
+  /** Optional jump destination (question id) used when this option is selected. */
+  jumpToQuestionId?: string;
 }
 
 export interface ConditionalLogic {
@@ -361,10 +363,16 @@ export interface SurveySeo {
   allowIndexing?: boolean;
 }
 
+export type SubmissionRestrictionMode = 'multiple' | 'device' | 'email';
+
 export interface SurveySettings {
   locale?: string;
   completion?: {
     redirectUrl?: string;
+    /** External URL used after a termination / screen-out. Blank shows the termination page. */
+    terminationRedirectUrl?: string;
+    terminationTitle?: string;
+    terminationMessage?: string;
   };
   access?: {
     isClosed?: boolean;
@@ -384,11 +392,22 @@ export interface SurveySettings {
       uniqueFieldRef?: string;
       appliesTo?: 'submitted' | 'submitted_and_partial' | 'started';
     };
+    /**
+     * How repeat submissions are limited. Device checks use a stored token, not a fingerprint,
+     * and cannot prove a unique person.
+     */
+    submissionRestriction?: SubmissionRestrictionMode;
   };
   behavior?: {
     autoJumpSingleQuestionPages?: boolean;
     saveLocalDraft?: boolean;
     capturePartialSubmissions?: boolean;
+  };
+  respondentIdentity?: {
+    /** Collect name and email before the first survey question. Default true. */
+    enabled?: boolean;
+    nameRequired?: boolean;
+    emailRequired?: boolean;
   };
 }
 
@@ -562,6 +581,7 @@ export interface SurveyResponse {
   submittedAt: string;
   participantId?: string;
   participantEmail?: string | null;
+  respondentName?: string | null;
   metadata?: Record<string, unknown>;
   status?: 'draft' | 'submitted' | 'partial' | 'terminated';
 }

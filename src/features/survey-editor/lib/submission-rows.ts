@@ -87,11 +87,18 @@ export const buildSubmissionRows = (
 
       const preview = answers.slice(0, 3);
 
+      const respondentName =
+        response.respondentName
+        || (typeof response.metadata?.respondentName === 'string' ? response.metadata.respondentName : '');
+      const respondentEmail =
+        response.participantEmail
+        || (typeof response.metadata?.respondentEmail === 'string' && response.metadata.respondentEmail)
+        || (typeof response.metadata?.email === 'string' && response.metadata.email)
+        || '';
       const participantLabel =
-        response.participantEmail ||
-        (typeof response.metadata?.email === 'string' && response.metadata.email) ||
-        response.participantId ||
-        'Anonymous';
+        [respondentName, respondentEmail].filter(Boolean).join(' · ')
+        || response.participantId
+        || 'Anonymous';
 
       return {
         id: response.id,

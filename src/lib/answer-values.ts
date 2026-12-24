@@ -160,12 +160,12 @@ export const validateTextAnswer = (
 
   switch (question.inputType) {
     case 'email':
-      return EMAIL_PATTERN.test(text) ? null : 'Enter a valid email address.';
+      return EMAIL_PATTERN.test(text) ? null : 'Please enter a valid email address.';
     case 'tel': {
       const digits = text.replace(/\D/g, '');
       return PHONE_ALLOWED_PATTERN.test(text) && digits.length >= 7 && digits.length <= 15
         ? null
-        : 'Enter a valid phone number (7–15 digits, optional +).';
+        : 'Please enter a valid phone number.';
     }
     case 'url':
       try {
@@ -238,11 +238,26 @@ export const getAnswerAnalyticsValues = (
   }
 
   if (typeof value === 'string') {
+    const choiceLike = question.type === 'multipleChoice'
+      || question.type === 'checkboxes'
+      || question.type.startsWith('likert');
+    if (choiceLike) {
+      const option = question.options.find((candidate) => candidate.id === value || candidate.text === value);
+      const label = option?.text?.trim();
+      return [label || value];
+    }
     return [value];
   }
 
   if (Array.isArray(value)) {
-    return value;
+    const choiceLike = question.type === 'checkboxes';
+    if (choiceLike) {
+      return value.map((entry) => {
+        const option = question.options.find((candidate) => candidate.id === entry || candidate.text === entry);
+        return option?.text?.trim() || String(entry);
+      });
+    }
+    return value.map((entry) => String(entry));
   }
 
   if (isRankingAnswerValue(value)) {

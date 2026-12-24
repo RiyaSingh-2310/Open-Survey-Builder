@@ -74,6 +74,8 @@ export interface DbSurveyResponse {
   participantId?: string | null;
   participant_email?: string | null;
   participantEmail?: string | null;
+  respondent_name?: string | null;
+  respondentName?: string | null;
   deleted_at?: string | null;
   deletedAt?: string | null;
   metadata: Json | null;

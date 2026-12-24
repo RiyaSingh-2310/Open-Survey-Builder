@@ -130,9 +130,23 @@ export function processResponses(survey: Survey, responses: SurveyResponse[] | u
 
     debugLog(`Question ${question.id} answer counts:`, answerCounts);
 
-    // Only add to results if there are responses
-    if (Object.keys(answerCounts).length > 0) {
-      const processedAnswers = processAnswersForQuestion(question, answerCounts);
+    const skippedCount = responses.filter((response) => {
+      const skipped = response.metadata?.skippedQuestionIds;
+      return Array.isArray(skipped) && skipped.includes(question.id);
+    }).length;
+
+    // Only add to results if there are responses or recorded skips
+    if (Object.keys(answerCounts).length > 0 || skippedCount > 0) {
+      const processedAnswers = Object.keys(answerCounts).length > 0
+        ? calculatePercentages(processAnswersForQuestion(question, answerCounts))
+        : [];
+      if (skippedCount > 0) {
+        processedAnswers.push({
+          answer: 'Skipped',
+          count: skippedCount,
+          percentage: Math.round((skippedCount / responses.length) * 100),
+        });
+      }
       
       const npsFields = question.type === 'nps' ? buildNpsFields(question, responses) : {};
 
@@ -268,7 +282,8 @@ function processAnswersForQuestion(question: Question, answerCounts: Record<stri
     );
 
     return Object.entries(answerCounts).map(([answerId, count]) => {
-      const answerText = optionMap.get(answerId) || answerId;
+      const mapped = optionMap.get(answerId);
+      const answerText = (mapped && mapped.trim()) || (answerId && String(answerId).trim()) || '(Untitled option)';
       return {
         answer: answerText,
         count: count

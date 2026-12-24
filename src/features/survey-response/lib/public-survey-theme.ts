@@ -7,6 +7,7 @@ import { ensureSurveyFontsLoaded } from '@/features/survey-editor/lib/survey-fon
 export interface PublicSurveyProgressState {
   currentPage: number;
   totalPages: number;
+  unit?: 'page' | 'question';
 }
 
 export const getPublicSurveyThemeStyles = (appearance?: SurveyAppearance): CSSProperties => {
@@ -81,19 +82,26 @@ export const getProgressState = (
 ) => {
   const progressSettings = mergeSurveyAppearance(appearance).progressBar;
 
-  if (!progressSettings?.enabled || !progress || progress.totalPages <= 1) {
+  if (!progress || progress.totalPages < 1) {
+    return null;
+  }
+  if (progress.unit !== 'question' && (!progressSettings?.enabled || progress.totalPages <= 1)) {
+    return null;
+  }
+  if (progress.unit === 'question' && progressSettings?.enabled === false) {
     return null;
   }
 
   const currentPage = Math.max(1, Math.min(progress.currentPage, progress.totalPages));
   const value = Math.round((currentPage / progress.totalPages) * 100);
+  const unitLabel = progress.unit === 'question' ? 'Question' : 'Page';
 
   return {
-    position: progressSettings.position ?? 'top',
+    position: progressSettings?.position ?? 'top',
     currentPage,
     totalPages: progress.totalPages,
     value,
-    summaryLabel: `Page ${currentPage} of ${progress.totalPages}`,
+    summaryLabel: `${unitLabel} ${currentPage} of ${progress.totalPages}`,
     valueLabel: `${value}% complete`,
   };
 };

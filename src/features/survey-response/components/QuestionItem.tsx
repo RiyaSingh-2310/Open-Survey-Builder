@@ -14,6 +14,7 @@ interface QuestionItemProps {
   onAnswerChange: (questionId: string, value: AnswerValue) => void;
   responseId?: string;
   onRecordingComplete?: (questionId: string, recordingUrl: string) => void;
+  error?: string | null;
 }
 
 export const QuestionItem: React.FC<QuestionItemProps> = ({
@@ -22,7 +23,8 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   answers,
   onAnswerChange,
   responseId,
-  onRecordingComplete
+  onRecordingComplete,
+  error,
 }) => {
   const isContent = isContentBlock(question);
   const safeFigmaUrl = getSafeHttpUrl(question.figmaPrototypeUrl);
@@ -78,8 +80,19 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
           <QuestionRenderer 
             question={question} 
             answers={answers} 
-            onAnswerChange={onAnswerChange} 
+            onAnswerChange={onAnswerChange}
+            error={error}
           />
+          {error ? (
+            <p
+              id={`question-${question.id}-error`}
+              role="alert"
+              className="mt-2 text-sm text-destructive"
+              data-testid={`question-error-${question.id}`}
+            >
+              {error}
+            </p>
+          ) : null}
         </div>
       </div>
     </div>

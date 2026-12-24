@@ -13,6 +13,7 @@ import {
   type AutosaveReason,
 } from '@/features/survey-editor/lib/autosave-controller';
 import type { QuestionBlockType } from '@/types/survey';
+import { validateLogicConfiguration } from '@/features/survey-response/lib/survey-flow';
 
 export const useSurveyState = (surveyId: string | undefined) => {
   const { toast } = useToast();
@@ -431,6 +432,18 @@ export const useSurveyState = (surveyId: string | undefined) => {
     const newPublishState = !survey.isPublished;
     debugLog(`Toggling publish state for survey ${surveyId}: ${newPublishState}`);
 
+    if (newPublishState) {
+      const logicErrors = validateLogicConfiguration(survey.questions).filter((issue) => issue.severity === 'error');
+      if (logicErrors.length > 0) {
+        toast({
+          title: 'Cannot publish this survey',
+          description: logicErrors[0].message,
+          variant: 'destructive',
+        });
+        return;
+      }
+    }
+
     const updates = {
       isPublished: newPublishState,
     };
@@ -476,6 +489,7 @@ export const useSurveyState = (surveyId: string | undefined) => {
   }, [
     survey.isPublished,
     survey.publicCode,
+    survey.questions,
     surveyId,
     batchUpdate,
     updateSurvey,

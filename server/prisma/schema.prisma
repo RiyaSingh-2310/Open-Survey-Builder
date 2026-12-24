@@ -128,6 +128,21 @@ model Survey {
   revisions     SurveyRevision[]
   insightEvents SurveyInsightEvent[]
   domainRoutes  DomainRoute[]
+  duplicateKeys SurveyDuplicateKey[]
+}
+
+model SurveyDuplicateKey {
+  id         String   @id @default(uuid())
+  surveyId   String
+  kind       String
+  keyHash    String
+  responseId String
+  createdAt  DateTime @default(now())
+
+  survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, kind, keyHash])
+  @@index([responseId])
 }
 
 model SurveyResponse {
@@ -138,6 +153,8 @@ model SurveyResponse {
   submittedAt      DateTime  @default(now())
   participantId    String?
   participantEmail String?
+  respondentName   String?
+  deviceTokenHash  String?
   deletedAt        DateTime?
   purgeAfter       DateTime?
   metadata         Json?     @default("{}")
@@ -145,6 +162,9 @@ model SurveyResponse {
   survey      Survey               @relation(fields: [surveyId], references: [id], onDelete: Cascade)
   participant User?                @relation("Participant", fields: [participantId], references: [id])
   recordings  QuestionRecording[]
+
+  @@index([surveyId, participantEmail])
+  @@index([surveyId, deviceTokenHash])
 }
 
 model QuestionRecording {

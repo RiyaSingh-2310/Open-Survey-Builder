@@ -16,7 +16,8 @@ export function useQuerySurveyResponses(
         return [];
       }
 
-      const data = await apiFetch(`/surveys/${surveyId}/responses${includeTerminated ? '?includeTerminated=true' : ''}`) as DbSurveyResponse[];
+      const query = includeTerminated ? '?includeTerminated=true&includePartial=true' : '';
+      const data = await apiFetch(`/surveys/${surveyId}/responses${query}`) as DbSurveyResponse[];
       return (data || []).map((item) => dbSurveyResponseToSurveyResponse(item));
     },
     enabled: Boolean(surveyId) && options.enabled !== false,

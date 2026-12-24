@@ -47,11 +47,17 @@ const DEFAULT_SETTINGS: SurveySettings = {
       uniqueFieldRef: '',
       appliesTo: 'submitted',
     },
+    submissionRestriction: 'multiple',
   },
   behavior: {
     autoJumpSingleQuestionPages: false,
     saveLocalDraft: false,
     capturePartialSubmissions: false,
+  },
+  respondentIdentity: {
+    enabled: true,
+    nameRequired: true,
+    emailRequired: true,
   },
 };
 
@@ -107,10 +113,15 @@ export const FormSettingsCard: React.FC<FormSettingsCardProps> = ({
         ...DEFAULT_SETTINGS.access?.duplicateProtection,
         ...settings?.access?.duplicateProtection,
       },
+      submissionRestriction: settings?.access?.submissionRestriction || 'multiple',
     },
     behavior: {
       ...DEFAULT_SETTINGS.behavior,
       ...settings?.behavior,
+    },
+    respondentIdentity: {
+      ...DEFAULT_SETTINGS.respondentIdentity,
+      ...settings?.respondentIdentity,
     },
   };
 
@@ -316,6 +327,25 @@ export const FormSettingsCard: React.FC<FormSettingsCardProps> = ({
                     </div>
                   )}
                 </ToggleRow>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="survey-submission-restriction" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                    Repeat submissions
+                  </Label>
+                  <select
+                    id="survey-submission-restriction"
+                    value={mergedSettings.access?.submissionRestriction || 'multiple'}
+                    onChange={(e) => updateAccess({ submissionRestriction: e.target.value as 'multiple' | 'device' | 'email' })}
+                    className="osb-select h-10 w-full rounded-xl border border-border/70 bg-background px-3 pr-10 text-sm text-foreground outline-none focus:border-foreground/25"
+                  >
+                    <option value="multiple">Allow multiple submissions</option>
+                    <option value="device">Allow only one submission from the same device</option>
+                    <option value="email">Allow only one submission per email</option>
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    Device checks use a stored browser token. They reduce repeat submissions and do not prove a unique person.
+                  </p>
+                </div>
               </div>
             </div>
           </>
@@ -367,6 +397,77 @@ export const FormSettingsCard: React.FC<FormSettingsCardProps> = ({
                 <p className={`text-xs ${redirectFeedback.ok ? 'text-muted-foreground' : 'text-destructive'}`}>
                   {redirectFeedback.message}
                 </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="survey-termination-redirect" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                  Termination Redirect URL
+                </Label>
+                <Input
+                  id="survey-termination-redirect"
+                  value={mergedSettings.completion?.terminationRedirectUrl || ''}
+                  onChange={(e) => updateCompletion({ terminationRedirectUrl: e.target.value })}
+                  placeholder="https://example.com/not-eligible"
+                  className="rounded-xl border-border/70 bg-muted/[0.08]"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Leave blank to show the termination message. Only http:// and https:// URLs are accepted.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="survey-termination-title" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                    Termination title
+                  </Label>
+                  <Input
+                    id="survey-termination-title"
+                    value={mergedSettings.completion?.terminationTitle || ''}
+                    onChange={(e) => updateCompletion({ terminationTitle: e.target.value })}
+                    placeholder="Thank you"
+                    className="rounded-xl border-border/70 bg-muted/[0.08]"
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="survey-termination-message" className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                    Termination message
+                  </Label>
+                  <Textarea
+                    id="survey-termination-message"
+                    value={mergedSettings.completion?.terminationMessage || ''}
+                    onChange={(e) => updateCompletion({ terminationMessage: e.target.value })}
+                    placeholder="Explain why the respondent cannot continue."
+                    className="min-h-[88px] rounded-xl border-border/70 bg-muted/[0.08]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4 py-7">
+              <SectionLabel>Respondent details</SectionLabel>
+              <div className="space-y-3">
+                <ToggleRow
+                  title="Collect name and email"
+                  description="Ask for name and email after the welcome page and before the first question."
+                  checked={mergedSettings.respondentIdentity?.enabled !== false}
+                  onCheckedChange={(checked) => updateSettings({
+                    respondentIdentity: { ...mergedSettings.respondentIdentity, enabled: checked },
+                  })}
+                />
+                <ToggleRow
+                  title="Require name"
+                  description="Respondents must enter a name before continuing."
+                  checked={mergedSettings.respondentIdentity?.nameRequired !== false}
+                  onCheckedChange={(checked) => updateSettings({
+                    respondentIdentity: { ...mergedSettings.respondentIdentity, nameRequired: checked },
+                  })}
+                />
+                <ToggleRow
+                  title="Require email"
+                  description="Respondents must enter a valid email address before continuing."
+                  checked={mergedSettings.respondentIdentity?.emailRequired !== false}
+                  onCheckedChange={(checked) => updateSettings({
+                    respondentIdentity: { ...mergedSettings.respondentIdentity, emailRequired: checked },
+                  })}
+                />
               </div>
             </div>
 

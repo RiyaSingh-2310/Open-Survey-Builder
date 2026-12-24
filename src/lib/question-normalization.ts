@@ -69,6 +69,9 @@ export const normalizeQuestionOption = (
       ...(isRecord(option.media) ? { media: option.media as unknown as QuestionOption['media'] } : {}),
       ...(typeof option.value === 'string' ? { value: option.value } : {}),
       ...(option.fixed === true ? { fixed: true } : {}),
+      ...(typeof option.jumpToQuestionId === 'string' && option.jumpToQuestionId.trim()
+        ? { jumpToQuestionId: option.jumpToQuestionId.trim() }
+        : {}),
     };
   }
 

@@ -5,9 +5,10 @@
  * termination rule really matches the submitted answers, and a survey that must terminate can never be
  * stored as a normally submitted response. Keep the semantics in sync with the frontend engine:
  *  - pages split at page-break blocks
- *  - rules are evaluated when leaving the rule's trigger page (latest page among its source questions)
- *  - only visible questions on pages of the walked path count
+ *  - rules are evaluated when leaving the rule's trigger question
+ *  - only visible questions on the walked question path count
  *  - jumps only go forward
+ *  - exclusive option branches reconverge after the last branch
  */
 
 type JsonRecord = Record<string, unknown>;
@@ -262,16 +263,84 @@ export interface SurveyWalk {
   termination: ServerTermination | null;
   /** Pages (0-based) the respondent walked through for these answers. */
   activePages: Set<number>;
+  /** Answerable questions the respondent actually reached. */
+  activeQuestionIds: Set<string>;
   visibility: Map<string, boolean>;
   pageByQuestion: Map<string, number>;
   questions: JsonRecord[];
-  /** Answers of visible questions on walked pages (stale answers removed). */
+  /** Answers of visible questions on the walked path (stale answers removed). */
   effective: AnswerMap;
 }
 
+const isContentBlock = (question: JsonRecord): boolean => question.type === 'content';
+
+const isAnswerable = (question: JsonRecord): boolean => (
+  !isSystemField(question) && !isContentBlock(question) && !isPageBreak(question)
+);
+
+const isShown = (question: JsonRecord, visibility: Map<string, boolean>): boolean => (
+  !isSystemField(question) && !isPageBreak(question) && visibility.get(asString(question.id)) !== false
+);
+
+const optionJumpTarget = (question: JsonRecord, answers: AnswerMap): string | null => {
+  const value = answers[asString(question.id)];
+  if (typeof value !== 'string' || !value || !Array.isArray(question.options)) return null;
+  const option = question.options.find((candidate) => (
+    isRecord(candidate) && (candidate.id === value || candidate.text === value)
+  ));
+  if (!isRecord(option) || typeof option.jumpToQuestionId !== 'string') return null;
+  const target = option.jumpToQuestionId.trim();
+  return target || null;
+};
+
+const exclusiveJumpTargets = (question: JsonRecord): string[] => {
+  const targets = new Set<string>();
+  if (Array.isArray(question.options)) {
+    question.options.forEach((option) => {
+      if (isRecord(option) && typeof option.jumpToQuestionId === 'string' && option.jumpToQuestionId.trim()) {
+        targets.add(option.jumpToQuestionId.trim());
+      }
+    });
+  }
+  if (isRuleActive(question.logic)) {
+    actionsOf(question.logic).forEach((action) => {
+      if (action.type === 'jump_to_block' && typeof action.targetId === 'string') {
+        targets.add(action.targetId);
+      }
+    });
+  }
+  return [...targets];
+};
+
+const triggerQuestionId = (carrier: JsonRecord, logic: JsonRecord, order: Map<string, number>): string => {
+  const sources = sourceIds(logic).filter((id) => order.has(id));
+  if (sources.length === 0) return asString(carrier.id);
+  return sources.reduce((latest, id) => ((order.get(id) ?? -1) > (order.get(latest) ?? -1) ? id : latest), sources[0]);
+};
+
+const scopedAnswers = (
+  answers: AnswerMap,
+  visibility: Map<string, boolean>,
+  activeQuestionIds: Set<string>,
+  byId: Map<string, JsonRecord>,
+): AnswerMap => {
+  const result: AnswerMap = {};
+  Object.entries(answers).forEach(([key, value]) => {
+    const questionId = key.endsWith(FOLLOW_UP_SUFFIX) ? key.slice(0, -FOLLOW_UP_SUFFIX.length) : key;
+    const question = byId.get(questionId);
+    if (!question) {
+      result[key] = value;
+      return;
+    }
+    if (visibility.get(questionId) === false) return;
+    if (!isSystemField(question) && !activeQuestionIds.has(questionId)) return;
+    result[key] = value;
+  });
+  return result;
+};
+
 /**
- * Walks the survey for the given answers: which pages the respondent passes through, which questions are
- * visible, and whether a termination rule fires on the way.
+ * Walks the survey one answerable question at a time so server validation matches the respondent flow.
  */
 export const walkSurvey = (
   survey: { questions?: unknown },
@@ -284,93 +353,147 @@ export const walkSurvey = (
   pages.forEach((page) => page.questionIds.forEach((id) => pageByQuestion.set(id, page.index)));
   const byId = new Map(questions.map((question) => [asString(question.id), question]));
   const visibility = resolveVisibility(questions, answers);
+  const order = new Map(questions.map((question, index) => [asString(question.id), index]));
 
-  interface Rule { carrier: JsonRecord; logic: JsonRecord; trigger: number }
-  const rules: Rule[] = questions
-    .filter((question) => isRuleActive(question.logic))
-    .map((question) => {
-      const logic = question.logic as JsonRecord;
-      const sourcePages = sourceIds(logic)
-        .map((id) => pageByQuestion.get(id))
-        .filter((page): page is number => typeof page === 'number');
-      return {
-        carrier: question,
-        logic,
-        trigger: sourcePages.length > 0 ? Math.max(...sourcePages) : (pageByQuestion.get(asString(question.id)) ?? 0),
-      };
-    });
-
-  const terminateRules = rules.filter((rule) => actionsOf(rule.logic).some((action) => action.type === 'terminate_survey'));
-  const jumpRules = rules.filter((rule) => actionsOf(rule.logic).some(
-    (action) => action.type === 'jump_to_page' || action.type === 'jump_to_block',
-  ));
-
-  const renderable = (page: Page) => page.questionIds.some((id) => {
-    const question = byId.get(id);
-    return Boolean(question) && !isSystemField(question!) && visibility.get(id) !== false;
-  });
-  const firstRenderableFrom = (from: number): number | null => {
-    for (let index = Math.max(from, 0); index < pages.length; index += 1) {
-      if (renderable(pages[index])) return index;
+  const firstShownFrom = (fromIndex: number): JsonRecord | null => {
+    for (let index = Math.max(fromIndex, 0); index < questions.length; index += 1) {
+      const question = questions[index];
+      if (isAnswerable(question) && isShown(question, visibility)) return question;
     }
     return null;
   };
 
-  let current = firstRenderableFrom(0);
+  const sortedTargetIndexes = (targets: Set<string>): number[] => (
+    [...targets]
+      .map((id) => order.get(id))
+      .filter((index): index is number => typeof index === 'number')
+      .sort((left, right) => left - right)
+  );
+
+  const exclusiveBranchJoinIndex = (targets: Set<string>): number => {
+    const indexes = sortedTargetIndexes(targets);
+    if (indexes.length === 0) return questions.length;
+    const lastStart = indexes[indexes.length - 1];
+    for (let index = lastStart + 1; index < questions.length; index += 1) {
+      if (isPageBreak(questions[index])) return index;
+    }
+    if (indexes.length >= 2) {
+      const span = indexes[1] - indexes[0];
+      const equalSpans = span >= 1 && indexes.every((value, position) => (
+        position === 0 || value - indexes[position - 1] === span
+      ));
+      if (equalSpans) return Math.min(questions.length, lastStart + span);
+    }
+    return Math.min(questions.length, lastStart + 1);
+  };
+
+  const isInsideTakenBranch = (nextIndex: number, takenId: string, targets: Set<string>, joinIndex: number): boolean => {
+    const takenStart = order.get(takenId);
+    if (takenStart === undefined) return false;
+    const indexes = sortedTargetIndexes(targets);
+    const position = indexes.indexOf(takenStart);
+    const takenEnd = position >= 0 && position < indexes.length - 1
+      ? indexes[position + 1]
+      : joinIndex;
+    return nextIndex >= takenStart && nextIndex < takenEnd;
+  };
+
+  const terminateRules = questions.filter((question) => (
+    isRuleActive(question.logic) && actionsOf(question.logic as JsonRecord).some((action) => action.type === 'terminate_survey')
+  ));
+  const jumpRules = questions.filter((question) => (
+    isRuleActive(question.logic)
+    && actionsOf(question.logic as JsonRecord).some((action) => action.type === 'jump_to_page' || action.type === 'jump_to_block')
+  ));
+
+  let current = firstShownFrom(0);
+  const activeQuestionIds = new Set<string>();
   const activePages = new Set<number>();
+  const branchSkips: Array<{ targets: Set<string>; taken: string }> = [];
   let termination: ServerTermination | null = null;
 
-  for (let step = 0; current !== null && step < 500; step += 1) {
-    const here: number = current;
-    activePages.add(here);
-    const scoped = effectiveAnswers(answers, visibility, pageByQuestion, activePages);
+  for (let step = 0; current && step < 500; step += 1) {
+    const hereId = asString(current.id);
+    if (activeQuestionIds.has(hereId)) break;
+    activeQuestionIds.add(hereId);
+    const page = pageByQuestion.get(hereId);
+    if (typeof page === 'number') activePages.add(page);
+    const scoped = scopedAnswers(answers, visibility, activeQuestionIds, byId);
 
-    for (const rule of terminateRules) {
-      if (rule.trigger > here || !activePages.has(rule.trigger)) continue;
-      if (ruleMatches(rule.logic, scoped)) {
-        const action = actionsOf(rule.logic).find((candidate) => candidate.type === 'terminate_survey')!;
-        termination = {
-          questionId: asString(rule.carrier.id),
-          actionId: asString(action.id),
-          title: asString(action.title).trim() || DEFAULT_TERMINATION_TITLE,
-          message: asString(action.message).trim() || DEFAULT_TERMINATION_MESSAGE,
-          outcome: action.outcome === 'over_quota' || action.outcome === 'quality' ? action.outcome : 'terminated',
-          pageIndex: here,
-        };
-        break;
-      }
+    for (const carrier of terminateRules) {
+      const logic = carrier.logic as JsonRecord;
+      if (triggerQuestionId(carrier, logic, order) !== hereId) continue;
+      if (!ruleMatches(logic, scoped)) continue;
+      const action = actionsOf(logic).find((candidate) => candidate.type === 'terminate_survey')!;
+      termination = {
+        questionId: asString(carrier.id),
+        actionId: asString(action.id),
+        title: asString(action.title).trim() || DEFAULT_TERMINATION_TITLE,
+        message: asString(action.message).trim() || DEFAULT_TERMINATION_MESSAGE,
+        outcome: action.outcome === 'over_quota' || action.outcome === 'quality' ? action.outcome : 'terminated',
+        pageIndex: page ?? 0,
+      };
+      break;
     }
     if (termination) break;
 
-    let destination = here + 1;
-    for (const rule of jumpRules) {
-      if (rule.trigger !== here || !ruleMatches(rule.logic, scoped)) continue;
-      const target = actionsOf(rule.logic)
-        .map((action) => {
-          let page: number | undefined;
-          if (action.type === 'jump_to_page' && typeof action.page === 'number') page = Math.trunc(action.page) - 1;
-          if (action.type === 'jump_to_block') page = pageByQuestion.get(asString(action.targetId));
-          return page !== undefined && page > here && page < pages.length ? page : null;
-        })
-        .find((candidate): candidate is number => candidate !== null);
-      if (target !== undefined) {
-        destination = target;
-        break;
+    let destinationId = optionJumpTarget(current, scoped);
+    for (const carrier of jumpRules) {
+      const logic = carrier.logic as JsonRecord;
+      if (triggerQuestionId(carrier, logic, order) !== hereId || !ruleMatches(logic, scoped)) continue;
+      const jumpAction = actionsOf(logic).find((action) => action.type === 'jump_to_page' || action.type === 'jump_to_block');
+      if (!jumpAction) continue;
+      if (jumpAction.type === 'jump_to_block') {
+        const targetId = asString(jumpAction.targetId);
+        if ((order.get(targetId) ?? -1) > (order.get(hereId) ?? -1)) destinationId = targetId;
+      } else if (typeof jumpAction.page === 'number') {
+        const pageIndex = Math.trunc(jumpAction.page) - 1;
+        const targetPage = pages[pageIndex];
+        const target = targetPage?.questionIds
+          .map((id) => byId.get(id))
+          .find((question) => question && isAnswerable(question));
+        const targetId = target ? asString(target.id) : '';
+        if (targetId && (order.get(targetId) ?? -1) > (order.get(hereId) ?? -1)) destinationId = targetId;
+      }
+      if (destinationId) break;
+    }
+
+    const exclusive = exclusiveJumpTargets(current);
+    if (destinationId && exclusive.length > 1) {
+      branchSkips.push({ targets: new Set(exclusive), taken: destinationId });
+    }
+
+    let next: JsonRecord | null = null;
+    if (destinationId) {
+      next = firstShownFrom(order.get(destinationId) ?? questions.length);
+    } else {
+      next = firstShownFrom((order.get(hereId) ?? 0) + 1);
+      while (next) {
+        const nextIndex = order.get(asString(next.id)) ?? -1;
+        const skip = branchSkips.find((branch) => {
+          const joinIndex = exclusiveBranchJoinIndex(branch.targets);
+          const indexes = sortedTargetIndexes(branch.targets);
+          const zoneStart = indexes[0] ?? joinIndex;
+          if (nextIndex < zoneStart || nextIndex >= joinIndex) return false;
+          return !isInsideTakenBranch(nextIndex, branch.taken, branch.targets, joinIndex);
+        });
+        if (!skip) break;
+        next = firstShownFrom(exclusiveBranchJoinIndex(skip.targets));
       }
     }
 
-    const next = firstRenderableFrom(destination);
-    if (next === null || next <= here || activePages.has(next)) break;
+    if (!next || (order.get(asString(next.id)) ?? 0) <= (order.get(hereId) ?? 0)) break;
     current = next;
   }
 
   return {
     termination,
     activePages,
+    activeQuestionIds,
     visibility,
     pageByQuestion,
     questions,
-    effective: effectiveAnswers(answers, visibility, pageByQuestion, activePages),
+    effective: scopedAnswers(answers, visibility, activeQuestionIds, byId),
   };
 };
 

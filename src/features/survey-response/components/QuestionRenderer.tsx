@@ -48,6 +48,7 @@ interface QuestionRendererProps {
   question: Question;
   answers: Record<string, AnswerValue>;
   onAnswerChange: (questionId: string, value: AnswerValue) => void;
+  error?: string | null;
 }
 
 /** "12 / 200" under a text answer that has a character limit; the minimum is shown until it is reached. */
@@ -74,6 +75,7 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
   question,
   answers,
   onAnswerChange,
+  error,
 }) => {
   const normalizedBlockType = getNormalizedBlockType(question);
 
@@ -176,6 +178,8 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
             maxLength={question.maxLength && question.maxLength > 0 ? question.maxLength : undefined}
             placeholder={question.placeholder || 'Type your answer here...'}
             className="min-h-[120px] rounded-[24px] border-border/70 bg-muted/10 px-5 py-4 text-base shadow-none"
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? `question-${question.id}-error` : undefined}
           />
           <CharacterCounter question={question} length={value.trim().length} />
         </div>
@@ -229,6 +233,8 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
           placeholder={question.placeholder || 'Type your answer here...'}
           className="h-14 rounded-[24px] border-border/70 bg-muted/10 px-5 text-base shadow-none"
           aria-label={question.text || 'Answer'}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? `question-${question.id}-error` : undefined}
         />
         {inputType !== 'number' && <CharacterCounter question={question} length={value.trim().length} />}
       </div>
