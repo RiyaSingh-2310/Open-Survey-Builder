@@ -14,7 +14,7 @@ export function AdminSidebar() {
       collapsible="icon"
       data-testid="admin-sidebar"
     >
-      <SidebarBrand collapsed={collapsed} showAccountMenu />
+      <SidebarBrand collapsed={collapsed} />
       <SidebarNav className="border-b border-border/60 py-3" />
       <div className="flex-1" />
       <div className="flex-shrink-0 border-t border-border/60">
