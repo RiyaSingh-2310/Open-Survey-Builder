@@ -33,6 +33,9 @@ describe('respondent runtime helpers', () => {
     expect(validateRespondentIdentity({
       settings: { respondentIdentity: { enabled: true } },
     }, 'Ada Lovelace', 'ada@example.com')).toBeNull();
+    expect(validateRespondentIdentity({
+      settings: { respondentIdentity: { enabled: true } },
+    }, 'Testing 01', 'testing01@example.com')).toBeNull();
     expect(validateRespondentIdentity({}, null, null)).toBeNull();
   });
 

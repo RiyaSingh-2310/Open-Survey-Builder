@@ -19,6 +19,7 @@ describe('respondent identity validation', () => {
 
   it('accepts a valid name and email', () => {
     expect(validateRespondentName('Ada Lovelace', true)).toBeNull();
+    expect(validateRespondentName('Testing 01', true)).toBeNull();
     expect(validateRespondentEmail('ada@example.com', true)).toBeNull();
   });
 

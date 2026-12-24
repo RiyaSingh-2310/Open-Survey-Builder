@@ -7,7 +7,7 @@ const isRecord = (value: unknown): value is JsonRecord => (
 );
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]{0,79}$/u;
+const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}\p{N}\s.'-]{0,79}$/u;
 
 export type SubmissionRestrictionMode = 'multiple' | 'device' | 'email';
 
