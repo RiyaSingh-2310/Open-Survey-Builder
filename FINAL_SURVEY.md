@@ -1880,10 +1880,11 @@ Earlier same-day fixes that remain in this deployment: asset cache revalidation,
 
 | Item | Value |
 | --- | --- |
-| Git commit | `595150f991fac2cd24d03fa9f08dbfcf62ccadfe` on `main` |
-| Vercel | `dpl_DMVzGgRniZkd6fGJvkVE3s9NGVwJ` Ready, aliased to https://open-survey-builder.vercel.app |
-| Vercel URL | https://open-survey-builder-ew4r0isi8-riya-singhs-projects-bbe64e30.vercel.app |
-| Railway | `0fc5eaec-4c20-4375-8440-70364dda5951` SUCCESS for commit `595150f` |
+| Application commit | `595150f991fac2cd24d03fa9f08dbfcf62ccadfe` |
+| Documentation commit currently on `main` | `97a1d2b2b27674bc31f36bc76736e393be492bad` |
+| Vercel | `dpl_65DBer4n7RnUmYPLrKazhMFFv5wU` Ready, aliased to https://open-survey-builder.vercel.app |
+| Vercel URL | https://open-survey-builder-ls2ehko6c-riya-singhs-projects-bbe64e30.vercel.app |
+| Railway | `12a68e50-17cb-4c0d-96cd-155fba1e0bac` SUCCESS for commit `97a1d2b` |
 | Railway URL | https://api-production-ea2740da.up.railway.app |
 | Health | `GET /health/ready` returned `{"status":"ok","database":"ok"}` directly and through the Vercel proxy |
 | Migrations | Railway startup log: 3 migrations found, none pending |
