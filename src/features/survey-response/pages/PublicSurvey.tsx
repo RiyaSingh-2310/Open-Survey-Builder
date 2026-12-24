@@ -55,6 +55,7 @@ import {
 import { RespondentIdentityStep } from '@/features/survey-response/components/RespondentIdentityStep';
 import {
   getRespondentIdentityConfig,
+  resolveRestoredFlowState,
   validateRespondentEmail,
   validateRespondentName,
 } from '@/features/survey-response/lib/respondent-identity';
@@ -602,9 +603,6 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    const hasQuestionProgress = Boolean(restoredDraft.currentQuestionId)
-      || (typeof restoredDraft.pageIndex === 'number' && restoredDraft.pageIndex > 0)
-      || Object.keys(restoredDraft.answers || {}).length > 0;
     if (typeof restoredDraft.pageIndex === 'number') {
       setPageIndex(restoredDraft.pageIndex);
     }
@@ -617,13 +615,15 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       setSkippedQuestionIds(restoredDraft.skippedQuestionIds);
     }
     if (!(recordingEnabled && !permissions)) {
-      if (hasQuestionProgress || restoredDraft.flowState === 'questions') {
-        setFlowState('questions');
-      } else if (restoredDraft.flowState === 'identityEmail' || (restoredDraft.respondentName && !restoredDraft.respondentEmail && identityConfig.enabled)) {
-        setFlowState('identityEmail');
-      } else if (restoredDraft.flowState === 'identityName' || restoredDraft.respondentName || restoredDraft.respondentEmail) {
-        setFlowState(identityConfig.enabled ? 'identityName' : 'questions');
-      }
+      setFlowState(resolveRestoredFlowState({
+        identityConfig,
+        flowState: restoredDraft.flowState,
+        respondentName: restoredDraft.respondentName,
+        respondentEmail: restoredDraft.respondentEmail,
+        currentQuestionId: restoredDraft.currentQuestionId,
+        pageIndex: restoredDraft.pageIndex,
+        answers: restoredDraft.answers,
+      }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPreviewMode, restoredDraft, survey]);
@@ -639,7 +639,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       updateStoredDraft({
         pageIndex,
         flowState,
-        currentQuestionId: activeQuestionId || undefined,
+        currentQuestionId: flowState === 'questions' ? (activeQuestionId || undefined) : undefined,
         respondentName,
         respondentEmail,
         skippedQuestionIds,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getRespondentIdentityConfig,
+  resolveRestoredFlowState,
   validateRespondentEmail,
   validateRespondentName,
 } from '../src/features/survey-response/lib/respondent-identity';
@@ -23,5 +24,28 @@ describe('respondent identity validation', () => {
 
   it('rejects an invalid email with a field-level message', () => {
     expect(validateRespondentEmail('not-an-email', true)).toBe('Please enter a valid email address.');
+  });
+
+  it('restores the email step after a refresh even when the first question id was saved', () => {
+    expect(resolveRestoredFlowState({
+      identityConfig: getRespondentIdentityConfig(undefined),
+      flowState: 'identityEmail',
+      respondentName: 'Ada Lovelace',
+      respondentEmail: 'not-an-email',
+      currentQuestionId: 'q1',
+      pageIndex: 0,
+      answers: {},
+    })).toBe('identityEmail');
+  });
+
+  it('returns to identity when a refresh would otherwise skip required details', () => {
+    expect(resolveRestoredFlowState({
+      identityConfig: getRespondentIdentityConfig(undefined),
+      flowState: 'questions',
+      respondentName: 'Ada Lovelace',
+      respondentEmail: '',
+      currentQuestionId: 'q1',
+      answers: {},
+    })).toBe('identityEmail');
   });
 });

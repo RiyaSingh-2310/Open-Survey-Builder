@@ -36,3 +36,51 @@ export const validateRespondentEmail = (value: string, required: boolean): strin
   }
   return EMAIL_PATTERN.test(trimmed) ? null : 'Please enter a valid email address.';
 };
+
+export type RestoredSurveyFlowState = 'identityName' | 'identityEmail' | 'questions';
+
+export const isRespondentIdentityComplete = (
+  config: RespondentIdentityConfig,
+  name: string,
+  email: string,
+): boolean => {
+  if (!config.enabled) return true;
+  return validateRespondentName(name, config.nameRequired) === null
+    && validateRespondentEmail(email, config.emailRequired) === null;
+};
+
+export const resolveRestoredFlowState = (input: {
+  identityConfig: RespondentIdentityConfig;
+  flowState?: string;
+  respondentName?: string;
+  respondentEmail?: string;
+  currentQuestionId?: string;
+  pageIndex?: number;
+  answers?: Record<string, unknown>;
+}): RestoredSurveyFlowState => {
+  const name = input.respondentName || '';
+  const email = input.respondentEmail || '';
+  const identityComplete = isRespondentIdentityComplete(input.identityConfig, name, email);
+  const hasAnswers = Object.keys(input.answers || {}).length > 0;
+  const hasLaterPage = typeof input.pageIndex === 'number' && input.pageIndex > 0;
+  const startedQuestions = input.flowState === 'questions'
+    || hasAnswers
+    || hasLaterPage
+    || (!input.flowState && Boolean(input.currentQuestionId));
+
+  if (input.identityConfig.enabled) {
+    if (input.flowState === 'identityName') return 'identityName';
+    if (input.flowState === 'identityEmail') return 'identityEmail';
+    if (!identityComplete) {
+      return validateRespondentName(name, input.identityConfig.nameRequired)
+        ? 'identityName'
+        : 'identityEmail';
+    }
+  }
+
+  if (startedQuestions || identityComplete || !input.identityConfig.enabled) {
+    return 'questions';
+  }
+
+  return 'identityName';
+};
