@@ -33,6 +33,7 @@ import {
   ruleMatches,
   walkSurvey,
 } from './survey-flow.js';
+import { evaluateSurveyAutomation } from './calculated-fields.js';
 
 export type AnswerValidationMode = 'enforce' | 'monitor' | 'off';
 
@@ -283,8 +284,9 @@ const fail = (
 
 /** Validates and cleans the answers of a final (non-partial, non-terminated) submission. */
 export const checkFinalSubmission = (
-  survey: { questions?: unknown },
+  survey: { questions?: unknown; computedFields?: unknown; automationRules?: unknown },
   answersInput: unknown,
+  metadata?: unknown,
 ): SubmissionCheck => {
   const input = answersInput === undefined || answersInput === null ? [] : answersInput;
 
@@ -316,11 +318,16 @@ export const checkFinalSubmission = (
 
   // 3. Walk the survey for these answers.
   const walk = walkSurvey(survey, [...byQuestion.entries()].map(([questionId, value]) => ({ questionId, value })));
+  const hiddenFields = isRecord(metadata) && isRecord(metadata.hiddenFields)
+    ? Object.fromEntries(Object.entries(metadata.hiddenFields).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+    : {};
+  const automation = evaluateSurveyAutomation(survey, [...byQuestion.entries()].map(([questionId, value]) => ({ questionId, value })), hiddenFields);
   const byId = new Map(walk.questions.map((question) => [asString(question.id), question]));
   const activeIds = new Set<string>();
   walk.activeQuestionIds.forEach((id) => {
     const question = byId.get(id);
     if (!question || isPageBreak(question) || isSystemField(question) || question.type === 'content') return;
+    if (automation.questionVisibility[id] === false) return;
     if (walk.visibility.get(id) !== false && walk.enabled.get(id) !== false) activeIds.add(id);
   });
 
@@ -361,6 +368,9 @@ export const checkFinalSubmission = (
       if (action.type === 'require_answer' && targetId) logicRequired.add(targetId);
     });
   });
+  Object.entries(automation.questionRequired).forEach(([id, required]) => {
+    if (required) logicRequired.add(id);
+  });
   walk.questions.forEach((question) => {
     const id = asString(question.id);
     if (!activeIds.has(id)) return;
@@ -380,7 +390,7 @@ export const checkFinalSubmission = (
     && actionsOf(question.logic as Record<string, unknown>).some((action) => action.type === 'disable_completion')
     && ruleMatches(question.logic as Record<string, unknown>, keptMap)
   ));
-  if (completionBlocked) {
+  if (completionBlocked || automation.completionDisabled) {
     return fail(422, 'COMPLETION_DISABLED', 'Based on your answers this survey cannot be submitted.', [], dropped);
   }
 

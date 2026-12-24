@@ -53,6 +53,7 @@ import {
   validateQuestionRandomization,
 } from '../lib/question-order.js';
 import { assertFormAcceptsResponses, getFormClosedState, getMaxSubmissions, getResponseLimitState } from '../lib/form-access.js';
+import { sanitizeAutomationRulesForRespondents, withComputedFieldMetadata } from '../lib/calculated-fields.js';
 import { sendSurveyNotifications } from '../lib/survey-notifications.js';
 
 interface SurveyAccessContext {
@@ -422,6 +423,10 @@ export const getSurveyByPublicCode = async (req: Request, res: Response) => {
     PUBLIC_SURVEY_PRIVATE_FIELDS.forEach((field) => {
       delete (publicPayload as Record<string, unknown>)[field];
     });
+    const respondentRules = sanitizeAutomationRulesForRespondents(survey.automationRules);
+    if (respondentRules && respondentRules.length > 0) {
+      (publicPayload as Record<string, unknown>).automationRules = respondentRules;
+    }
     res.json(publicPayload);
   } catch (error) {
     logControllerError('survey.getSurveyByPublicCode', error);
@@ -812,14 +817,15 @@ type FinalAnswersOutcome =
  * have done, `off` keeps the previous behaviour.
  */
 const evaluateFinalAnswers = (
-  survey: { id: string; questions?: unknown },
+  survey: { id: string; questions?: unknown; computedFields?: unknown; automationRules?: unknown },
   answers: unknown,
+  metadata?: unknown,
 ): FinalAnswersOutcome => {
   const mode = getAnswerValidationMode();
   const original = answers || [];
   if (mode === 'off') return { answers: original };
 
-  const check = checkFinalSubmission(survey, answers);
+  const check = checkFinalSubmission(survey, answers, metadata);
   if (mode === 'monitor') {
     if (!check.ok || check.dropped.unknown + check.dropped.inactive + check.dropped.duplicate > 0) {
       console.warn('[answer-validation:monitor]', JSON.stringify({
@@ -1171,7 +1177,10 @@ export const submitResponse = async (req: Request, res: Response) => {
           where: { id: responseId as string },
           data: {
             answers: toInputJsonValue(answers || []),
-            metadata: toInputJsonValue(preserveQuestionOrderMetadata(existingResponse.metadata, terminatedMetadata)),
+            metadata: toInputJsonValue(preserveQuestionOrderMetadata(
+              existingResponse.metadata,
+              withComputedFieldMetadata(survey, answers, terminatedMetadata),
+            )),
             participantEmail: respondentEmailValue,
             respondentName: respondentNameValue,
             deviceTokenHash,
@@ -1210,7 +1219,7 @@ export const submitResponse = async (req: Request, res: Response) => {
         return res.status(200).json(updatedResponse);
       }
 
-      const finalOutcome = evaluateFinalAnswers(survey, answers);
+      const finalOutcome = evaluateFinalAnswers(survey, answers, metadata);
       if (finalOutcome.rejection) {
         return sendAnswerRejection(res, finalOutcome.rejection);
       }
@@ -1229,7 +1238,10 @@ export const submitResponse = async (req: Request, res: Response) => {
         where: { id: responseId as string },
         data: {
           answers: toInputJsonValue(finalOutcome.answers),
-          metadata: toInputJsonValue(preserveQuestionOrderMetadata(existingResponse.metadata, metadata || {})),
+          metadata: toInputJsonValue(preserveQuestionOrderMetadata(
+            existingResponse.metadata,
+            withComputedFieldMetadata(survey, finalOutcome.answers, metadata || {}),
+          )),
           participantEmail: respondentEmailValue,
           respondentName: respondentNameValue,
           deviceTokenHash,
@@ -1291,7 +1303,7 @@ export const submitResponse = async (req: Request, res: Response) => {
           id: createdId,
           surveyId,
           answers: toInputJsonValue(answers || []),
-          metadata: toInputJsonValue(terminatedMetadata),
+          metadata: toInputJsonValue(withComputedFieldMetadata(survey, answers, terminatedMetadata)),
           participantId,
           participantEmail: respondentEmailValue,
           respondentName: respondentNameValue,
@@ -1312,7 +1324,7 @@ export const submitResponse = async (req: Request, res: Response) => {
       });
     }
 
-    const finalOutcome = evaluateFinalAnswers(survey, answers);
+    const finalOutcome = evaluateFinalAnswers(survey, answers, metadata);
     if (finalOutcome.rejection) {
       return sendAnswerRejection(res, finalOutcome.rejection);
     }
@@ -1333,7 +1345,7 @@ export const submitResponse = async (req: Request, res: Response) => {
         id: createdId,
         surveyId,
         answers: toInputJsonValue(finalOutcome.answers),
-        metadata: toInputJsonValue(metadata || {}),
+        metadata: toInputJsonValue(withComputedFieldMetadata(survey, finalOutcome.answers, metadata || {})),
         participantId,
         participantEmail: respondentEmailValue,
         respondentName: respondentNameValue,

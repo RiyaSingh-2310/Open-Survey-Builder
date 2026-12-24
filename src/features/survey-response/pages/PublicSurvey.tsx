@@ -36,7 +36,13 @@ import {
   buildHiddenFieldMetadata,
   isSystemFieldBlock,
   resolveHiddenFieldBlockValues,
+  resolveHiddenFieldValues,
 } from '@/features/survey-response/lib/hidden-fields';
+import {
+  buildComputedFieldMetadata,
+  resolveCalculatedFieldValues,
+} from '@/features/survey-response/lib/calculated-fields';
+import { evaluateAutomationRules } from '@/features/survey-response/lib/automation-rules';
 import { getProgressState } from '@/features/survey-response/lib/public-survey-theme';
 import { applyLogicRequirements, applyQuestionEnabledState, isCompletionDisabledForAnswers } from '@/features/survey-response/lib/question-visibility';
 import {
@@ -317,14 +323,14 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     }
 
     const visibleQuestions = applyQuestionEnabledState(
-      getActiveQuestions(displayQuestions, {
+      getActiveQuestions(flowQuestions, {
         ...navigation,
         questionPath,
       }).filter((question) => !nextSkippedIds.includes(question.id) || question.isRequired),
-      displayQuestions,
+      flowQuestions,
       nextAnswers,
     );
-    const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, displayQuestions, nextAnswers), nextAnswers);
+    const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, flowQuestions, nextAnswers), nextAnswers);
     if (validationError) {
       setCurrentQuestionId(validationError.questionId);
       setFieldError(validationError.message);
@@ -339,7 +345,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    const submittableAnswers = getSubmittableAnswers(displayQuestions, nextAnswers, {
+    const submittableAnswers = getSubmittableAnswers(flowQuestions, nextAnswers, {
       ...navigation,
       questionPath,
       enabled: questionNavigation.enabled,
@@ -381,6 +387,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         ...buildHiddenFieldMetadata(
           resolveHiddenFieldBlockValues(survey.questions || [], new URLSearchParams(window.location.search)),
         ),
+        ...buildComputedFieldMetadata(calculatedFieldValues),
       },
     });
 
@@ -467,14 +474,58 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     [allQuestions, questionOrder, randomizationSeed, survey?.settings],
   );
 
+  const hiddenFieldValues = useMemo(() => {
+    if (typeof window === 'undefined') return {};
+    const params = new URLSearchParams(window.location.search);
+    return {
+      ...resolveHiddenFieldValues(survey?.hiddenFields, params),
+      ...resolveHiddenFieldBlockValues(allQuestions, params),
+    };
+  }, [allQuestions, survey?.hiddenFields]);
+
+  const calculatedFieldValues = useMemo(
+    () => resolveCalculatedFieldValues({
+      questions: displayQuestions,
+      answers,
+      computedFields: survey?.computedFields,
+      automationRules: survey?.automationRules,
+      hiddenFields: hiddenFieldValues,
+    }),
+    [answers, displayQuestions, hiddenFieldValues, survey?.automationRules, survey?.computedFields],
+  );
+
+  const automationState = useMemo(
+    () => evaluateAutomationRules(survey?.automationRules ?? [], {
+      answers,
+      questions: displayQuestions,
+      hiddenFields: hiddenFieldValues,
+      computedFields: calculatedFieldValues,
+    }),
+    [answers, calculatedFieldValues, displayQuestions, hiddenFieldValues, survey?.automationRules],
+  );
+
+  const flowQuestions = useMemo(
+    () => displayQuestions.map((question) => {
+      const visible = automationState.questionVisibility[question.id];
+      const required = automationState.questionRequired[question.id];
+      if (visible === undefined && required === undefined) return question;
+      return {
+        ...question,
+        ...(visible === undefined ? {} : { isVisible: visible }),
+        ...(required ? { isRequired: true } : {}),
+      };
+    }),
+    [automationState.questionRequired, automationState.questionVisibility, displayQuestions],
+  );
+
   // Structural pages, per-answer navigation path, termination and visibility (shared engine).
   const navigation = useMemo(
-    () => computeNavigationPath(displayQuestions, answers),
-    [displayQuestions, answers],
+    () => computeNavigationPath(flowQuestions, answers),
+    [flowQuestions, answers],
   );
   const questionNavigation = useMemo(
-    () => computeQuestionPath(displayQuestions, answers),
-    [displayQuestions, answers],
+    () => computeQuestionPath(flowQuestions, answers),
+    [flowQuestions, answers],
   );
   const { visibility } = navigation;
   const questionPath = questionNavigation.path;
@@ -490,7 +541,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   const currentPageQuestions = useMemo(() => {
     if (!activeQuestionId) return [];
-    const byId = new Map(displayQuestions.map((question) => [question.id, question]));
+    const byId = new Map(flowQuestions.map((question) => [question.id, question]));
     const accompanying = questionNavigation.accompanying.get(activeQuestionId) || [];
     return [...accompanying, activeQuestionId]
       .map((id) => byId.get(id))
@@ -499,7 +550,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         !isSystemFieldBlock(question)
         && visibility.get(question.id) !== false
       ));
-  }, [activeQuestionId, displayQuestions, questionNavigation.accompanying, visibility]);
+  }, [activeQuestionId, flowQuestions, questionNavigation.accompanying, visibility]);
 
   // "Reached by N respondents" in the analytics needs a question id per event, so report every
   // block the respondent is actually shown (once per session), including blocks revealed by logic.
@@ -526,29 +577,29 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   // Answers that count for rules: visible questions on pages the respondent has been through.
   const pathAnswers = useMemo(
-    () => getPathAnswers(displayQuestions, answers, navigation),
-    [displayQuestions, answers, navigation],
+    () => getPathAnswers(flowQuestions, answers, navigation),
+    [flowQuestions, answers, navigation],
   );
 
   const nextStep = useMemo(
     () => (activeQuestionId
-      ? resolveNextQuestion(displayQuestions, answers, activeQuestionId)
+      ? resolveNextQuestion(flowQuestions, answers, activeQuestionId)
       : { type: 'end' as const }),
-    [activeQuestionId, displayQuestions, answers],
+    [activeQuestionId, flowQuestions, answers],
   );
   const isLastPage = nextStep.type === 'end' || nextStep.type === 'terminate';
   const currentQuestion = currentPageQuestions.find((question) => question.id === activeQuestionId) ?? null;
   const canSkipCurrent = Boolean(currentQuestion && !currentQuestion.isRequired);
 
   const questionSerialMap = useMemo(() => {
-    const byId = new Map(displayQuestions.map((question) => [question.id, question]));
+    const byId = new Map(flowQuestions.map((question) => [question.id, question]));
     const ordered = questionPath
       .map((id) => byId.get(id))
       .filter((question): question is (typeof allQuestions)[number] => Boolean(question))
       .filter(isRenderableQuestion);
     return buildQuestionSerialMap(ordered);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayQuestions, questionPath, visibility]);
+  }, [flowQuestions, questionPath, visibility]);
 
   const pathProgress = getQuestionProgress(questionPath, activeQuestionId || '');
   const startsWithSectionTitle = useMemo(() => {
@@ -568,8 +619,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   // `disable_completion` logic actions (e.g. consent = No) block final submission.
   const completionDisabled = useMemo(
-    () => isCompletionDisabledForAnswers(displayQuestions, pathAnswers),
-    [displayQuestions, pathAnswers],
+    () => isCompletionDisabledForAnswers(flowQuestions, pathAnswers) || automationState.completionDisabled,
+    [automationState.completionDisabled, flowQuestions, pathAnswers],
   );
 
   // `?fresh=1` (review/testing aid) forgets this browser's saved progress and result, then starts over.
@@ -660,7 +711,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     if (!survey) return;
 
     if (!isPreviewMode) {
-      const submittableAnswers = getSubmittableAnswers(displayQuestions, answers, {
+      const submittableAnswers = getSubmittableAnswers(flowQuestions, answers, {
         ...navigation,
         enabled: questionNavigation.enabled,
       });
@@ -698,6 +749,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
           ...buildHiddenFieldMetadata(
             resolveHiddenFieldBlockValues(allQuestions, new URLSearchParams(window.location.search)),
           ),
+          ...buildComputedFieldMetadata(calculatedFieldValues),
         },
       });
 
@@ -735,7 +787,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       setFieldError(null);
       return true;
     }
-    const requiredQuestions = applyLogicRequirements([currentQuestion], displayQuestions, answers);
+    const requiredQuestions = applyLogicRequirements([currentQuestion], flowQuestions, answers);
     const message = getFirstValidationError(requiredQuestions, answers)?.message
       || validateRequiredAnswer(requiredQuestions[0], answers[currentQuestion.id]);
     if (message) {
@@ -766,6 +818,21 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
+    if (automationState.jumpToPage && activeQuestionId) {
+      const targetPage = navigation.pages.find((page) => page.number === automationState.jumpToPage);
+      const currentIndex = flowQuestions.findIndex((question) => question.id === activeQuestionId);
+      const targetId = targetPage?.questionIds.find((id) => {
+        const index = flowQuestions.findIndex((question) => question.id === id);
+        return index > currentIndex && questionPath.includes(id);
+      });
+      if (targetId) {
+        setCurrentQuestionId(targetId);
+        setFieldError(null);
+        window.scrollTo?.({ top: 0 });
+        return;
+      }
+    }
+
     if (nextStep.type === 'question') {
       setCurrentQuestionId(nextStep.questionId);
       setFieldError(null);
@@ -785,7 +852,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     setSkippedQuestionIds(nextSkippedIds);
     setFieldError(null);
     const next = resolveNextQuestion(
-      displayQuestions,
+      flowQuestions,
       nextAnswers,
       currentQuestion.id,
     );
@@ -908,7 +975,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         'Thank you for completing the survey',
         'Thank you! Your response has been recorded.',
       ]);
-      actionHref = getEffectiveCompletionRedirect(survey) || undefined;
+      actionHref = getSafeHttpUrl(automationState.completionRedirect) || getEffectiveCompletionRedirect(survey) || undefined;
       actionLabel = survey.thankYouButtonText?.trim() || undefined;
     } else if (shown.outcome === 'closed' || shown.outcome === 'over_quota') {
       title = pickOutcomeText(shown.title, outcomeCopy.title, [
