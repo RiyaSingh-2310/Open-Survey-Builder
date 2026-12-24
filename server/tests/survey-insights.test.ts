@@ -154,4 +154,27 @@ describe('survey insights', () => {
       }),
     ]);
   });
+
+  it('keeps conversion at or below 100 when submissions outnumber recorded views', async () => {
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue(survey as never);
+    vi.mocked(prisma.surveyInsightEvent.findMany).mockResolvedValue([
+      {
+        id: 'e-1',
+        sessionId: 's-1',
+        eventType: 'form_view',
+        questionId: null,
+        createdAt: new Date('2026-04-01T10:00:00.000Z'),
+      },
+    ] as never);
+    vi.mocked(prisma.surveyResponse.count).mockResolvedValue(3 as never);
+
+    const res = await request(app)
+      .get('/api/surveys/survey-1/insights')
+      .set('Authorization', bearer);
+
+    expect(res.status).toBe(200);
+    expect(res.body.overview.views).toBe(1);
+    expect(res.body.overview.submissions).toBe(3);
+    expect(res.body.overview.conversionRate).toBe(100);
+  });
 });

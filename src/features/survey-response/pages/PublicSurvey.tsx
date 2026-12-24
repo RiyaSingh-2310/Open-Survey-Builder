@@ -909,6 +909,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         'This form is no longer accepting responses.',
         'This form is no longer accepting new responses.',
         'This survey is no longer accepting responses.',
+        'This survey is not accepting responses right now.',
+        'Thank you for your interest. No further responses can be accepted.',
         DEFAULT_TERMINATION_MESSAGE,
       ]);
     } else {

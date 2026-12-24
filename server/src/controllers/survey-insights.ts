@@ -215,6 +215,8 @@ export const getSurveyInsights = async (req: Request, res: Response) => {
 
     const views = viewSessions.size;
     const starts = startSessions.size;
+    // API or untracked submissions can outnumber recorded views. Keep the rate within 0–100.
+    const conversionBase = Math.max(views, submissions);
 
     res.json({
       overview: {
@@ -223,7 +225,7 @@ export const getSurveyInsights = async (req: Request, res: Response) => {
         submissions,
         // Additive field: screened-out sessions (never counted as submissions or drop-offs).
         terminated: terminatedSessions.size,
-        conversionRate: views > 0 ? Math.round((submissions / views) * 1000) / 10 : 0,
+        conversionRate: conversionBase > 0 ? Math.round((submissions / conversionBase) * 1000) / 10 : 0,
       },
       questionDropOff,
     });
