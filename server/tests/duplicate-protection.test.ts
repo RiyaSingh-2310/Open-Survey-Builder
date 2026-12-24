@@ -29,6 +29,7 @@ vi.mock('../src/prisma.js', () => ({
       count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     teamMember: {
       findFirst: vi.fn(),

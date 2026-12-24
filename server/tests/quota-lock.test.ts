@@ -26,6 +26,7 @@ vi.mock('../src/prisma.js', () => ({
       findMany: vi.fn(),
       count: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     teamMember: { findFirst: vi.fn() },
     $transaction: vi.fn(),
@@ -65,6 +66,11 @@ describe('Quota submission lock', () => {
       ...baseResponse,
       ...data,
     })) as never);
+    vi.mocked(prisma.surveyResponse.updateMany).mockImplementation((async ({ data }: { data: Record<string, unknown> }) => {
+      const saved = await prisma.surveyResponse.update({ where: { id: baseResponse.id }, data } as never);
+      vi.mocked(prisma.surveyResponse.findUnique).mockResolvedValue(saved as never);
+      return { count: 1 };
+    }) as never);
     vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma)) as never);
     vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: survey.id }] as never);
   });
@@ -88,7 +94,7 @@ describe('Quota submission lock', () => {
     expect(res.body.code).toBe('RESPONSE_LIMIT_REACHED');
     expect(prisma.$transaction).toHaveBeenCalled();
     expect(prisma.$queryRaw).toHaveBeenCalled();
-    expect(prisma.surveyResponse.update).not.toHaveBeenCalled();
+    expect(prisma.surveyResponse.updateMany).not.toHaveBeenCalled();
   });
 
   it('stores the response when the locked recount still has a free slot', async () => {

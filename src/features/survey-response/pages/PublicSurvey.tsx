@@ -148,6 +148,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
   const [skippedQuestionIds, setSkippedQuestionIds] = useState<string[]>([]);
   const restoredRef = useRef(false);
   const formStartSentRef = useRef(false);
+  // Blocks a second final submit before React re-renders the disabled Submit button.
+  const finalSubmitLockRef = useRef(false);
   // Preview has no response session; use a per-load seed so randomization can still be previewed.
   const previewSeedRef = useRef(`preview-${Math.random().toString(36).slice(2)}`);
 
@@ -353,6 +355,11 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     nextSkippedIds.forEach((questionId) => {
       delete submittableAnswers[questionId];
     });
+    if (finalSubmitLockRef.current) {
+      return;
+    }
+    finalSubmitLockRef.current = true;
+
     const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
       questionId,
       value
@@ -367,29 +374,34 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return acc;
     }, {});
 
-    await submitResponse({
-      surveyId: survey.id,
-      answers: formattedAnswers,
-      responseId: responseId || undefined,
-      sessionToken: sessionToken || undefined,
-      publicCode,
-      participantEmail: respondentEmail.trim() || undefined,
-      metadata: {
-        submitTime: new Date().toISOString(),
-        userAgent: navigator.userAgent,
-        respondentName: respondentName.trim() || undefined,
-        respondentEmail: respondentEmail.trim() || undefined,
-        deviceToken: getOrCreateDeviceToken(),
-        skippedQuestionIds: nextSkippedIds,
-        ...(Object.keys(npsMetadata).length > 0 ? { nps: npsMetadata } : {}),
-        ...(usesRandomization(allQuestions, survey.settings) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
-        ...(questionOrder?.length ? { questionOrder } : {}),
-        ...buildHiddenFieldMetadata(
-          resolveHiddenFieldBlockValues(survey.questions || [], new URLSearchParams(window.location.search)),
-        ),
-        ...buildComputedFieldMetadata(calculatedFieldValues),
-      },
-    });
+    try {
+      await submitResponse({
+        surveyId: survey.id,
+        answers: formattedAnswers,
+        responseId: responseId || undefined,
+        sessionToken: sessionToken || undefined,
+        publicCode,
+        participantEmail: respondentEmail.trim() || undefined,
+        metadata: {
+          submitTime: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          respondentName: respondentName.trim() || undefined,
+          respondentEmail: respondentEmail.trim() || undefined,
+          deviceToken: getOrCreateDeviceToken(),
+          skippedQuestionIds: nextSkippedIds,
+          ...(Object.keys(npsMetadata).length > 0 ? { nps: npsMetadata } : {}),
+          ...(usesRandomization(allQuestions, survey.settings) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+          ...(questionOrder?.length ? { questionOrder } : {}),
+          ...buildHiddenFieldMetadata(
+            resolveHiddenFieldBlockValues(survey.questions || [], new URLSearchParams(window.location.search)),
+          ),
+          ...buildComputedFieldMetadata(calculatedFieldValues),
+        },
+      });
+    } catch (error) {
+      finalSubmitLockRef.current = false;
+      throw error;
+    }
 
     // The response is final: drop the local draft so a reload does not resume a submitted response.
     markSubmitted();

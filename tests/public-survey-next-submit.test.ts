@@ -19,4 +19,11 @@ describe('public survey Next/Submit buttons', () => {
     expect(source).toMatch(/<Button key="next-page" type="button" onClick=\{handleNext\}>/);
     expect(source).toMatch(/key="submit-survey"\s+type="submit"/);
   });
+
+  it('locks a second final submit until the first request fails', () => {
+    expect(source).toContain('const finalSubmitLockRef = useRef(false)');
+    expect(source).toMatch(/if \(finalSubmitLockRef\.current\) \{\s*return;\s*\}/);
+    expect(source).toContain('finalSubmitLockRef.current = true');
+    expect(source).toContain('finalSubmitLockRef.current = false');
+  });
 });

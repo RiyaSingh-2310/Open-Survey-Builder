@@ -48,6 +48,7 @@ export const useSurveyResponseLogic = (
   // Set once the response is submitted so late effects (page index sync, answer edits) cannot
   // re-create a draft that points at an already-submitted response.
   const submittedRef = useRef(false);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     const existingDraft = getStoredResponseDraft(effectiveDraftKey);
@@ -174,7 +175,7 @@ export const useSurveyResponseLogic = (
   }, [effectiveDraftKey, responseId, sessionToken]);
 
   const handleSubmit = useCallback(async (isPublished: boolean) => {
-    if (!surveyId) {
+    if (!surveyId || submitLockRef.current) {
       return;
     }
 
@@ -183,14 +184,20 @@ export const useSurveyResponseLogic = (
       value,
     }));
 
-    await submitResponse({
-      surveyId,
-      answers: formattedAnswers,
-      metadata: { isPublished },
-      responseId: responseId || undefined,
-      sessionToken: sessionToken || undefined,
-      publicCode,
-    });
+    submitLockRef.current = true;
+    try {
+      await submitResponse({
+        surveyId,
+        answers: formattedAnswers,
+        metadata: { isPublished },
+        responseId: responseId || undefined,
+        sessionToken: sessionToken || undefined,
+        publicCode,
+      });
+    } catch (error) {
+      submitLockRef.current = false;
+      throw error;
+    }
 
     markSubmitted();
   }, [answers, markSubmitted, publicCode, responseId, sessionToken, submitResponse, surveyId]);

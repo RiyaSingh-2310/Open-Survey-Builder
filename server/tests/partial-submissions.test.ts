@@ -56,6 +56,7 @@ vi.mock('../src/prisma.js', () => ({
       findMany: vi.fn(),
       count: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     teamMember: {
       findFirst: vi.fn(),
@@ -92,6 +93,11 @@ describe('partial submissions', () => {
       answers: [{ questionId: 'q-name', value: 'Ada' }],
       metadata: { checkpointAt: '2026-04-01T19:20:00.000Z' },
     } as never);
+    vi.mocked(prisma.surveyResponse.updateMany).mockImplementation((async ({ data }: { data: Record<string, unknown> }) => {
+      const saved = await prisma.surveyResponse.update({ where: { id: responseSession.id }, data } as never);
+      vi.mocked(prisma.surveyResponse.findUnique).mockResolvedValue(saved as never);
+      return { count: 1 };
+    }) as never);
 
     const res = await request(app)
       .post('/api/surveys/respond')

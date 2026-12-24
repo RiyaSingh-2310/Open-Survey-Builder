@@ -872,6 +872,31 @@ const countSubmittedResponses = (
  * The survey row stays locked until the submitted status is written, so two
  * simultaneous last-slot submissions cannot both pass the quota check.
  */
+/**
+ * Writes a final or partial response only while it is still open.
+ * A second concurrent submit sees count 0 and must not send another success.
+ */
+const finalizeExistingResponse = async (
+  client: Pick<typeof prisma, 'surveyResponse'>,
+  responseId: string,
+  data: Record<string, unknown>,
+) => {
+  const claimed = await client.surveyResponse.updateMany({
+    where: {
+      id: responseId,
+      deletedAt: null,
+      status: { notIn: ['submitted', 'terminated'] },
+    },
+    data: data as never,
+  });
+
+  if (claimed.count !== 1) {
+    return null;
+  }
+
+  return client.surveyResponse.findUnique({ where: { id: responseId } });
+};
+
 const persistSubmittedResponse = async <T>(
   survey: { id: string; settings?: unknown },
   write: (client: Pick<typeof prisma, 'surveyResponse'>) => Promise<T>,
@@ -1173,22 +1198,22 @@ export const submitResponse = async (req: Request, res: Response) => {
         if (!restriction.ok) {
           return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
         }
-        const terminatedResponse = await prisma.surveyResponse.update({
-          where: { id: responseId as string },
-          data: {
-            answers: toInputJsonValue(answers || []),
-            metadata: toInputJsonValue(preserveQuestionOrderMetadata(
-              existingResponse.metadata,
-              withComputedFieldMetadata(survey, answers, terminatedMetadata),
-            )),
-            participantEmail: respondentEmailValue,
-            respondentName: respondentNameValue,
-            deviceTokenHash,
-            participantId: existingResponse.participantId ?? participantId,
-            status: 'terminated',
-            submittedAt: new Date(),
-          },
+        const terminatedResponse = await finalizeExistingResponse(prisma, responseId as string, {
+          answers: toInputJsonValue(answers || []),
+          metadata: toInputJsonValue(preserveQuestionOrderMetadata(
+            existingResponse.metadata,
+            withComputedFieldMetadata(survey, answers, terminatedMetadata),
+          )),
+          participantEmail: respondentEmailValue,
+          respondentName: respondentNameValue,
+          deviceTokenHash,
+          participantId: existingResponse.participantId ?? participantId,
+          status: 'terminated',
+          submittedAt: new Date(),
         });
+        if (!terminatedResponse) {
+          return res.status(400).json({ message: 'Response has already been submitted' });
+        }
 
         if (isTerminatedSubmission) {
           return res.status(200).json(terminatedResponse);
@@ -1203,18 +1228,18 @@ export const submitResponse = async (req: Request, res: Response) => {
       }
 
       if (isPartialSubmission) {
-        const updatedResponse = await prisma.surveyResponse.update({
-          where: { id: responseId as string },
-          data: {
-            answers: toInputJsonValue(sanitizePartialSubmissionAnswers(survey, answers)),
-            metadata: toInputJsonValue(preserveQuestionOrderMetadata(existingResponse.metadata, metadata || {})),
-            participantEmail: respondentEmailValue,
-            respondentName: respondentNameValue,
-            deviceTokenHash,
-            participantId: existingResponse.participantId ?? participantId,
-            status: 'partial',
-          },
+        const updatedResponse = await finalizeExistingResponse(prisma, responseId as string, {
+          answers: toInputJsonValue(sanitizePartialSubmissionAnswers(survey, answers)),
+          metadata: toInputJsonValue(preserveQuestionOrderMetadata(existingResponse.metadata, metadata || {})),
+          participantEmail: respondentEmailValue,
+          respondentName: respondentNameValue,
+          deviceTokenHash,
+          participantId: existingResponse.participantId ?? participantId,
+          status: 'partial',
         });
+        if (!updatedResponse) {
+          return res.status(400).json({ message: 'Response has already been submitted' });
+        }
 
         return res.status(200).json(updatedResponse);
       }
@@ -1234,21 +1259,18 @@ export const submitResponse = async (req: Request, res: Response) => {
         return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
       }
 
-      const persisted = await persistSubmittedResponse(survey, (client) => client.surveyResponse.update({
-        where: { id: responseId as string },
-        data: {
-          answers: toInputJsonValue(finalOutcome.answers),
-          metadata: toInputJsonValue(preserveQuestionOrderMetadata(
-            existingResponse.metadata,
-            withComputedFieldMetadata(survey, finalOutcome.answers, metadata || {}),
-          )),
-          participantEmail: respondentEmailValue,
-          respondentName: respondentNameValue,
-          deviceTokenHash,
-          participantId: existingResponse.participantId ?? participantId,
-          status: 'submitted',
-          submittedAt: new Date(),
-        },
+      const persisted = await persistSubmittedResponse(survey, (client) => finalizeExistingResponse(client, responseId as string, {
+        answers: toInputJsonValue(finalOutcome.answers),
+        metadata: toInputJsonValue(preserveQuestionOrderMetadata(
+          existingResponse.metadata,
+          withComputedFieldMetadata(survey, finalOutcome.answers, metadata || {}),
+        )),
+        participantEmail: respondentEmailValue,
+        respondentName: respondentNameValue,
+        deviceTokenHash,
+        participantId: existingResponse.participantId ?? participantId,
+        status: 'submitted',
+        submittedAt: new Date(),
       }));
       if ('denial' in persisted) {
         return res.status(persisted.denial.status).json({
@@ -1257,6 +1279,9 @@ export const submitResponse = async (req: Request, res: Response) => {
           title: persisted.denial.title,
           description: persisted.denial.description,
         });
+      }
+      if (!persisted.saved) {
+        return res.status(400).json({ message: 'Response has already been submitted' });
       }
       const updatedResponse = persisted.saved;
 

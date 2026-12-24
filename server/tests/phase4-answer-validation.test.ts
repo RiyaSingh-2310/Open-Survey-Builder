@@ -42,7 +42,7 @@ vi.mock('../src/prisma.js', () => ({
   prisma: {
     survey: { findUnique: vi.fn() },
     surveyResponse: {
-      create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), update: vi.fn(),
+      create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), update: vi.fn(), updateMany: vi.fn(),
     },
     teamMember: { findFirst: vi.fn() },
   },
@@ -167,6 +167,11 @@ describe('POST /api/surveys/respond (server-side validation)', () => {
     vi.mocked(prisma.surveyResponse.update).mockImplementation((async ({ data }: { data: Record<string, unknown> }) => ({
       ...baseResponse, ...data,
     })) as never);
+    vi.mocked(prisma.surveyResponse.updateMany).mockImplementation((async ({ data }: { data: Record<string, unknown> }) => {
+      const saved = await prisma.surveyResponse.update({ where: { id: baseResponse.id }, data } as never);
+      vi.mocked(prisma.surveyResponse.findUnique).mockResolvedValue(saved as never);
+      return { count: 1 };
+    }) as never);
     vi.mocked(prisma.surveyResponse.create).mockImplementation((async ({ data }: { data: Record<string, unknown> }) => ({
       id: 'created', ...data,
     })) as never);

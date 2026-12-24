@@ -50,6 +50,6 @@ describe('public survey response session start', () => {
       path.resolve(__dirname, '../src/features/survey-response/pages/PublicSurvey.tsx'),
       'utf8',
     );
-    expect(page).toMatch(/await submitResponse\([\s\S]*?\);\s*\/\/ The response is final[\s\S]*?markSubmitted\(\);/);
+    expect(page).toMatch(/await submitResponse\([\s\S]*?\);\s*\} catch \(error\) \{[\s\S]*?finalSubmitLockRef\.current = false;[\s\S]*?\}\s*\/\/ The response is final[\s\S]*?markSubmitted\(\);/);
   });
 });

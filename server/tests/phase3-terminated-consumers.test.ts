@@ -95,6 +95,11 @@ describe('Phase 3 — terminated responses on the server', () => {
       ...baseResponse,
       ...data,
     })) as never);
+    vi.mocked(prisma.surveyResponse.updateMany).mockImplementation((async ({ data }: { data: Record<string, unknown> }) => {
+      const saved = await prisma.surveyResponse.update({ where: { id: baseResponse.id }, data } as never);
+      vi.mocked(prisma.surveyResponse.findUnique).mockResolvedValue(saved as never);
+      return { count: 1 };
+    }) as never);
   });
 
   describe('notifications / automations', () => {

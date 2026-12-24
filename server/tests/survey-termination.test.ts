@@ -50,6 +50,7 @@ vi.mock('../src/prisma.js', () => ({
       findMany: vi.fn(),
       count: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     teamMember: { findFirst: vi.fn() },
   },
@@ -80,6 +81,11 @@ describe('survey termination (server)', () => {
       ...baseResponse,
       ...data,
     })) as never);
+    vi.mocked(prisma.surveyResponse.updateMany).mockImplementation((async ({ data }: { data: Record<string, unknown> }) => {
+      const saved = await prisma.surveyResponse.update({ where: { id: baseResponse.id }, data } as never);
+      vi.mocked(prisma.surveyResponse.findUnique).mockResolvedValue(saved as never);
+      return { count: 1 };
+    }) as never);
   });
 
   it('evaluates termination rules for the submitted answers', () => {
