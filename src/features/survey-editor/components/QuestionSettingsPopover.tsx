@@ -281,6 +281,56 @@ const SettingsSection: React.FC<{
         </>
       )}
 
+      {(blockType === 'date' || blockType === 'dateRange') && (
+        <>
+          <label className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+            <span>Earliest date</span>
+            <input
+              type="date"
+              value={question.minDate ?? ''}
+              data-testid="validation-min-date"
+              onChange={(event) => onChange({ minDate: event.target.value || undefined })}
+              className="h-8 rounded-lg border border-border/70 bg-background px-2"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+            <span>Latest date</span>
+            <input
+              type="date"
+              value={question.maxDate ?? ''}
+              data-testid="validation-max-date"
+              onChange={(event) => onChange({ maxDate: event.target.value || undefined })}
+              className="h-8 rounded-lg border border-border/70 bg-background px-2"
+            />
+          </label>
+        </>
+      )}
+
+      {blockType === 'time' && (
+        <>
+          <label className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+            <span>Earliest time</span>
+            <input
+              type="time"
+              value={question.minTime ?? ''}
+              data-testid="validation-min-time"
+              onChange={(event) => onChange({ minTime: event.target.value || undefined })}
+              className="h-8 rounded-lg border border-border/70 bg-background px-2"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+            <span>Latest time</span>
+            <input
+              type="time"
+              value={question.maxTime ?? ''}
+              data-testid="validation-max-time"
+              onChange={(event) => onChange({ maxTime: event.target.value || undefined })}
+              className="h-8 rounded-lg border border-border/70 bg-background px-2"
+            />
+          </label>
+        </>
+      )}
+
       {supportsNumberLimits && (
         <>
           <OptionalNumberRow

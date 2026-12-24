@@ -59,10 +59,7 @@ export const getFormClosedState = (
   };
 };
 
-export const getResponseLimitState = (
-  survey: { settings?: unknown },
-  submittedCount: number,
-): FormAccessDenial | null => {
+export const getMaxSubmissions = (survey: { settings?: unknown }): number | null => {
   const access = getAccessSettings(survey);
   if (!access) {
     return null;
@@ -73,6 +70,18 @@ export const getResponseLimitState = (
     : Number(access.maxSubmissions);
 
   if (!Number.isFinite(maxSubmissions) || maxSubmissions <= 0) {
+    return null;
+  }
+
+  return maxSubmissions;
+};
+
+export const getResponseLimitState = (
+  survey: { settings?: unknown },
+  submittedCount: number,
+): FormAccessDenial | null => {
+  const maxSubmissions = getMaxSubmissions(survey);
+  if (maxSubmissions === null) {
     return null;
   }
 

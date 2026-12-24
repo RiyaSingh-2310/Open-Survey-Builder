@@ -211,6 +211,35 @@ const resolveVisibility = (questions: JsonRecord[], answers: AnswerMap): Map<str
   return visibility;
 };
 
+/** Mirrors client enable/disable logic. Missing entries mean the question stays enabled. */
+export const resolveEnabled = (questions: JsonRecord[], answers: AnswerMap): Map<string, boolean> => {
+  const enabled = new Map<string, boolean>();
+  questions.forEach((question) => enabled.set(asString(question.id), true));
+
+  const enableTargets = new Set<string>();
+  questions.forEach((question) => {
+    if (!hasConditionRule(question.logic)) return;
+    actionsOf(question.logic).forEach((action) => {
+      if (action.type === 'enable_block' && typeof action.targetId === 'string') enableTargets.add(action.targetId);
+    });
+  });
+  enableTargets.forEach((id) => {
+    if (enabled.has(id)) enabled.set(id, false);
+  });
+
+  questions.forEach((question) => {
+    if (!hasConditionRule(question.logic) || !ruleMatches(question.logic, answers)) return;
+    actionsOf(question.logic).forEach((action) => {
+      const targetId = asString(action.targetId);
+      if (!targetId || !enabled.has(targetId)) return;
+      if (action.type === 'disable_block') enabled.set(targetId, false);
+      if (action.type === 'enable_block') enabled.set(targetId, true);
+    });
+  });
+
+  return enabled;
+};
+
 interface Page { index: number; questionIds: string[] }
 
 const buildPages = (questions: JsonRecord[]): Page[] => {
@@ -266,6 +295,7 @@ export interface SurveyWalk {
   /** Answerable questions the respondent actually reached. */
   activeQuestionIds: Set<string>;
   visibility: Map<string, boolean>;
+  enabled: Map<string, boolean>;
   pageByQuestion: Map<string, number>;
   questions: JsonRecord[];
   /** Answers of visible questions on the walked path (stale answers removed). */
@@ -353,6 +383,7 @@ export const walkSurvey = (
   pages.forEach((page) => page.questionIds.forEach((id) => pageByQuestion.set(id, page.index)));
   const byId = new Map(questions.map((question) => [asString(question.id), question]));
   const visibility = resolveVisibility(questions, answers);
+  const enabled = resolveEnabled(questions, answers);
   const order = new Map(questions.map((question, index) => [asString(question.id), index]));
 
   const firstShownFrom = (fromIndex: number): JsonRecord | null => {
@@ -403,7 +434,9 @@ export const walkSurvey = (
   ));
   const jumpRules = questions.filter((question) => (
     isRuleActive(question.logic)
-    && actionsOf(question.logic as JsonRecord).some((action) => action.type === 'jump_to_page' || action.type === 'jump_to_block')
+    && actionsOf(question.logic as JsonRecord).some((action) => (
+      action.type === 'jump_to_page' || action.type === 'jump_to_block' || action.type === 'jump_to_submit'
+    ))
   ));
 
   let current = firstShownFrom(0);
@@ -438,11 +471,18 @@ export const walkSurvey = (
     if (termination) break;
 
     let destinationId = optionJumpTarget(current, scoped);
+    let skipToSubmit = false;
     for (const carrier of jumpRules) {
       const logic = carrier.logic as JsonRecord;
       if (triggerQuestionId(carrier, logic, order) !== hereId || !ruleMatches(logic, scoped)) continue;
-      const jumpAction = actionsOf(logic).find((action) => action.type === 'jump_to_page' || action.type === 'jump_to_block');
+      const jumpAction = actionsOf(logic).find((action) => (
+        action.type === 'jump_to_page' || action.type === 'jump_to_block' || action.type === 'jump_to_submit'
+      ));
       if (!jumpAction) continue;
+      if (jumpAction.type === 'jump_to_submit') {
+        skipToSubmit = true;
+        break;
+      }
       if (jumpAction.type === 'jump_to_block') {
         const targetId = asString(jumpAction.targetId);
         if ((order.get(targetId) ?? -1) > (order.get(hereId) ?? -1)) destinationId = targetId;
@@ -457,6 +497,7 @@ export const walkSurvey = (
       }
       if (destinationId) break;
     }
+    if (skipToSubmit) break;
 
     const exclusive = exclusiveJumpTargets(current);
     if (destinationId && exclusive.length > 1) {
@@ -491,6 +532,7 @@ export const walkSurvey = (
     activePages,
     activeQuestionIds,
     visibility,
+    enabled,
     pageByQuestion,
     questions,
     effective: scopedAnswers(answers, visibility, activeQuestionIds, byId),

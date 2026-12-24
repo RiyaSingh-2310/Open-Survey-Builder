@@ -38,7 +38,7 @@ import {
   resolveHiddenFieldBlockValues,
 } from '@/features/survey-response/lib/hidden-fields';
 import { getProgressState } from '@/features/survey-response/lib/public-survey-theme';
-import { applyLogicRequirements, isCompletionDisabledForAnswers } from '@/features/survey-response/lib/question-visibility';
+import { applyLogicRequirements, applyQuestionEnabledState, isCompletionDisabledForAnswers } from '@/features/survey-response/lib/question-visibility';
 import {
   computeNavigationPath,
   computeQuestionPath,
@@ -316,10 +316,14 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    const visibleQuestions = getActiveQuestions(displayQuestions, {
-      ...navigation,
-      questionPath,
-    }).filter((question) => !nextSkippedIds.includes(question.id) || question.isRequired);
+    const visibleQuestions = applyQuestionEnabledState(
+      getActiveQuestions(displayQuestions, {
+        ...navigation,
+        questionPath,
+      }).filter((question) => !nextSkippedIds.includes(question.id) || question.isRequired),
+      displayQuestions,
+      nextAnswers,
+    );
     const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, displayQuestions, nextAnswers), nextAnswers);
     if (validationError) {
       setCurrentQuestionId(validationError.questionId);
@@ -338,6 +342,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     const submittableAnswers = getSubmittableAnswers(displayQuestions, nextAnswers, {
       ...navigation,
       questionPath,
+      enabled: questionNavigation.enabled,
     });
     nextSkippedIds.forEach((questionId) => {
       delete submittableAnswers[questionId];
@@ -655,7 +660,10 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     if (!survey) return;
 
     if (!isPreviewMode) {
-      const submittableAnswers = getSubmittableAnswers(displayQuestions, answers, navigation);
+      const submittableAnswers = getSubmittableAnswers(displayQuestions, answers, {
+        ...navigation,
+        enabled: questionNavigation.enabled,
+      });
       const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
         questionId,
         value,
@@ -723,6 +731,10 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   const validateCurrentQuestion = (): boolean => {
     if (!currentQuestion) return true;
+    if (questionNavigation.enabled.get(currentQuestion.id) === false) {
+      setFieldError(null);
+      return true;
+    }
     const requiredQuestions = applyLogicRequirements([currentQuestion], displayQuestions, answers);
     const message = getFirstValidationError(requiredQuestions, answers)?.message
       || validateRequiredAnswer(requiredQuestions[0], answers[currentQuestion.id]);
@@ -1123,6 +1135,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
                   }}
                   responseId={responseId}
                   error={question.id === activeQuestionId ? fieldError : null}
+                  disabled={questionNavigation.enabled.get(question.id) === false}
                 />
               ))}
 

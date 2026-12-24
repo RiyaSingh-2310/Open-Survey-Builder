@@ -15,6 +15,7 @@ interface QuestionItemProps {
   responseId?: string;
   onRecordingComplete?: (questionId: string, recordingUrl: string) => void;
   error?: string | null;
+  disabled?: boolean;
 }
 
 export const QuestionItem: React.FC<QuestionItemProps> = ({
@@ -25,6 +26,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   responseId,
   onRecordingComplete,
   error,
+  disabled = false,
 }) => {
   const isContent = isContentBlock(question);
   const safeFigmaUrl = getSafeHttpUrl(question.figmaPrototypeUrl);
@@ -77,12 +79,15 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
         )}
 
         <div className="pt-4">
+          <fieldset disabled={disabled} className="min-w-0 border-0 p-0" data-disabled={disabled ? 'true' : undefined}>
           <QuestionRenderer 
             question={question} 
             answers={answers} 
-            onAnswerChange={onAnswerChange}
+            onAnswerChange={disabled ? () => undefined : onAnswerChange}
             error={error}
+            disabled={disabled}
           />
+          </fieldset>
           {error ? (
             <p
               id={`question-${question.id}-error`}

@@ -39,6 +39,9 @@ export const validateSurveyLogicForPublish = (questionsInput: unknown): string[]
           issues.push('Skip logic can only move forward.');
         }
       }
+      if ((action.type === 'disable_block' || action.type === 'enable_block') && !ids.has(asString(action.targetId))) {
+        issues.push('An enable or disable rule points to a missing question.');
+      }
       if (action.type === 'jump_to_page') {
         const page = typeof action.page === 'number' ? action.page : Number(action.page);
         if (!Number.isFinite(page) || page < 1) {

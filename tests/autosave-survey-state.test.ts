@@ -35,6 +35,12 @@ describe('autosave survey state regressions', () => {
     expect(surveyStateSource).toContain('localDirtyRef');
   });
 
+  it('clears the unsaved flag after a successful publish when nothing else is pending', () => {
+    expect(surveyStateSource).toContain('Publish is persisted immediately');
+    expect(surveyStateSource).toContain('delete remainingPending.isPublished');
+    expect(surveyStateSource).toMatch(/if \(publishOnly\) \{[\s\S]*localDirtyRef\.current = false/);
+  });
+
   it('only toasts on manual saves, not every autosave', () => {
     expect(surveyStateSource).toContain("if (reason === 'manual')");
     expect(surveyStateSource).toMatch(/reason === 'manual'[\s\S]*Survey saved/);

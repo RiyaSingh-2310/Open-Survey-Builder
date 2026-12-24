@@ -9,7 +9,7 @@ import type {
   UploadedFileValue,
   VerificationAnswerValue,
 } from '@/types/survey';
-import { validateDateValue, validateTimeValue } from '@/lib/date-time';
+import { validateDateRangeValue, validateDateValue, validateTimeValue } from '@/lib/date-time';
 import { npsFollowUpKey, parseNpsScore } from '@/lib/nps';
 
 const encodeArrayBufferToBase64 = (buffer: ArrayBuffer): string => {
@@ -177,9 +177,13 @@ export const validateTextAnswer = (
         return 'Enter a valid URL starting with http:// or https://.';
       }
     case 'date':
-      return validateDateValue(text);
+      return validateDateValue(text, { min: question.minDate, max: question.maxDate });
+    case 'dateRange': {
+      const [from, to] = text.split('/');
+      return validateDateRangeValue({ from, to }, { min: question.minDate, max: question.maxDate });
+    }
     case 'time':
-      return validateTimeValue(text);
+      return validateTimeValue(text, { min: question.minTime, max: question.maxTime });
     default:
       return null;
   }

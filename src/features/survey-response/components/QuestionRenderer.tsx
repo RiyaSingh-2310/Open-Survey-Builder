@@ -1,10 +1,11 @@
 import React from 'react';
 
 import { DatePicker } from '@/components/ui/date-picker';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { TimePicker } from '@/components/ui/time-picker';
-import { validateDateValue, validateTimeValue } from '@/lib/date-time';
+import { validateDateRangeValue, validateDateValue, validateTimeValue, type DateRangeValue } from '@/lib/date-time';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -49,6 +50,7 @@ interface QuestionRendererProps {
   answers: Record<string, AnswerValue>;
   onAnswerChange: (questionId: string, value: AnswerValue) => void;
   error?: string | null;
+  disabled?: boolean;
 }
 
 /** "12 / 200" under a text answer that has a character limit; the minimum is shown until it is reached. */
@@ -71,11 +73,17 @@ const CharacterCounter: React.FC<{ question: Question; length: number }> = ({ qu
   );
 };
 
+const parseDateRangeAnswer = (value: string): DateRangeValue => {
+  const [from, to] = value.split('/');
+  return { from: from || undefined, to: to || undefined };
+};
+
 export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
   question,
   answers,
   onAnswerChange,
   error,
+  disabled = false,
 }) => {
   const normalizedBlockType = getNormalizedBlockType(question);
 
@@ -196,7 +204,10 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
           onChange={(next) => onAnswerChange(question.id, next)}
           placeholder={question.placeholder || 'Select a date'}
           aria-label={question.text || 'Select a date'}
-          error={value ? validateDateValue(value) : null}
+          min={question.minDate}
+          max={question.maxDate}
+          disabled={disabled}
+          error={value ? validateDateValue(value, { min: question.minDate, max: question.maxDate }) : null}
           variant="field"
         />
       );
@@ -210,7 +221,27 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
           onChange={(next) => onAnswerChange(question.id, next)}
           placeholder={question.placeholder || 'Select a time'}
           aria-label={question.text || 'Select a time'}
-          error={value ? validateTimeValue(value) : null}
+          min={question.minTime}
+          max={question.maxTime}
+          disabled={disabled}
+          error={value ? validateTimeValue(value, { min: question.minTime, max: question.maxTime }) : null}
+          variant="field"
+        />
+      );
+    }
+
+    if (inputType === 'dateRange') {
+      const range = parseDateRangeAnswer(value);
+      return (
+        <DateRangePicker
+          id={`date-range-${question.id}`}
+          value={range}
+          onChange={(next) => onAnswerChange(question.id, next.from || next.to ? `${next.from ?? ''}/${next.to ?? ''}` : '')}
+          placeholder={question.placeholder || 'Select a date range'}
+          min={question.minDate}
+          max={question.maxDate}
+          disabled={disabled}
+          error={value ? validateDateRangeValue(range, { min: question.minDate, max: question.maxDate }) : null}
           variant="field"
         />
       );

@@ -470,7 +470,30 @@ export const useSurveyState = (surveyId: string | undefined) => {
       if (result.publicCode && result.publicCode !== survey.publicCode) {
         debugLog(`Received new public code from database: ${result.publicCode}`);
         setSurvey((prev) => ({ ...prev, publicCode: result.publicCode }));
-        updateLocalCache({ publicCode: result.publicCode });
+      }
+
+      // Publish is persisted immediately. Do not leave the editor dirty when
+      // that was the only pending change, or a later navigation warns about
+      // unsaved work that is already live.
+      const remainingPending = { ...pendingUpdatesRef.current };
+      delete remainingPending.isPublished;
+      delete remainingPending.id;
+      const publishOnly = Object.keys(remainingPending).length === 0;
+      updateLocalCache({
+        isPublished: newPublishState,
+        ...(result.publicCode ? { publicCode: result.publicCode } : {}),
+      });
+      if (publishOnly) {
+        pendingUpdatesRef.current = {};
+        setPendingUpdates({});
+        localDirtyRef.current = false;
+        lastSavedFingerprintRef.current = fingerprintSurveyPayload(
+          buildPersistablePayload(
+            { ...surveyRef.current, isPublished: newPublishState, publicCode: result.publicCode || surveyRef.current.publicCode },
+            questionsRef.current,
+            {},
+          ),
+        );
       }
 
       queryClient.invalidateQueries({ queryKey: ['surveys'] });

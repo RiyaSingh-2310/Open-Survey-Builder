@@ -265,6 +265,8 @@ const TextInputPreview: React.FC<{ question: Question }> = ({ question }) => {
               ? 'Date picker preview'
               : blockType === 'time'
                 ? 'Time picker preview'
+                : blockType === 'dateRange'
+                  ? 'Date range picker preview'
                 : blockType === 'longText'
                   ? 'Long answer preview'
                   : 'Short answer preview';

@@ -16,6 +16,7 @@ import {
   countLogicConditions,
   doesLogicRuleMatch,
   isLogicRuleActive,
+  resolveQuestionEnabled,
   resolveQuestionVisibility,
 } from './question-visibility';
 
@@ -77,6 +78,8 @@ export interface QuestionNavigation {
   path: string[];
   termination: TerminationInfo | null;
   visibility: Map<string, boolean>;
+  /** False when enable/disable logic currently turns the question off. */
+  enabled: Map<string, boolean>;
   /** Content / media blocks shown with each answerable question. */
   accompanying: Map<string, string[]>;
 }
@@ -163,7 +166,11 @@ const collectNavigationRules = (
   }));
 
 const isTerminateAction = (action: LogicAction): action is LogicActionTerminate => action.type === 'terminate_survey';
-const isJumpAction = (action: LogicAction): boolean => action.type === 'jump_to_page' || action.type === 'jump_to_block';
+const isJumpAction = (action: LogicAction): boolean => (
+  action.type === 'jump_to_page' || action.type === 'jump_to_block' || action.type === 'jump_to_submit'
+);
+
+const JUMP_TO_SUBMIT = '__submit__';
 
 /** Answers of visible questions that live on the pages the respondent has been through. */
 export const getEffectiveAnswers = (
@@ -249,6 +256,8 @@ const resolveJumpTarget = (
     target = Number.isFinite(action.page) ? Math.trunc(action.page) - 1 : undefined;
   } else if (action.type === 'jump_to_block') {
     target = pageByQuestion.get(action.targetId);
+  } else if (action.type === 'jump_to_submit') {
+    return pages.length;
   }
 
   if (target === undefined || target <= currentPage || target >= pages.length) {
@@ -331,6 +340,10 @@ const stepFrom = (
       destination = target;
       break;
     }
+  }
+
+  if (destination >= state.pages.length) {
+    return { type: 'end' };
   }
 
   const next = firstRenderablePageFrom(state, destination);
@@ -482,6 +495,7 @@ export const computeQuestionPath = (
   const pages = buildSurveyPages(questions);
   const pageByQuestion = getPageIndexByQuestionId(pages);
   const visibility = resolveQuestionVisibility(questions, answers, extras);
+  const enabled = resolveQuestionEnabled(questions, answers, extras);
   const order = questionOrderIndex(questions);
   const byId = new Map(questions.map((question) => [question.id, question]));
   const first = firstShownAnswerableFrom(questions, visibility, 0);
@@ -555,7 +569,9 @@ export const computeQuestionPath = (
       if (triggerId !== current.id || !doesLogicRuleMatch(logic, context)) continue;
       const jumpAction = logic.actions.find(isJumpAction);
       if (!jumpAction) continue;
-      if (jumpAction.type === 'jump_to_block') {
+      if (jumpAction.type === 'jump_to_submit') {
+        destinationId = JUMP_TO_SUBMIT;
+      } else if (jumpAction.type === 'jump_to_block') {
         destinationId = laterQuestionId(order, current.id, jumpAction.targetId);
       } else if (jumpAction.type === 'jump_to_page') {
         const pageIndex = Number.isFinite(jumpAction.page) ? Math.trunc(jumpAction.page) - 1 : -1;
@@ -578,6 +594,9 @@ export const computeQuestionPath = (
     }
 
     let next: Question | null = null;
+    if (destinationId === JUMP_TO_SUBMIT) {
+      break;
+    }
     if (destinationId) {
       const destIndex = order.get(destinationId) ?? -1;
       next = firstShownAnswerableFrom(questions, visibility, destIndex);
@@ -608,7 +627,7 @@ export const computeQuestionPath = (
     current = next;
   }
 
-  return { pages, path, termination, visibility, accompanying };
+  return { pages, path, termination, visibility, enabled, accompanying };
 };
 
 export const resolveNextQuestion = (
@@ -775,15 +794,19 @@ export const getActiveQuestions = (
 export const getSubmittableAnswers = (
   questions: Question[],
   answers: Record<string, AnswerValue>,
-  navigation: Pick<NavigationPath, 'pages' | 'path' | 'visibility'> & { questionPath?: string[] },
+  navigation: Pick<NavigationPath, 'pages' | 'path' | 'visibility'> & { questionPath?: string[]; enabled?: Map<string, boolean> },
 ): Record<string, AnswerValue> => {
   const knownIds = new Set(questions.map((question) => question.id));
   const activeIds = new Set(getActiveQuestions(questions, navigation).map((question) => question.id));
+  const enabled = 'enabled' in navigation && navigation.enabled instanceof Map
+    ? navigation.enabled
+    : resolveQuestionEnabled(questions, answers);
   const systemIds = new Set(questions.filter(isSystemFieldBlock).map((question) => question.id));
   const result: Record<string, AnswerValue> = {};
 
   Object.entries(answers).forEach(([key, value]) => {
     const questionId = isNpsFollowUpKey(key) ? key.slice(0, -'::followup'.length) : key;
+    if (enabled.get(questionId) === false) return;
     if (!knownIds.has(questionId) || systemIds.has(questionId) || activeIds.has(questionId)) {
       result[key] = value;
     }
@@ -900,6 +923,8 @@ export const validateLogicConfiguration = (questions: Question[]): LogicIssue[] 
       switch (action.type) {
         case 'show_block':
         case 'hide_block':
+        case 'enable_block':
+        case 'disable_block':
           if (!action.targetId || !questionById.has(action.targetId)) {
             issues.push({
               questionId: question.id,
@@ -966,7 +991,7 @@ export const validateLogicConfiguration = (questions: Question[]): LogicIssue[] 
       // rule now applies to every respondent, so surface it instead of changing it silently.
       if (
         !hasConditions
-        && (action.type === 'jump_to_page' || action.type === 'jump_to_block' || action.type === 'terminate_survey')
+        && (action.type === 'jump_to_page' || action.type === 'jump_to_block' || action.type === 'jump_to_submit' || action.type === 'terminate_survey')
       ) {
         issues.push({
           questionId: question.id,
@@ -974,7 +999,9 @@ export const validateLogicConfiguration = (questions: Question[]): LogicIssue[] 
           severity: 'warning',
           message: action.type === 'terminate_survey'
             ? 'No conditions: every respondent who reaches this page will be screened out.'
-            : 'No conditions: every respondent who reaches this page will skip ahead.',
+            : action.type === 'jump_to_submit'
+              ? 'No conditions: every respondent who reaches this question will skip to submit.'
+              : 'No conditions: every respondent who reaches this page will skip ahead.',
         });
       }
     });

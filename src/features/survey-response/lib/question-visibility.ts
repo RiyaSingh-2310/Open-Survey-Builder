@@ -171,6 +171,44 @@ export const resolveQuestionVisibility = (
   return visibility;
 };
 
+/**
+ * Resolves which questions stay interactive.
+ * Targets of enable_block start disabled until a matching rule enables them.
+ * disable_block turns a question off while its rule matches.
+ */
+export const resolveQuestionEnabled = (
+  questions: Question[],
+  answers: Record<string, AnswerValue>,
+  extras?: Partial<ExpressionRuntimeContext>,
+): Map<string, boolean> => {
+  const context = buildVisibilityContext(questions, answers, extras);
+  const enabled = new Map<string, boolean>();
+  questions.forEach((question) => enabled.set(question.id, true));
+
+  const enableTargets = new Set<string>();
+  questions.forEach((question) => {
+    if (!isLogicEnabled(question.logic)) return;
+    question.logic.actions?.forEach((action) => {
+      if (action.type === 'enable_block' && action.targetId) enableTargets.add(action.targetId);
+    });
+  });
+  enableTargets.forEach((targetId) => {
+    if (enabled.has(targetId)) enabled.set(targetId, false);
+  });
+
+  questions.forEach((question) => {
+    if (!isLogicEnabled(question.logic)) return;
+    if (!evaluateConditionGroup(mapLogicConditions(question.logic), context)) return;
+    question.logic.actions?.forEach((action) => {
+      if (action.type !== 'disable_block' && action.type !== 'enable_block') return;
+      if (!action.targetId || !enabled.has(action.targetId)) return;
+      enabled.set(action.targetId, action.type === 'enable_block');
+    });
+  });
+
+  return enabled;
+};
+
 export const isQuestionVisibleForAnswers = (
   question: Question,
   questions: Question[],
@@ -244,5 +282,18 @@ export const applyLogicRequirements = (
   }
   return visibleQuestions.map((question) => (
     required.has(question.id) && !question.isRequired ? { ...question, isRequired: true } : question
+  ));
+};
+
+/** Disabled questions stay visible but are not required and their answers are not submitted. */
+export const applyQuestionEnabledState = (
+  questions: Question[],
+  allQuestions: Question[],
+  answers: Record<string, AnswerValue>,
+  extras?: Partial<ExpressionRuntimeContext>,
+): Question[] => {
+  const enabled = resolveQuestionEnabled(allQuestions, answers, extras);
+  return questions.map((question) => (
+    enabled.get(question.id) === false ? { ...question, isRequired: false } : question
   ));
 };

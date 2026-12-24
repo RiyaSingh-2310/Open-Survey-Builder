@@ -25,6 +25,7 @@ export type QuestionBlockType =
   | 'link'
   | 'date'
   | 'time'
+  | 'dateRange'
   | 'multipleChoice'
   | 'dropdown'
   | 'checkboxes'
@@ -62,7 +63,8 @@ export type QuestionInputType =
   | 'tel'
   | 'url'
   | 'date'
-  | 'time';
+  | 'time'
+  | 'dateRange';
 
 export type MediaType = 'image' | 'video' | 'gif';
 
@@ -113,6 +115,12 @@ export interface LogicActionShowBlock {
   targetId: string;
 }
 
+export interface LogicActionEnableBlock {
+  id: string;
+  type: 'enable_block' | 'disable_block';
+  targetId: string;
+}
+
 export interface LogicActionJumpToPage {
   id: string;
   type: 'jump_to_page';
@@ -124,6 +132,12 @@ export interface LogicActionJumpToBlock {
   id: string;
   type: 'jump_to_block';
   targetId: string;
+}
+
+/** Skip every later question and go straight to submission. */
+export interface LogicActionJumpToSubmit {
+  id: string;
+  type: 'jump_to_submit';
 }
 
 /** Why a survey ended early; selects the end screen the respondent sees. */
@@ -160,8 +174,10 @@ export interface LogicActionDisableCompletion {
 
 export type LogicAction =
   | LogicActionShowBlock
+  | LogicActionEnableBlock
   | LogicActionJumpToPage
   | LogicActionJumpToBlock
+  | LogicActionJumpToSubmit
   | LogicActionTerminate
   | LogicActionCalculate
   | LogicActionRequireAnswer
@@ -204,6 +220,12 @@ export interface Question {
   /** Number validation: minimum / maximum numeric value. */
   minValue?: number;
   maxValue?: number;
+  /** Date and date-range validation: earliest / latest `yyyy-MM-dd`. */
+  minDate?: string;
+  maxDate?: string;
+  /** Time validation: earliest / latest `HH:mm`. */
+  minTime?: string;
+  maxTime?: string;
   media?: Media;
   figmaPrototypeUrl?: string;
   figmaScreenshot?: string;

@@ -200,10 +200,33 @@ const validateText = (question: Question, value: unknown): string | null => {
       } catch {
         return 'Enter a valid URL starting with http:// or https://.';
       }
-    case 'date':
-      return isRealIsoDate(text) ? null : 'Enter a valid date.';
-    case 'time':
-      return isValidTime(text) ? null : 'Enter a valid time, for example 2:30 PM.';
+    case 'date': {
+      if (!isRealIsoDate(text)) return 'Enter a valid date.';
+      const minDate = typeof question.minDate === 'string' ? question.minDate : '';
+      const maxDate = typeof question.maxDate === 'string' ? question.maxDate : '';
+      if (minDate && text < minDate) return `Date must be on or after ${minDate}.`;
+      if (maxDate && text > maxDate) return `Date must be on or before ${maxDate}.`;
+      return null;
+    }
+    case 'dateRange': {
+      const [from, to] = text.split('/');
+      if (!from || !to || !isRealIsoDate(from) || !isRealIsoDate(to)) return 'Select both a start and an end date.';
+      if (to < from) return 'End date must be on or after the start date.';
+      const minDate = typeof question.minDate === 'string' ? question.minDate : '';
+      const maxDate = typeof question.maxDate === 'string' ? question.maxDate : '';
+      if (minDate && (from < minDate || to < minDate)) return `Dates must be on or after ${minDate}.`;
+      if (maxDate && (from > maxDate || to > maxDate)) return `Dates must be on or before ${maxDate}.`;
+      return null;
+    }
+    case 'time': {
+      if (!isValidTime(text)) return 'Enter a valid time, for example 2:30 PM.';
+      const normalized = text.length === 4 ? `0${text}` : text;
+      const minTime = typeof question.minTime === 'string' ? question.minTime : '';
+      const maxTime = typeof question.maxTime === 'string' ? question.maxTime : '';
+      if (minTime && normalized < minTime) return `Time must be ${minTime} or later.`;
+      if (maxTime && normalized > maxTime) return `Time must be ${maxTime} or earlier.`;
+      return null;
+    }
     default:
       return null;
   }
@@ -298,7 +321,7 @@ export const checkFinalSubmission = (
   walk.activeQuestionIds.forEach((id) => {
     const question = byId.get(id);
     if (!question || isPageBreak(question) || isSystemField(question) || question.type === 'content') return;
-    if (walk.visibility.get(id) !== false) activeIds.add(id);
+    if (walk.visibility.get(id) !== false && walk.enabled.get(id) !== false) activeIds.add(id);
   });
 
   // 4. Keep only answers that belong to the walked path (system fields are kept as before).

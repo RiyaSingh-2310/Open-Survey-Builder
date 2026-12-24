@@ -105,10 +105,16 @@ const blankAction = (type: LogicAction['type']): LogicAction => {
       return { id: crypto.randomUUID(), type: 'show_block', targetId: '' };
     case 'hide_block':
       return { id: crypto.randomUUID(), type: 'hide_block', targetId: '' };
+    case 'enable_block':
+      return { id: crypto.randomUUID(), type: 'enable_block', targetId: '' };
+    case 'disable_block':
+      return { id: crypto.randomUUID(), type: 'disable_block', targetId: '' };
     case 'jump_to_page':
       return { id: crypto.randomUUID(), type: 'jump_to_page', page: 2 };
     case 'jump_to_block':
       return { id: crypto.randomUUID(), type: 'jump_to_block', targetId: '' };
+    case 'jump_to_submit':
+      return { id: crypto.randomUUID(), type: 'jump_to_submit' };
     case 'terminate_survey':
       return { id: crypto.randomUUID(), type: 'terminate_survey', title: '', message: '' };
     case 'calculate':
@@ -331,8 +337,11 @@ const ConditionRow: React.FC<{
 const actionTypeLabels: Record<LogicAction['type'], string> = {
   show_block: 'Show block',
   hide_block: 'Hide block',
+  enable_block: 'Enable block',
+  disable_block: 'Disable block',
   jump_to_page: 'Skip to page',
   jump_to_block: 'Skip to question',
+  jump_to_submit: 'Skip to submit',
   terminate_survey: 'Terminate survey',
   disable_completion: 'Disable completion',
   calculate: 'Calculate',
@@ -425,7 +434,7 @@ const ActionRow: React.FC<{
         </Button>
       </div>
 
-      {(action.type === 'show_block' || action.type === 'hide_block') && (
+      {(action.type === 'show_block' || action.type === 'hide_block' || action.type === 'enable_block' || action.type === 'disable_block') && (
         <BlockSelector
           targetId={(action as LogicActionShowBlock).targetId}
           onSelect={(id) => onChange({ ...action, targetId: id } as LogicAction)}
@@ -661,7 +670,7 @@ const QuestionConditionalLogic: React.FC<QuestionConditionalLogicProps> = ({
   const issues = validateLogicConfiguration(questions).filter((issue) => issue.questionId === question.id);
   const hasConditions = countLogicConditions(logic) > 0;
   const hasFlowAction = (logic?.actions ?? []).some((a) => (
-    a.type === 'jump_to_page' || a.type === 'jump_to_block' || a.type === 'terminate_survey'
+    a.type === 'jump_to_page' || a.type === 'jump_to_block' || a.type === 'jump_to_submit' || a.type === 'terminate_survey'
   ));
   const supportsOptionJumps = question.type === 'multipleChoice';
   const currentIndex = questions.findIndex((candidate) => candidate.id === question.id);

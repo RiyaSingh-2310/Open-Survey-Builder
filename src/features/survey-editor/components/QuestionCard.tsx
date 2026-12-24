@@ -519,11 +519,11 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                 className="h-11 rounded-2xl border-border/70 bg-muted/15 shadow-none"
               />
             </div>
-            {(normalizedBlockType === 'date' || normalizedBlockType === 'time') && (
+            {(normalizedBlockType === 'date' || normalizedBlockType === 'time' || normalizedBlockType === 'dateRange') && (
               <div className="space-y-2">
                 <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Input type</div>
                 <div className="flex h-11 items-center rounded-2xl border border-border/70 bg-muted/15 px-4 text-sm text-muted-foreground">
-                  {question.inputType === 'date' ? 'Date picker' : 'Time picker'}
+                  {question.inputType === 'date' ? 'Date picker' : question.inputType === 'dateRange' ? 'Date range picker' : 'Time picker'}
                 </div>
               </div>
             )}

@@ -11,6 +11,7 @@ import { DEFAULT_CAPABILITIES } from '@/types/capabilities';
 describe('editor block catalog', () => {
   it('exposes the broader block palette', () => {
     const ids = EDITOR_BLOCKS.map((block) => block.id);
+    expect(ids).toContain('dateRange');
 
     expect(ids).toEqual(
       expect.arrayContaining([

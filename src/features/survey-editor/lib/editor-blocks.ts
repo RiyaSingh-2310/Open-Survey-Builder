@@ -140,6 +140,13 @@ export const EDITOR_BLOCKS: EditorBlockDefinition[] = [
     keywords: ['time', 'clock'],
   },
   {
+    id: 'dateRange',
+    label: 'Date range',
+    description: 'Start and end date',
+    group: 'Input',
+    keywords: ['date', 'range', 'from', 'to'],
+  },
+  {
     id: 'rating',
     label: 'Rating',
     description: 'Five-point rating',
@@ -393,6 +400,8 @@ export const createQuestionFromBlock = (blockType: QuestionBlockType): Question 
       return buildTextQuestion(blockType, 'date', '');
     case 'time':
       return buildTextQuestion(blockType, 'time', '');
+    case 'dateRange':
+      return buildTextQuestion(blockType, 'dateRange', '');
     case 'multipleChoice':
       return buildChoiceQuestion('multipleChoice', blockType);
     case 'dropdown':
@@ -696,6 +705,8 @@ export const inferBlockTypeFromQuestion = (question: Pick<Question, 'type' | 'in
           return 'date';
         case 'time':
           return 'time';
+        case 'dateRange':
+          return 'dateRange';
         default:
           return 'shortText';
       }
@@ -752,7 +763,7 @@ export const TURN_INTO_CATEGORIES: Array<{
   {
     id: 'datetime',
     label: 'Date & Time',
-    targets: ['date', 'time'],
+    targets: ['date', 'time', 'dateRange'],
   },
   {
     id: 'selection',
@@ -775,6 +786,7 @@ export const getTurnIntoGroup = (blockType: QuestionBlockType): TurnIntoGroup =>
     case 'link':
     case 'date':
     case 'time':
+    case 'dateRange':
       return 'question';
     case 'textBlock':
     case 'label':

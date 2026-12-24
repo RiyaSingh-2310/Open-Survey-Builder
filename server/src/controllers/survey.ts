@@ -52,7 +52,7 @@ import {
   preserveQuestionOrderMetadata,
   validateQuestionRandomization,
 } from '../lib/question-order.js';
-import { assertFormAcceptsResponses, getFormClosedState } from '../lib/form-access.js';
+import { assertFormAcceptsResponses, getFormClosedState, getMaxSubmissions, getResponseLimitState } from '../lib/form-access.js';
 import { sendSurveyNotifications } from '../lib/survey-notifications.js';
 
 interface SurveyAccessContext {
@@ -850,6 +850,52 @@ const duplicateMessage = (mode: 'device' | 'email') => (
     : 'A response from this device has already been recorded for this survey. Clearing browser storage may reset this check; it does not prove a unique person.'
 );
 
+const countSubmittedResponses = (
+  client: Pick<typeof prisma, 'surveyResponse'>,
+  surveyId: string,
+) => client.surveyResponse.count({
+  where: {
+    surveyId,
+    status: 'submitted',
+    deletedAt: null,
+  },
+});
+
+/**
+ * Serializes final submissions for surveys with a response cap.
+ * The survey row stays locked until the submitted status is written, so two
+ * simultaneous last-slot submissions cannot both pass the quota check.
+ */
+const persistSubmittedResponse = async <T>(
+  survey: { id: string; settings?: unknown },
+  write: (client: Pick<typeof prisma, 'surveyResponse'>) => Promise<T>,
+): Promise<{ denial: NonNullable<ReturnType<typeof getFormClosedState>> | NonNullable<ReturnType<typeof getResponseLimitState>> } | { saved: T }> => {
+  if (getMaxSubmissions(survey) === null) {
+    return { saved: await write(prisma) };
+  }
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM Survey WHERE id = ${survey.id} FOR UPDATE`;
+    const fresh = await tx.survey.findUnique({ where: { id: survey.id } });
+    if (!fresh) {
+      throw new Error('Survey not found');
+    }
+
+    const closed = getFormClosedState(fresh);
+    if (closed) {
+      return { denial: closed };
+    }
+
+    const submittedCount = await countSubmittedResponses(tx, survey.id);
+    const limit = getResponseLimitState(fresh, submittedCount);
+    if (limit) {
+      return { denial: limit };
+    }
+
+    return { saved: await write(tx) };
+  });
+};
+
 const claimSubmissionRestriction = async (input: {
   survey: { id: string; settings?: unknown };
   responseId: string;
@@ -1131,6 +1177,7 @@ export const submitResponse = async (req: Request, res: Response) => {
             deviceTokenHash,
             participantId: existingResponse.participantId ?? participantId,
             status: 'terminated',
+            submittedAt: new Date(),
           },
         });
 
@@ -1178,7 +1225,7 @@ export const submitResponse = async (req: Request, res: Response) => {
         return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
       }
 
-      const updatedResponse = await prisma.surveyResponse.update({
+      const persisted = await persistSubmittedResponse(survey, (client) => client.surveyResponse.update({
         where: { id: responseId as string },
         data: {
           answers: toInputJsonValue(finalOutcome.answers),
@@ -1190,7 +1237,16 @@ export const submitResponse = async (req: Request, res: Response) => {
           status: 'submitted',
           submittedAt: new Date(),
         },
-      });
+      }));
+      if ('denial' in persisted) {
+        return res.status(persisted.denial.status).json({
+          message: persisted.denial.message,
+          code: persisted.denial.code,
+          title: persisted.denial.title,
+          description: persisted.denial.description,
+        });
+      }
+      const updatedResponse = persisted.saved;
 
       void sendSurveyNotifications({
         survey,
@@ -1241,6 +1297,7 @@ export const submitResponse = async (req: Request, res: Response) => {
           respondentName: respondentNameValue,
           deviceTokenHash,
           status: 'terminated',
+          submittedAt: new Date(),
         },
       });
 
@@ -1271,7 +1328,7 @@ export const submitResponse = async (req: Request, res: Response) => {
       return res.status(409).json({ message: restriction.message, code: 'DUPLICATE_SUBMISSION' });
     }
 
-    const response = await prisma.surveyResponse.create({
+    const persisted = await persistSubmittedResponse(survey, (client) => client.surveyResponse.create({
       data: {
         id: createdId,
         surveyId,
@@ -1283,7 +1340,16 @@ export const submitResponse = async (req: Request, res: Response) => {
         deviceTokenHash,
         status: 'submitted',
       },
-    });
+    }));
+    if ('denial' in persisted) {
+      return res.status(persisted.denial.status).json({
+        message: persisted.denial.message,
+        code: persisted.denial.code,
+        title: persisted.denial.title,
+        description: persisted.denial.description,
+      });
+    }
+    const response = persisted.saved;
 
     void sendSurveyNotifications({
       survey,

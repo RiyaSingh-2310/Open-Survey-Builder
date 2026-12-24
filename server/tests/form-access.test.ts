@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertFormAcceptsResponses,
   getFormClosedState,
+  getMaxSubmissions,
   getResponseLimitState,
 } from '../src/lib/form-access.js';
 
@@ -36,6 +37,12 @@ describe('form-access', () => {
     }, new Date('2024-01-01T00:00:00.000Z'));
 
     expect(result?.code).toBe('FORM_CLOSED');
+  });
+
+  it('reads a positive response cap and ignores missing caps', () => {
+    expect(getMaxSubmissions({ settings: { access: { maxSubmissions: 2 } } })).toBe(2);
+    expect(getMaxSubmissions({ settings: { access: { maxSubmissions: 0 } } })).toBeNull();
+    expect(getMaxSubmissions({ settings: {} })).toBeNull();
   });
 
   it('enforces response limits', () => {
