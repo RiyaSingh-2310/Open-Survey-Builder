@@ -1,14 +1,14 @@
 # FINAL_SURVEY.md — Open Survey Builder: final engineering report
 
-**Single consolidated project document.** This is the only project-owned Markdown file in the repository (the MIT `LICENSE` is a separate, non-Markdown file). It replaces the ~70 phase reports, plans, specifications and guides that existed before the final audit; the condensed result is below (sections 1–28 are the curated, authoritative text, plus the README, API reference, environment/local-setup/rollback guides and the phase summaries). The complete earlier version is in git history (see the last section). If a kept phase summary says "not committed", "not deployed" or quotes older test counts, **sections 8, 16, 26, 28 and 29 are authoritative** — the latest results are in section 29 (2026-12-21); where section 29 differs from sections 15–19 and 28 (test counts, `npm audit`, `tsc`, ESLint), section 29 wins.
+**Single consolidated project document.** This is the only project-owned Markdown file in the repository (the MIT `LICENSE` is a separate, non-Markdown file). It replaces the ~70 phase reports, plans, specifications and guides that existed before the final audit; the condensed result is below (sections 1–28 are the curated, authoritative text, plus the README, API reference, environment/local-setup/rollback guides and the phase summaries). The complete earlier version is in git history (see the last section). If a kept phase summary says "not committed", "not deployed" or quotes older test counts, **section 39 is authoritative** for the 2026-12-24 readiness pass. Earlier sections remain the historical record.
 
 | | |
 |---|---|
 | Frontend | https://open-survey-builder.vercel.app/ (Vercel, Vite + React 18 + TypeScript) |
 | Backend | https://api-production-ea2740da.up.railway.app (Railway, Express 5 + Prisma 7 + MySQL) |
 | Repository | `RiyaSingh-2310/Open-Survey-Builder`, branch `main` |
-| Audited commit | `eae8520` (HEAD = `origin/main`, pushed 16:49:58 IST on 2026-12-21; Vercel deployment `dpl_GTy95MhCqxMoogVjtGKQ7yzyufyr`, created 10 s later) + the **uncommitted, undeployed** final-readiness changes listed in section 29 |
-| Overall status | **PARTIALLY COMPLETE** — local verification is complete (section 29: 336 + 202 unit/integration tests, 0 TypeScript errors, 0 ESLint errors, 0 `npm audit` vulnerabilities in both packages, 153 real-browser/API checks passed); the final fixes are **not committed, pushed or deployed** (needs your authorization) and production data/behaviour checks remain BLOCKED by missing access (section 29.9). **Section 29 is the latest and authoritative status.** |
+| Audited commit | `595150f` (HEAD = `origin/main`). Section 39 is the latest readiness status. |
+| Overall status | **NOT FULLY PRODUCTION-READY** — supported workflows are deployed and verified in section 39. Payment, reCAPTCHA, Google sign-in, password reset, and direct production SQL remain BLOCKED. |
 
 > Secrets policy: no credential, token, password or private e-mail appears in this file. Environment variables are listed by **name** only.
 
@@ -1829,6 +1829,89 @@ Checks on this change set: frontend 85 files / 382 tests PASS, backend 40 / 205 
 - **Branding and navigation:** "Open Survey Builder" with the existing Sparkles mark sits at the top of the sidebar. Dashboard is a sidebar item (`/dashboard`), next to Admin (administrators) and Settings. The header no longer carries the Dashboard link.
 - **Admin:** the Admin page has the same sidebar. Settings opens the existing account settings (profile, password, 2FA) in a dialog because an admin has no survey to open the editor's Account section from. The sidebar's accessible name is "Account settings".
 - **Headings:** page title (h1) and subtitle per page, section headings below; the document title is "Open Survey Builder".
+
+## 39. Production readiness pass (2026-12-24)
+
+This section is the latest status. It supersedes older commit, deployment, and test-count lines above.
+
+**Overall status: NOT FULLY PRODUCTION-READY.** Supported survey workflows are deployed and passed the checks recorded here. Payment, reCAPTCHA, Google sign-in, password reset, and direct production SQL remain BLOCKED or NOT VERIFIED.
+
+### 39.1 Bugs discovered and fixes
+
+| Bug | Fix | Commit |
+| --- | --- | --- |
+| Sign-in email and password fields were missing autocomplete, and change-password / disable-2FA controls were not inside forms | Added `autocomplete="username"` and wrapped the settings password actions in forms | `e80afab` |
+| `mysql2` advisory GHSA-f763-mv98-7rv9 via Prisma CLI | Server override to `mysql2@3.25.0`; `npm audit --omit=dev` reports 0 | `e80afab` |
+| Double-clicking Submit sent two `POST /api/surveys/respond` requests. Locally both returned 201 and the thank-you page showed two success toasts. A later second request returned 400 after the first had finished | Public survey and the authenticated response hook ignore a second final submit while the first is in flight. The API writes submitted, partial, and terminated states with `updateMany` only while the response is still open, so a concurrent second write returns 400 and does not notify again | `595150f` |
+
+Earlier same-day fixes that remain in this deployment: asset cache revalidation, quota row lock, termination timestamp, publish dirty state, calculated fields and automation, duplicate public import, and mobile dashboard overflow.
+
+### 39.2 Security checks
+
+| Check | Result |
+| --- | --- |
+| Missing token, invalid token, expired token on production `GET /api/surveys` | PASS: 401, `TOKEN_INVALID`, `TOKEN_EXPIRED` |
+| Local expired token | PASS: 401 `TOKEN_EXPIRED` |
+| Profile and public survey payloads | PASS: no `passwordHash` or `twoFactorSecret` |
+| Non-admin `GET /api/auth/admin/users` | PASS: 403 |
+| Unauthenticated surveys, responses, profile, admin | PASS: 401 |
+| Missing survey | PASS: 404 |
+| Local cross-user survey and response reads | PASS: 403 |
+| Production cross-user IDOR with a second account | NOT VERIFIED |
+| CORS preflight from the Vercel origin / `https://evil.example` | PASS: 204 with matching origin / 403 |
+| Upload path traversal | PASS: 404 |
+| Production env names present: `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_ORIGINS`, `FRONTEND_URL`, `UPLOADS_DIR` | PASS: names only; values not recorded |
+| SMTP, Google, reCAPTCHA, payment credentials | Absent; those features stay disabled |
+
+### 39.3 Tests and builds
+
+| Check | Result |
+| --- | --- |
+| Frontend unit tests | PASS: 101 files, 467 tests |
+| Backend unit tests | PASS: 48 files, 243 tests |
+| Frontend and backend `tsc --noEmit` | PASS |
+| Frontend and backend production builds | PASS: live bundle `assets/index-CHS8RC-5.js` matches the local build |
+| ESLint | PASS: 0 errors, 18 existing warnings |
+| `npm audit --omit=dev` frontend and server | PASS: 0 vulnerabilities |
+| Local Prisma migrate status | PASS: 3 migrations, schema up to date |
+| Local MySQL integrity | PASS: 65 users, 656 surveys, 0 orphan surveys, 0 orphan responses |
+
+### 39.4 Deployment
+
+| Item | Value |
+| --- | --- |
+| Git commit | `595150f991fac2cd24d03fa9f08dbfcf62ccadfe` on `main` |
+| Vercel | `dpl_DMVzGgRniZkd6fGJvkVE3s9NGVwJ` Ready, aliased to https://open-survey-builder.vercel.app |
+| Vercel URL | https://open-survey-builder-ew4r0isi8-riya-singhs-projects-bbe64e30.vercel.app |
+| Railway | `0fc5eaec-4c20-4375-8440-70364dda5951` SUCCESS for commit `595150f` |
+| Railway URL | https://api-production-ea2740da.up.railway.app |
+| Health | `GET /health/ready` returned `{"status":"ok","database":"ok"}` directly and through the Vercel proxy |
+| Migrations | Railway startup log: 3 migrations found, none pending |
+| Vercel runtime errors, last hour | None reported |
+
+### 39.5 Production journeys retested after `595150f`
+
+- Login stored a session and opened `/dashboard`. Refresh kept the session. Logout cleared the token and `/settings` redirected to `/login`.
+- Sign-in email autocomplete is `username`. Settings password field is inside a form.
+- Dashboard at 390px and 768px had no horizontal overflow.
+- Controls editor showed the short-answer question. Answers listed the new calculated response.
+- Public calculated survey completed on a 390px viewport. Double-clicking Submit sent one `201` and one success toast. Stored computed fields were score 10 and bonus 1.
+- Two concurrent production submits for one new response session returned one `201` and one `400`. Authenticated read showed one submitted row.
+- Quota survey public page showed the response-limit message.
+- Non-admin `/admin` showed Access Denied.
+- Browser console and failed-request checks on the successful journeys were empty.
+
+Production rows were verified through authenticated API reads. Existing non-test surveys were left in place. Isolated `A2Z Prod` surveys received the new readiness responses.
+
+### 39.6 Remaining blockers
+
+1. BLOCKED: Payment and reCAPTCHA stay unavailable because no processor or site keys are configured, and the existing controls are not real payment or bot protection.
+2. BLOCKED: Google sign-in is not implemented and no Google credentials are configured.
+3. BLOCKED: Password reset stays disabled because `SMTP_HOST` is not set.
+4. BLOCKED: Production MySQL is reachable only on `railway.internal`, and Railway SSH has no registered key. Direct production SQL and production `sql_mode` were not verified. Database health is verified through `/health/ready`.
+5. NOT VERIFIED: Production IDOR with a second signed-in account.
+6. NOT VERIFIED: A natural 24-hour session expiry. Expired-token handling was tested instead.
+7. Frontend Content-Security-Policy remains report-only.
 
 ## Documentation history
 
