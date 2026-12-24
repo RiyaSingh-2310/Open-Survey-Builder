@@ -240,6 +240,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
             placeholder="Enter your full name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
+            autoComplete="name"
             required
           />
         </div>
@@ -253,6 +254,7 @@ const EmailAuthForm: React.FC<EmailAuthFormProps> = ({ onToggleMode, isSignUp })
           placeholder="Enter your email"
           value={email}
           onChange={(e) => { setEmail(e.target.value); clearError(); }}
+          autoComplete="username"
           required
         />
       </div>

@@ -23,4 +23,10 @@ describe('password visibility wiring', () => {
     expect(emailAuth).not.toMatch(/id="password"\s*\n\s*type="password"/);
     expect(resetPassword).toContain('PasswordInput');
   });
+
+  it('sets autocomplete on the sign-in email and password fields', () => {
+    const emailAuth = readFileSync(emailAuthPath, 'utf8');
+    expect(emailAuth).toContain('autoComplete="username"');
+    expect(emailAuth).toContain("autoComplete={isSignUp ? 'new-password' : 'current-password'}");
+  });
 });

@@ -258,44 +258,51 @@ export const AccountSecurityCard: React.FC = () => {
               Change Password
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="account-current-password">Current Password</Label>
-              <PasswordInput
-                id="account-current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="account-new-password">New Password</Label>
-              <PasswordInput
-                id="account-new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                autoComplete="new-password"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="account-confirm-password">Confirm New Password</Label>
-              <PasswordInput
-                id="account-confirm-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                autoComplete="new-password"
-              />
-            </div>
-          </div>
-          {passwordError ? <p className="text-sm text-destructive">{passwordError}</p> : null}
-          {passwordMessage ? <p className="text-sm text-emerald-700">{passwordMessage}</p> : null}
-          <Button
-            type="button"
-            onClick={() => void handlePasswordChange()}
-            disabled={isUpdatingPassword || !currentPassword || !newPassword || !confirmPassword}
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handlePasswordChange();
+            }}
           >
-            {isUpdatingPassword ? 'Updating…' : 'Update Password'}
-          </Button>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="account-current-password">Current Password</Label>
+                <PasswordInput
+                  id="account-current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  autoComplete="current-password"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="account-new-password">New Password</Label>
+                <PasswordInput
+                  id="account-new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="account-confirm-password">Confirm New Password</Label>
+                <PasswordInput
+                  id="account-confirm-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+              </div>
+            </div>
+            {passwordError ? <p className="text-sm text-destructive">{passwordError}</p> : null}
+            {passwordMessage ? <p className="text-sm text-emerald-700">{passwordMessage}</p> : null}
+            <Button
+              type="submit"
+              disabled={isUpdatingPassword || !currentPassword || !newPassword || !confirmPassword}
+            >
+              {isUpdatingPassword ? 'Updating…' : 'Update Password'}
+            </Button>
+          </form>
         </div>
 
         <div className="space-y-4 py-7">
@@ -422,7 +429,13 @@ export const AccountSecurityCard: React.FC = () => {
               Your account will be less protected once it is off.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void disableTwoFactor();
+            }}
+          >
             <div className="space-y-1.5">
               <Label htmlFor="disable-2fa-password">Current password</Label>
               <PasswordInput
@@ -443,19 +456,19 @@ export const AccountSecurityCard: React.FC = () => {
               />
             </div>
             {disableError ? <p className="text-sm text-destructive" role="alert">{disableError}</p> : null}
-          </div>
           <DialogFooter>
-            <Button variant="outline" onClick={closeDisableDialog} disabled={twoFactorBusy}>
+            <Button type="button" variant="outline" onClick={closeDisableDialog} disabled={twoFactorBusy}>
               Cancel
             </Button>
             <Button
+              type="submit"
               variant="destructive"
-              onClick={() => void disableTwoFactor()}
               disabled={twoFactorBusy || !disablePassword || !disableCode.trim()}
             >
               {twoFactorBusy ? 'Turning off…' : 'Turn off 2FA'}
             </Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
