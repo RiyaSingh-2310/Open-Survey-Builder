@@ -1,5 +1,10 @@
-import type { Question } from '@/types/survey';
+import type { Question, SurveySettings } from '@/types/survey';
 import { buildSurveyPages } from './survey-flow';
+import {
+  applyQuestionOrder,
+  buildRespondentQuestionOrder,
+  usesSurveyQuestionRandomization,
+} from './question-order';
 
 /**
  * Deterministic, seeded randomization.
@@ -64,8 +69,9 @@ const OPTION_RANDOMIZABLE_TYPES = new Set<Question['type']>(['multipleChoice', '
 export const canRandomizeOptions = (question: Question): boolean =>
   OPTION_RANDOMIZABLE_TYPES.has(question.type) && (question.options?.length ?? 0) > 1;
 
-export const usesRandomization = (questions: Question[]): boolean =>
-  questions.some((question) => (
+export const usesRandomization = (questions: Question[], settings?: SurveySettings | null): boolean =>
+  usesSurveyQuestionRandomization(settings)
+  || questions.some((question) => (
     (question.randomizeOptions === true && canRandomizeOptions(question))
     || Boolean(question.randomizationGroup?.trim())
   ));
@@ -116,9 +122,21 @@ export const applyQuestionOrderRandomization = (questions: Question[], seed: str
 };
 
 /** Questions in respondent display order, with randomized options. */
-export const applyRandomization = (questions: Question[], seed: string | null | undefined): Question[] => {
-  if (!seed) {
+export const applyRandomization = (
+  questions: Question[],
+  seed: string | null | undefined,
+  settings?: SurveySettings | null,
+  persistedOrder?: string[] | null,
+): Question[] => {
+  if (!seed && !persistedOrder?.length) {
     return questions;
   }
-  return applyQuestionOrderRandomization(questions, seed).map((question) => applyOptionRandomization(question, seed));
+  const surveyLevel = usesSurveyQuestionRandomization(settings);
+  const ordered = persistedOrder?.length
+    ? applyQuestionOrder(questions, persistedOrder)
+    : surveyLevel && seed
+      ? applyQuestionOrder(questions, buildRespondentQuestionOrder(questions, settings, seed))
+      : applyQuestionOrderRandomization(questions, seed || 'preview');
+  if (!seed) return ordered;
+  return ordered.map((question) => applyOptionRandomization(question, seed));
 };

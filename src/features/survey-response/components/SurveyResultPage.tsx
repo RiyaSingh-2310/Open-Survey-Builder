@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { getSafeHttpUrl } from '@/lib/safe-url';
 import {
   getResultCopy,
+  isRtlResultLocale,
+  resultFontFamily,
   type ResultLocale,
   type ResultOutcome,
 } from '@/features/survey-response/lib/result-copy';
@@ -67,16 +69,18 @@ export const SurveyResultPage: React.FC<SurveyResultPageProps> = ({
   return (
     <section
       className="mx-auto flex w-full max-w-[560px] flex-col items-center rounded-[28px] border px-6 py-12 text-center shadow-[0_18px_55px_rgba(15,15,15,0.06)] sm:px-10"
-      style={{
-        borderColor: 'var(--survey-border, hsl(var(--border)))',
-        background: 'var(--survey-card-background, hsl(var(--card)))',
-        color: 'var(--survey-text, hsl(var(--foreground)))',
-      }}
       role="status"
       aria-live="polite"
       data-testid={`survey-result-${outcome}`}
       data-outcome={outcome}
       lang={locale}
+      dir={isRtlResultLocale(locale) ? 'rtl' : 'ltr'}
+      style={{
+        borderColor: 'var(--survey-border, hsl(var(--border)))',
+        background: 'var(--survey-card-background, hsl(var(--card)))',
+        color: 'var(--survey-text, hsl(var(--foreground)))',
+        fontFamily: resultFontFamily(locale),
+      }}
     >
       <div
         className="mb-6 flex h-16 w-16 items-center justify-center rounded-full"
@@ -90,7 +94,7 @@ export const SurveyResultPage: React.FC<SurveyResultPageProps> = ({
         ref={headingRef}
         tabIndex={-1}
         className="text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
-        style={{ fontFamily: 'var(--survey-font-heading, inherit)' }}
+        style={{ fontFamily: resultFontFamily(locale) }}
       >
         {title}
       </h1>

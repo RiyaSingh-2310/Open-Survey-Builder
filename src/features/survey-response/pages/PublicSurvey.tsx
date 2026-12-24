@@ -116,6 +116,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     restoredDraft,
     updateStoredDraft,
     markSubmitted,
+    questionOrder,
   } = useSurveyResponseLogic(
     sessionSurveyId,
     publicCode || survey?.id,
@@ -315,11 +316,11 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    const visibleQuestions = getActiveQuestions(allQuestions, {
+    const visibleQuestions = getActiveQuestions(displayQuestions, {
       ...navigation,
       questionPath,
     }).filter((question) => !nextSkippedIds.includes(question.id) || question.isRequired);
-    const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, allQuestions, nextAnswers), nextAnswers);
+    const validationError = getFirstValidationError(applyLogicRequirements(visibleQuestions, displayQuestions, nextAnswers), nextAnswers);
     if (validationError) {
       setCurrentQuestionId(validationError.questionId);
       setFieldError(validationError.message);
@@ -334,7 +335,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
       return;
     }
 
-    const submittableAnswers = getSubmittableAnswers(allQuestions, nextAnswers, {
+    const submittableAnswers = getSubmittableAnswers(displayQuestions, nextAnswers, {
       ...navigation,
       questionPath,
     });
@@ -370,7 +371,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
         deviceToken: getOrCreateDeviceToken(),
         skippedQuestionIds: nextSkippedIds,
         ...(Object.keys(npsMetadata).length > 0 ? { nps: npsMetadata } : {}),
-        ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+        ...(usesRandomization(allQuestions, survey.settings) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+        ...(questionOrder?.length ? { questionOrder } : {}),
         ...buildHiddenFieldMetadata(
           resolveHiddenFieldBlockValues(survey.questions || [], new URLSearchParams(window.location.search)),
         ),
@@ -451,28 +453,29 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   const allQuestions = useMemo(() => survey?.questions || [], [survey?.questions]);
 
+  // Seeded, per-respondent randomization of option / question order.
+  // Navigation walks this display order so a respondent sees the same shuffled sequence after refresh.
+  const randomizationSeed = responseId || (isPreviewMode || sessionError ? previewSeedRef.current : null);
+  const randomizationPending = usesRandomization(allQuestions, survey?.settings) && !randomizationSeed;
+  const displayQuestions = useMemo(
+    () => applyRandomization(allQuestions, randomizationSeed, survey?.settings, questionOrder),
+    [allQuestions, questionOrder, randomizationSeed, survey?.settings],
+  );
+
   // Structural pages, per-answer navigation path, termination and visibility (shared engine).
   const navigation = useMemo(
-    () => computeNavigationPath(allQuestions, answers),
-    [allQuestions, answers],
+    () => computeNavigationPath(displayQuestions, answers),
+    [displayQuestions, answers],
   );
   const questionNavigation = useMemo(
-    () => computeQuestionPath(allQuestions, answers),
-    [allQuestions, answers],
+    () => computeQuestionPath(displayQuestions, answers),
+    [displayQuestions, answers],
   );
   const { visibility } = navigation;
   const questionPath = questionNavigation.path;
   const activeQuestionId = currentQuestionId && questionPath.includes(currentQuestionId)
     ? currentQuestionId
     : (questionPath[0] ?? null);
-
-  // Seeded, per-respondent randomization of option / question order.
-  const randomizationSeed = responseId || (isPreviewMode || sessionError ? previewSeedRef.current : null);
-  const randomizationPending = usesRandomization(allQuestions) && !randomizationSeed;
-  const displayQuestions = useMemo(
-    () => applyRandomization(allQuestions, randomizationSeed),
-    [allQuestions, randomizationSeed],
-  );
 
   const isRenderableQuestion = (question: (typeof allQuestions)[number]) => (
     !isSystemFieldBlock(question)
@@ -518,15 +521,15 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   // Answers that count for rules: visible questions on pages the respondent has been through.
   const pathAnswers = useMemo(
-    () => getPathAnswers(allQuestions, answers, navigation),
-    [allQuestions, answers, navigation],
+    () => getPathAnswers(displayQuestions, answers, navigation),
+    [displayQuestions, answers, navigation],
   );
 
   const nextStep = useMemo(
     () => (activeQuestionId
-      ? resolveNextQuestion(allQuestions, answers, activeQuestionId)
+      ? resolveNextQuestion(displayQuestions, answers, activeQuestionId)
       : { type: 'end' as const }),
-    [activeQuestionId, allQuestions, answers],
+    [activeQuestionId, displayQuestions, answers],
   );
   const isLastPage = nextStep.type === 'end' || nextStep.type === 'terminate';
   const currentQuestion = currentPageQuestions.find((question) => question.id === activeQuestionId) ?? null;
@@ -560,8 +563,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   // `disable_completion` logic actions (e.g. consent = No) block final submission.
   const completionDisabled = useMemo(
-    () => isCompletionDisabledForAnswers(allQuestions, pathAnswers),
-    [allQuestions, pathAnswers],
+    () => isCompletionDisabledForAnswers(displayQuestions, pathAnswers),
+    [displayQuestions, pathAnswers],
   );
 
   // `?fresh=1` (review/testing aid) forgets this browser's saved progress and result, then starts over.
@@ -652,7 +655,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     if (!survey) return;
 
     if (!isPreviewMode) {
-      const submittableAnswers = getSubmittableAnswers(allQuestions, answers, navigation);
+      const submittableAnswers = getSubmittableAnswers(displayQuestions, answers, navigation);
       const formattedAnswers: Answer[] = Object.entries(submittableAnswers).map(([questionId, value]) => ({
         questionId,
         value,
@@ -682,7 +685,8 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
             outcome: info.outcome,
             terminatedAt: new Date().toISOString(),
           },
-          ...(usesRandomization(allQuestions) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+          ...(usesRandomization(allQuestions, survey.settings) && randomizationSeed ? { randomization: { seed: randomizationSeed } } : {}),
+          ...(questionOrder?.length ? { questionOrder } : {}),
           ...buildHiddenFieldMetadata(
             resolveHiddenFieldBlockValues(allQuestions, new URLSearchParams(window.location.search)),
           ),
@@ -719,7 +723,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
   const validateCurrentQuestion = (): boolean => {
     if (!currentQuestion) return true;
-    const requiredQuestions = applyLogicRequirements([currentQuestion], allQuestions, answers);
+    const requiredQuestions = applyLogicRequirements([currentQuestion], displayQuestions, answers);
     const message = getFirstValidationError(requiredQuestions, answers)?.message
       || validateRequiredAnswer(requiredQuestions[0], answers[currentQuestion.id]);
     if (message) {
@@ -769,7 +773,7 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
     setSkippedQuestionIds(nextSkippedIds);
     setFieldError(null);
     const next = resolveNextQuestion(
-      allQuestions,
+      displayQuestions,
       nextAnswers,
       currentQuestion.id,
     );
@@ -884,28 +888,38 @@ const PublicSurvey = ({ isPreviewMode = false }: PublicSurveyProps) => {
 
     if (shown.outcome === 'completed') {
       title = pickOutcomeText(shown.title ?? survey.thankYouTitle, outcomeCopy.title, [
-        'Thank you', 'Thank you!', 'Thank You',
+        'Thank you', 'Thank you!', 'Thank You', 'Survey completed', 'Your survey has been completed.',
       ]);
       message = pickOutcomeText(shown.message ?? survey.thankYouMessage, outcomeCopy.message, [
         'We appreciate your feedback...',
         'Thank you for your participation.',
         'Thank you for completing the survey',
+        'Thank you! Your response has been recorded.',
       ]);
       actionHref = getEffectiveCompletionRedirect(survey) || undefined;
       actionLabel = survey.thankYouButtonText?.trim() || undefined;
     } else if (shown.outcome === 'closed' || shown.outcome === 'over_quota') {
       title = pickOutcomeText(shown.title, outcomeCopy.title, [
-        'This form is closed', 'Response limit reached', DEFAULT_TERMINATION_TITLE,
+        'This form is closed', 'Response limit reached', 'Survey closed', 'Quota reached',
+        'This survey is currently closed.', 'The survey has reached its response limit.',
+        DEFAULT_TERMINATION_TITLE,
       ]);
       message = pickOutcomeText(shown.message, outcomeCopy.message, [
         'This form is currently not accepting responses.',
         'This form is no longer accepting responses.',
         'This form is no longer accepting new responses.',
+        'This survey is no longer accepting responses.',
         DEFAULT_TERMINATION_MESSAGE,
       ]);
     } else {
-      title = pickOutcomeText(shown.title, outcomeCopy.title, [DEFAULT_TERMINATION_TITLE]);
-      message = pickOutcomeText(shown.message, outcomeCopy.message, [DEFAULT_TERMINATION_MESSAGE]);
+      title = pickOutcomeText(shown.title, outcomeCopy.title, [
+        DEFAULT_TERMINATION_TITLE, 'Survey ended', 'Your survey has been terminated.', 'Your survey session has ended.',
+      ]);
+      message = pickOutcomeText(shown.message, outcomeCopy.message, [
+        DEFAULT_TERMINATION_MESSAGE,
+        'Thank you for your time. Based on your answers you are not eligible to continue this survey.',
+        'Your responses did not pass our quality checks, so we have ended the survey. Thank you for your time.',
+      ]);
     }
 
     return (

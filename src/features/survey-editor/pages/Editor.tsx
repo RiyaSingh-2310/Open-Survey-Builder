@@ -383,7 +383,55 @@ const SurveyEditorPage = () => {
     );
   }
 
-  if (!surveyId || !survey) return null;
+  if (!surveyId) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center p-6">
+        <div role="alert" className="max-w-md text-center">
+          <h1 className="text-xl font-semibold">Survey not found</h1>
+          <p className="mt-2 text-sm text-muted-foreground">This survey link is missing an id.</p>
+          <Button className="mt-4" onClick={() => navigate('/dashboard')}>Back to dashboard</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background" role="status" aria-label="Loading survey">
+        <EditorSkeleton />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center p-6">
+        <div role="alert" className="max-w-md text-center">
+          <h1 className="text-2xl font-semibold">Error Loading Survey</h1>
+          <p className="mt-2 text-muted-foreground">{error instanceof Error ? error.message : 'An unexpected error occurred'}</p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Button variant="outline" onClick={() => window.location.reload()}>Try Again</Button>
+            <Button onClick={() => navigate('/dashboard')}>Back to dashboard</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!survey) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center p-6">
+        <div role="alert" className="max-w-md text-center">
+          <h1 className="text-xl font-semibold">Survey unavailable</h1>
+          <p className="mt-2 text-sm text-muted-foreground">The survey could not be loaded. Try again or return to the dashboard.</p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Button variant="outline" onClick={() => window.location.reload()}>Try Again</Button>
+            <Button onClick={() => navigate('/dashboard')}>Back to dashboard</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider>

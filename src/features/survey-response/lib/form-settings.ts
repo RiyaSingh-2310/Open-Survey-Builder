@@ -33,11 +33,9 @@ export const getClosedFormContent = (
     return null;
   }
 
-  const title = access.closedMessage?.title?.trim() || 'This form is closed';
+  const title = access.closedMessage?.title?.trim() || 'This survey is currently closed.';
   const description = access.closedMessage?.description?.trim()
-    || (isScheduledClosed
-      ? 'This form is no longer accepting responses.'
-      : 'This form is currently not accepting responses.');
+    || 'This survey is not accepting responses right now.';
 
   return {
     title,
@@ -55,9 +53,9 @@ export const getPublicAccessClosedContent = (survey?: {
 }) => {
   if (survey?.publicAccessState?.isClosed) {
     return {
-      title: survey.publicAccessState.closedTitle?.trim() || 'This form is closed',
+      title: survey.publicAccessState.closedTitle?.trim() || 'This survey is currently closed.',
       description: survey.publicAccessState.closedDescription?.trim()
-        || 'This form is currently not accepting responses.',
+        || 'This survey is not accepting responses right now.',
     };
   }
 

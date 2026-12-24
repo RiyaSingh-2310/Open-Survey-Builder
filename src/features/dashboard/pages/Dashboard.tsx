@@ -53,6 +53,7 @@ const Dashboard = () => {
               <div className="text-center p-8 max-w-md text-destructive">
                 <h2 className="text-2xl font-semibold mb-4">Error Loading Dashboard</h2>
                 <p>{error instanceof Error ? error.message : 'An unexpected error occurred'}</p>
+                <Button className="mt-4" variant="outline" onClick={() => window.location.reload()}>Try Again</Button>
               </div>
             </div>
           </div>

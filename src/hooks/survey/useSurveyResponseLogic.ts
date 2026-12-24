@@ -20,6 +20,8 @@ type ResponseSessionPayload = {
   responseToken?: string;
   sessionToken?: string;
   status?: 'draft' | 'partial' | 'submitted' | 'terminated';
+  questionOrder?: string[];
+  randomizationSeed?: string;
 };
 
 export const useSurveyResponseLogic = (
@@ -37,6 +39,7 @@ export const useSurveyResponseLogic = (
   answersRef.current = answers;
   const [responseId, setResponseId] = useState<string | null>(initialDraft?.responseId ?? null);
   const [sessionToken, setSessionToken] = useState<string | null>(initialDraft?.sessionToken ?? null);
+  const [questionOrder, setQuestionOrder] = useState<string[] | null>(initialDraft?.questionOrder ?? null);
   const [sessionError, setSessionError] = useState<Error | null>(null);
   const [isStartingSession, setIsStartingSession] = useState(false);
   const { submitResponse, isSubmitting } = useSubmitResponse();
@@ -51,6 +54,7 @@ export const useSurveyResponseLogic = (
     if (existingDraft) {
       setResponseId(existingDraft.responseId);
       setSessionToken(existingDraft.sessionToken);
+      setQuestionOrder(existingDraft.questionOrder ?? null);
       setAnswers(existingDraft.answers || {});
       setRestoredDraft(existingDraft);
     }
@@ -109,11 +113,13 @@ export const useSurveyResponseLogic = (
 
         setResponseId(nextResponseId);
         setSessionToken(nextSessionToken);
+        setQuestionOrder(Array.isArray(session.questionOrder) ? session.questionOrder : null);
 
         setStoredResponseDraft(effectiveDraftKey, {
           responseId: nextResponseId,
           sessionToken: nextSessionToken,
           status: session.status,
+          questionOrder: Array.isArray(session.questionOrder) ? session.questionOrder : undefined,
           // Answers typed before the session was ready must survive a refresh too.
           answers: answersRef.current,
         });
@@ -204,6 +210,7 @@ export const useSurveyResponseLogic = (
     updateStoredDraft,
     responseId,
     sessionToken,
+    questionOrder,
     isStartingSession,
     sessionError,
   };

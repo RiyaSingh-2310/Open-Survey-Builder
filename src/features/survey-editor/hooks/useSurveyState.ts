@@ -14,6 +14,7 @@ import {
 } from '@/features/survey-editor/lib/autosave-controller';
 import type { QuestionBlockType } from '@/types/survey';
 import { validateLogicConfiguration } from '@/features/survey-response/lib/survey-flow';
+import { validateQuestionRandomization } from '@/features/survey-response/lib/question-order';
 
 export const useSurveyState = (surveyId: string | undefined) => {
   const { toast } = useToast();
@@ -438,6 +439,15 @@ export const useSurveyState = (surveyId: string | undefined) => {
         toast({
           title: 'Cannot publish this survey',
           description: logicErrors[0].message,
+          variant: 'destructive',
+        });
+        return;
+      }
+      const randomizationIssues = validateQuestionRandomization(survey.questions, survey.settings);
+      if (randomizationIssues.length > 0) {
+        toast({
+          title: 'Cannot publish this survey',
+          description: randomizationIssues[0],
           variant: 'destructive',
         });
         return;

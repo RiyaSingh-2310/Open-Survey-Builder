@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { useAccountSummary } from '@/hooks/useAccountSummary';
 
 // Auth (static — small, needed immediately)
@@ -36,6 +37,7 @@ function DashboardRoute() {
 
 export default function AppRoutes() {
   return (
+    <ErrorBoundary name="routes">
     <Suspense fallback={<LoadingSpinner fullScreen />}>
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -88,5 +90,6 @@ export default function AppRoutes() {
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
+    </ErrorBoundary>
   );
 }

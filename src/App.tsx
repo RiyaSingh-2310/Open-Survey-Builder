@@ -8,6 +8,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { Toaster as Sonner } from '@/components/ui/sonner';
 
 import AppRoutes from './app/routes';
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,7 +27,9 @@ function App() {
           <TooltipProvider>
             <Toaster />
             <Sonner />
-            <AppRoutes />
+            <ErrorBoundary name="application">
+              <AppRoutes />
+            </ErrorBoundary>
           </TooltipProvider>
         </AuthProvider>
       </BrowserRouter>

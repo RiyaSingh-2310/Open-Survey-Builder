@@ -108,5 +108,15 @@ export const validateSurveyRuntimeSettings = (settings: unknown): string | null 
   ) {
     return 'Choose a valid submission restriction.';
   }
+  const randomization = isRecord(settings.questionRandomization) ? settings.questionRandomization : null;
+  if (
+    randomization
+    && randomization.mode !== undefined
+    && randomization.mode !== 'original'
+    && randomization.mode !== 'all'
+    && randomization.mode !== 'groups'
+  ) {
+    return 'Choose a valid question randomization mode.';
+  }
   return null;
 };

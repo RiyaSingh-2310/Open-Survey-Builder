@@ -70,9 +70,20 @@ describe('SurveyResultPage', () => {
     );
     expect(html).toContain(`data-testid="survey-result-${outcome}"`);
     expect(html).toContain('lang="es"');
+    expect(html).toContain('dir="ltr"');
     expect(html).toContain(copy.message);
     expect(html).toContain('<svg');
     expect(html).toContain('role="status"');
+  });
+
+  it('renders Arabic result pages right to left', () => {
+    const copy = getResultCopy('ar').outcomes.completed;
+    const html = renderToStaticMarkup(
+      <SurveyResultPage outcome="completed" title={copy.title} message={copy.message} locale="ar" />,
+    );
+    expect(html).toContain('dir="rtl"');
+    expect(html).toContain('lang="ar"');
+    expect(html).toContain('لقد اكتمل الاستبيان الخاص بك.');
   });
 
   it('shows a reference only when given and a safe redirect button only for http(s) URLs', () => {

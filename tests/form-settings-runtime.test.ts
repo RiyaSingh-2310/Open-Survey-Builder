@@ -39,8 +39,8 @@ describe('form settings runtime', () => {
       },
       new Date('2026-04-01T12:00:00.000Z'),
     )).toEqual({
-      title: 'This form is closed',
-      description: 'This form is no longer accepting responses.',
+      title: 'This survey is currently closed.',
+      description: 'This survey is not accepting responses right now.',
     });
   });
 });

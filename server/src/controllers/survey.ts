@@ -47,6 +47,11 @@ import {
   validateRespondentIdentity,
   validateSurveyRuntimeSettings,
 } from '../lib/respondent-runtime.js';
+import {
+  buildRespondentQuestionOrder,
+  preserveQuestionOrderMetadata,
+  validateQuestionRandomization,
+} from '../lib/question-order.js';
 import { assertFormAcceptsResponses, getFormClosedState } from '../lib/form-access.js';
 import { sendSurveyNotifications } from '../lib/survey-notifications.js';
 
@@ -587,6 +592,15 @@ export const updateSurvey = async (req: Request, res: Response) => {
           issues: logicIssues,
         });
       }
+      const settingsForPublish = preparedSettings ?? survey.settings;
+      const randomizationIssues = validateQuestionRandomization(questionsForPublish, settingsForPublish);
+      if (randomizationIssues.length > 0) {
+        return res.status(400).json({
+          message: randomizationIssues[0],
+          code: 'INVALID_RANDOMIZATION',
+          issues: randomizationIssues,
+        });
+      }
     }
     const updates: Prisma.SurveyUncheckedUpdateInput = {
       ...restUpdates,
@@ -718,6 +732,16 @@ export const startResponseSession = async (req: Request, res: Response) => {
         status: 'draft',
       },
     });
+    const questionOrder = buildRespondentQuestionOrder(survey.questions, survey.settings, response.id);
+    const sessionMetadata = {
+      ...(metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {}),
+      randomizationSeed: response.id,
+      questionOrder,
+    };
+    await prisma.surveyResponse.update({
+      where: { id: response.id },
+      data: { metadata: sessionMetadata },
+    });
     const responseSessionToken = createResponseSessionToken(response.id, surveyId as string);
 
     res.status(201).json({
@@ -725,6 +749,8 @@ export const startResponseSession = async (req: Request, res: Response) => {
       responseToken: responseSessionToken,
       sessionToken: responseSessionToken,
       status: response.status,
+      questionOrder,
+      randomizationSeed: response.id,
     });
   } catch (error) {
     logControllerError('survey.startResponseSession', error);
@@ -1099,7 +1125,7 @@ export const submitResponse = async (req: Request, res: Response) => {
           where: { id: responseId as string },
           data: {
             answers: toInputJsonValue(answers || []),
-            metadata: toInputJsonValue(terminatedMetadata),
+            metadata: toInputJsonValue(preserveQuestionOrderMetadata(existingResponse.metadata, terminatedMetadata)),
             participantEmail: respondentEmailValue,
             respondentName: respondentNameValue,
             deviceTokenHash,
@@ -1125,7 +1151,7 @@ export const submitResponse = async (req: Request, res: Response) => {
           where: { id: responseId as string },
           data: {
             answers: toInputJsonValue(sanitizePartialSubmissionAnswers(survey, answers)),
-            metadata: toInputJsonValue(metadata || {}),
+            metadata: toInputJsonValue(preserveQuestionOrderMetadata(existingResponse.metadata, metadata || {})),
             participantEmail: respondentEmailValue,
             respondentName: respondentNameValue,
             deviceTokenHash,
@@ -1156,7 +1182,7 @@ export const submitResponse = async (req: Request, res: Response) => {
         where: { id: responseId as string },
         data: {
           answers: toInputJsonValue(finalOutcome.answers),
-          metadata: toInputJsonValue(metadata || {}),
+          metadata: toInputJsonValue(preserveQuestionOrderMetadata(existingResponse.metadata, metadata || {})),
           participantEmail: respondentEmailValue,
           respondentName: respondentNameValue,
           deviceTokenHash,

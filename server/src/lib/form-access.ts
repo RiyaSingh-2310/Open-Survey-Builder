@@ -45,12 +45,10 @@ export const getFormClosedState = (
   const closedMessage = isRecord(access.closedMessage) ? access.closedMessage : {};
   const title = typeof closedMessage.title === 'string' && closedMessage.title.trim()
     ? closedMessage.title.trim()
-    : 'This form is closed';
+    : 'This survey is currently closed.';
   const description = typeof closedMessage.description === 'string' && closedMessage.description.trim()
     ? closedMessage.description.trim()
-    : (isScheduledClosed
-      ? 'This form is no longer accepting responses.'
-      : 'This form is currently not accepting responses.');
+    : 'This survey is not accepting responses right now.';
 
   return {
     status: 403,
@@ -85,9 +83,9 @@ export const getResponseLimitState = (
   return {
     status: 409,
     code: 'RESPONSE_LIMIT_REACHED',
-    message: 'This form has reached its response limit',
-    title: 'Response limit reached',
-    description: 'This form is no longer accepting new responses.',
+    message: 'The survey has reached its response limit.',
+    title: 'The survey has reached its response limit.',
+    description: 'Thank you for your interest. No further responses can be accepted.',
   };
 };
 

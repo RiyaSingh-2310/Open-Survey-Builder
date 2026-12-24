@@ -6,6 +6,7 @@ import { SurveyAppearanceCard } from './SurveyAppearanceCard';
 import { SurveyBrandingCard } from './SurveyBrandingCard';
 import { ShareMetadataCard } from './ShareMetadataCard';
 import { FormSettingsCard } from './FormSettingsCard';
+import { QuestionRandomizationCard } from './QuestionRandomizationCard';
 import { EmailNotificationsCard } from './EmailNotificationsCard';
 import { HiddenFieldsCard } from './HiddenFieldsCard';
 import { ComputedFieldsCard } from './ComputedFieldsCard';
@@ -134,6 +135,11 @@ export const SettingsWorkspace: React.FC<SettingsWorkspaceProps> = ({
           settings={survey.settings}
           onSettingsChange={(v) => updateSurveyField('settings', v)}
           mode="advanced"
+        />
+        <QuestionRandomizationCard
+          questions={survey.questions}
+          settings={survey.settings}
+          onSettingsChange={(v) => updateSurveyField('settings', v)}
         />
         <HiddenFieldsCard
           hiddenFields={survey.hiddenFields}

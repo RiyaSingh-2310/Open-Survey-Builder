@@ -409,6 +409,17 @@ export interface SurveySettings {
     nameRequired?: boolean;
     emailRequired?: boolean;
   };
+  /** Survey-level question order. Independent from per-question answer-option randomization. */
+  questionRandomization?: {
+    mode?: 'original' | 'all' | 'groups';
+    excludedQuestionIds?: string[];
+    groups?: Array<{
+      id: string;
+      name: string;
+      order: 'fixed' | 'randomized' | 'excluded';
+      questionIds: string[];
+    }>;
+  };
 }
 
 export interface EmailNotificationConfig {

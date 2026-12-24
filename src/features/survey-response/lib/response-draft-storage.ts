@@ -12,6 +12,8 @@ export interface StoredResponseDraft {
   respondentName?: string;
   respondentEmail?: string;
   skippedQuestionIds?: string[];
+  /** Respondent-specific question order persisted for this response session. */
+  questionOrder?: string[];
   /** Set when a termination rule ended the survey; keeps the end screen after a refresh. */
   termination?: { title: string; message: string; questionId?: string; outcome?: 'terminated' | 'over_quota' | 'quality' };
   updatedAt?: string;
