@@ -41,7 +41,7 @@ const STATUS_META: Record<string, { label: string }> = {
   terminated: { label: 'Screened out' },
 };
 
-const cardClass = 'rounded-xl border border-border/70 bg-card';
+const cardClass = 'min-w-0 rounded-xl border border-border/70 bg-card';
 
 const formatNumber = (value: number) => value.toLocaleString();
 
@@ -132,7 +132,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
 
   return (
     <div className="mb-8 space-y-4" data-testid="dashboard-analytics">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid min-w-0 grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi
           testId="kpi-surveys"
           label="Surveys"
@@ -177,8 +177,8 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className={cn(cardClass, 'px-5 py-5')} aria-label="Responses over the last 30 days" data-testid="chart-trend">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className={cn(cardClass, 'min-w-0 px-5 py-5')} aria-label="Responses over the last 30 days" data-testid="chart-trend">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold">Responses over time</h2>
@@ -214,7 +214,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
           </div>
         </section>
 
-        <section className={cn(cardClass, 'px-5 py-5')} aria-label="Response status" data-testid="chart-status">
+        <section className={cn(cardClass, 'min-w-0 px-5 py-5')} aria-label="Response status" data-testid="chart-status">
           <h2 className="text-sm font-semibold">Response status</h2>
           <p className="text-xs text-muted-foreground">All recorded response attempts</p>
           <div className="mt-4 h-64" role="img" aria-label={`Response status: ${statusSummary || 'no responses'}`}>
@@ -235,8 +235,8 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
         </section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className={cn(cardClass, 'px-5 py-5')} aria-label="Top surveys" data-testid="top-surveys">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <section className={cn(cardClass, 'min-w-0 px-5 py-5')} aria-label="Top surveys" data-testid="top-surveys">
           <h2 className="text-sm font-semibold">Top surveys</h2>
           <p className="text-xs text-muted-foreground">By completed responses</p>
           {topSurveys.length === 0 ? (
@@ -246,7 +246,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
               {topSurveys.map((survey) => (
                 <li key={survey.id}>
                   <Link to={`/survey/${survey.id}?tab=answers`} className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
                       <span className="min-w-0 truncate font-medium group-hover:underline">{survey.name}</span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">
                         {formatNumber(survey.responses)}
@@ -263,7 +263,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
           )}
         </section>
 
-        <section className={cn(cardClass, 'px-5 py-5')} aria-label="Recent activity" data-testid="recent-activity">
+        <section className={cn(cardClass, 'min-w-0 px-5 py-5')} aria-label="Recent activity" data-testid="recent-activity">
           <h2 className="text-sm font-semibold">Recent activity</h2>
           <p className="text-xs text-muted-foreground">Latest responses and edited surveys</p>
           {recentResponses.length === 0 && recentSurveys.length === 0 ? (
@@ -271,7 +271,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
           ) : (
             <ul className="mt-4 divide-y divide-border/60">
               {recentResponses.slice(0, 5).map((response) => (
-                <li key={response.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <li key={response.id} className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm">
                   <Link to={`/survey/${response.surveyId}?tab=answers`} className="min-w-0 hover:underline">
                     <span className="block truncate font-medium">{response.surveyName}</span>
                     <span className="block truncate text-xs text-muted-foreground">
@@ -283,7 +283,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
                 </li>
               ))}
               {recentSurveys.slice(0, 3).map((survey) => (
-                <li key={`survey-${survey.id}`} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <li key={`survey-${survey.id}`} className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm">
                   <Link to={`/survey/${survey.id}`} className="min-w-0 hover:underline">
                     <span className="block truncate font-medium">{survey.name}</span>
                     <span className="block text-xs text-muted-foreground">

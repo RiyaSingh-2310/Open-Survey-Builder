@@ -33,7 +33,7 @@ const Dashboard = () => {
       <SidebarProvider defaultOpen={true}>
         <div className="flex h-dvh w-full">
           <SurveySidebar />
-          <div className="flex-1 flex flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
             <SurveyNavigationHeader activeUsers={activeUsers} />
             <LoadingSpinner viewport />
           </div>
@@ -47,7 +47,7 @@ const Dashboard = () => {
       <SidebarProvider defaultOpen={true}>
         <div className="flex h-dvh w-full">
           <SurveySidebar />
-          <div className="flex-1 flex flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
             <SurveyNavigationHeader activeUsers={activeUsers} />
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center p-8 max-w-md text-destructive">
@@ -66,10 +66,10 @@ const Dashboard = () => {
     <SidebarProvider defaultOpen={true}>
       <div className="flex h-dvh w-full">
         <SurveySidebar />
-        <div className="flex-1 flex flex-col bg-background">
+        <div className="flex min-w-0 flex-1 flex-col bg-background">
           <SurveyNavigationHeader activeUsers={activeUsers} />
-          <main className="flex-1 p-6 pt-20 overflow-y-auto" tabIndex={0} aria-label="Dashboard">
-            <div className="max-w-7xl mx-auto">
+          <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-6 pt-20" tabIndex={0} aria-label="Dashboard">
+            <div className="mx-auto min-w-0 max-w-7xl">
               <h1 className="mb-2 text-3xl font-bold tracking-tight">Dashboard</h1>
               <p className="text-muted-foreground mb-6">
                 Your surveys, response activity and key performance indicators in one place.
@@ -99,7 +99,7 @@ const Dashboard = () => {
               })()}
 
               <h2 className="mb-4 text-lg font-semibold">Your surveys</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {cards.slice(0, visibleCount).map((card) =>
                   card.kind === 'folder' ? (
                     <FolderCard key={`folder-${card.folder.id}`} folder={card.folder} />

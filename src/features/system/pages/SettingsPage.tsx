@@ -25,9 +25,9 @@ const MemberSettingsShell = ({ children }: { children: React.ReactNode }) => {
     <SidebarProvider defaultOpen={true}>
       <div className="flex h-dvh w-full">
         <SurveySidebar />
-        <div className="flex flex-1 flex-col bg-background">
+        <div className="flex min-w-0 flex-1 flex-col bg-background">
           <SurveyNavigationHeader activeUsers={activeUsers} />
-          <main className="flex-1 overflow-y-auto p-6 pt-20" tabIndex={0} aria-label="Settings">
+          <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-6 pt-20" tabIndex={0} aria-label="Settings">
             {children}
           </main>
         </div>
